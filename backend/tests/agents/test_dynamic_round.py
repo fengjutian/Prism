@@ -36,4 +36,3 @@ def test_search_promotes_hidden_binding_in_next_model_round(client, monkeypatch)
     _send(client, agent, "demo_0")
     assert "demo_7" not in provider.rounds[0]
     assert "demo_7" in provider.rounds[1]
-

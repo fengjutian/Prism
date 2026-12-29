@@ -8,6 +8,7 @@ callers fall back to the pure-Python generator when Visio is unavailable.
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import ctypes
 import io
@@ -91,19 +92,13 @@ def create_flow_pages(pages, with_waypoints: bool = True) -> tuple[str, bytes]:
         if not result["valid"]:
             raise ValueError("；".join(result["errors"]))
     result = _create(pages)
-    if with_waypoints and any(
-        edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])
-    ):
+    if with_waypoints and any(edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])):
         return "vsdx", apply_waypoints(result[1], pages)
     return result
 
 
 def export_pdf(body: bytes, pages) -> tuple[str, bytes]:
-    if (
-        not isinstance(pages, list)
-        or not pages
-        or not all(isinstance(page, int) and page >= 1 for page in pages)
-    ):
+    if not isinstance(pages, list) or not pages or not all(isinstance(page, int) and page >= 1 for page in pages):
         raise ValueError("pages 必须是非空正整数列表")
     if len(set(pages)) != len(pages):
         raise ValueError("pages 不能重复")
@@ -146,10 +141,8 @@ def _export(
         pid = _process_id(visio)
         visio.Visible = False
         visio.AlertResponse = 7
-        try:
+        with contextlib.suppress(Exception):
             visio.ScreenUpdating = False
-        except Exception:
-            pass
         doc = visio.Documents.Open(str(source))
         if fmt == "pdf":
             doc.ExportAsFixedFormat(1, str(output), 1, 0)
@@ -183,16 +176,12 @@ def _export(
         raise VisioUnavailable(f"Visio 导出失败：{exc}") from exc
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -204,9 +193,7 @@ def add_page(body: bytes, flow) -> tuple[str, bytes]:
     if not result["valid"]:
         raise ValueError("；".join(result["errors"]))
     pages = _flow_pages(body)
-    updated = _modify_document(
-        body, lambda doc: _add_page(doc, flow, len(pages))
-    )
+    updated = _modify_document(body, lambda doc: _add_page(doc, flow, len(pages)))
     return "vsdx", _inject_flow(updated, _flow_payload([*pages, flow]))
 
 
@@ -329,10 +316,8 @@ def _modify_document(body: bytes, callback):
         pid = _process_id(visio)
         visio.Visible = False
         visio.AlertResponse = 7
-        try:
+        with contextlib.suppress(Exception):
             visio.ScreenUpdating = False
-        except Exception:
-            pass
         doc = visio.Documents.Open(str(source))
         callback(doc)
         doc.SaveAs(str(output))
@@ -344,16 +329,12 @@ def _modify_document(body: bytes, callback):
         raise VisioUnavailable(f"Visio 页面操作失败：{exc}") from exc
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -415,10 +396,8 @@ def _create(pages) -> tuple[str, bytes]:
         pid = _process_id(visio)
         visio.Visible = False
         visio.AlertResponse = 7
-        try:
+        with contextlib.suppress(Exception):
             visio.ScreenUpdating = False
-        except Exception:
-            pass
         doc = visio.Documents.Add(str(_template_path(visio)))
         base = doc.Pages.Item(1)
         for _ in range(len(pages) - 1):
@@ -439,16 +418,12 @@ def _create(pages) -> tuple[str, bytes]:
         raise VisioUnavailable(f"Visio 原生生图失败：{exc}") from exc
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         if folder is not None:
@@ -476,7 +451,11 @@ def _prepare_page(page, flow, doc, index) -> None:
 
 def _adjust_lanes(page, titles) -> list[Any]:
     lanes = sorted(
-        [shape for shape in page.Shapes if (shape.NameU or "").startswith(("Swimlane (vertical)", "Swimlane (horizontal)"))],
+        [
+            shape
+            for shape in page.Shapes
+            if (shape.NameU or "").startswith(("Swimlane (vertical)", "Swimlane (horizontal)"))
+        ],
         key=lambda shape: shape.CellsU("PinX").ResultIU,
     )
     if not lanes:
@@ -543,7 +522,7 @@ def _node_positions(flow, lanes):
 
 def _node_distances(flow):
     starts = [node["id"] for node in flow["nodes"] if node.get("kind", "task") == "start"]
-    distances = {node_id: 0 for node_id in starts}
+    distances = dict.fromkeys(starts, 0)
     frontier = list(starts)
     while frontier:
         node_id = frontier.pop(0)
@@ -766,10 +745,8 @@ def _apply_waypoints(page, connector, edge) -> None:
         )
         for cell in ("Char.Color", "Char.Font", "Char.Size"):
             if cell in style:
-                try:
+                with contextlib.suppress(Exception):
                     text_shape.CellsU(cell).FormulaU = style[cell]
-                except Exception:
-                    pass
         _copy_shape_layers(connector, page, text_shape)
 
 
@@ -809,8 +786,10 @@ def _fit_swimlanes(page, lanes, positions):
 
 def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
     positions = _node_positions(flow, lanes)
-    if positions and not any(node.get("x") is not None for node in flow["nodes"]) and not any(
-        edge.get("waypoints") for edge in flow.get("edges", [])
+    if (
+        positions
+        and not any(node.get("x") is not None for node in flow["nodes"])
+        and not any(edge.get("waypoints") for edge in flow.get("edges", []))
     ):
         _fit_swimlanes(page, lanes, positions)
         positions = _node_positions(flow, lanes)
@@ -840,8 +819,12 @@ def _add_connectors(page, flow, doc, shapes) -> None:
     automatic = not any(node.get("x") is not None for node in flow["nodes"]) and not any(
         item.get("waypoints") for item in edges
     )
-    corrections = {source for source, target in pairs if (target, source) in pairs and
-                   shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU}
+    corrections = {
+        source
+        for source, target in pairs
+        if (target, source) in pairs
+        and shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU
+    }
     lanes = {node["id"]: node["lane"] for node in flow["nodes"]}
     sources: dict[str, set[Any]] = {}
     for item in edges:
@@ -906,16 +889,12 @@ def _read_document(body: bytes, callback):
         return callback(doc)
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -1053,10 +1032,7 @@ def list_layers(body: bytes):
     return _read_document(
         body,
         lambda doc: {
-            "pages": [
-                {"name": page.Name, "layers": [layer.Name for layer in page.Layers]}
-                for page in doc.Pages
-            ]
+            "pages": [{"name": page.Name, "layers": [layer.Name for layer in page.Layers]} for page in doc.Pages]
         },
     )
 
@@ -1162,10 +1138,7 @@ def list_masters(stencil: str):
         if "visio/masters/masters.xml" not in archive.namelist():
             raise ValueError("Stencil 中没有 Master")
         root = fromstring(archive.read("visio/masters/masters.xml"))
-    masters = [
-        {"name": item.get("Name"), "name_u": item.get("NameU")}
-        for item in root.findall("./{*}Master")
-    ]
+    masters = [{"name": item.get("Name"), "name_u": item.get("NameU")} for item in root.findall("./{*}Master")]
     return {"name": path.stem, "path": str(path), "masters": masters}
 
 
@@ -1189,16 +1162,12 @@ def _use_document(path: Path):
         return output.read_bytes()
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -1241,22 +1210,16 @@ def use_master(stencil: str, master: str) -> tuple[str, bytes]:
         return "vsdx", binary
     finally:
         if stencil_doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 stencil_doc.Close()
-            except Exception:
-                pass
             stencil_doc = None
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -1411,10 +1374,8 @@ def fit_page(body: bytes):
             _, _, right, top = bounds
             width = max(right, 1.0) + 0.25
             height = max(top, 1.0) + 0.25
-            try:
+            with contextlib.suppress(Exception):
                 page.AutoSize = False
-            except Exception:
-                pass
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
             background = _find_shape(page, "PrismBackground")
@@ -1471,7 +1432,17 @@ def apply_theme(body: bytes, theme: str, family: str, points: int):
     return "vsdx", _inject_flow(updated, _flow_payload(pages))
 
 
-def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page_height, header: str, footer: str, background: str):
+def set_page(
+    body: bytes,
+    paper: str,
+    orientation: str,
+    margin,
+    page_width,
+    page_height,
+    header: str,
+    footer: str,
+    background: str,
+):
     if paper == "custom":
         if not page_width or not page_height:
             raise ValueError("自定义纸张需要 page_width 和 page_height")
@@ -1492,10 +1463,8 @@ def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page
 
     def action(doc):
         for page in doc.Pages:
-            try:
+            with contextlib.suppress(Exception):
                 page.AutoSize = False
-            except Exception:
-                pass
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
             page.PageSheet.CellsU("PrintPageOrientation").FormulaU = "2" if width > height else "1"
@@ -1521,10 +1490,8 @@ def add_title(body: bytes, page_number: int, text: str, points: int):
 
     def action(doc):
         page = doc.Pages.Item(page_number)
-        try:
+        with contextlib.suppress(Exception):
             page.AutoSize = False
-        except Exception:
-            pass
         _remove_shapes(page, ("PrismTitle",))
         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
@@ -1571,10 +1538,8 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
 
     def action(doc):
         page = doc.Pages.Item(page_number)
-        try:
+        with contextlib.suppress(Exception):
             page.AutoSize = False
-        except Exception:
-            pass
         _remove_shapes(page, ("PrismLegend",))
         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
@@ -1638,10 +1603,8 @@ def _copy_document_properties(source, target) -> None:
 
 
 def _copy_page_setup(source_page, target_page) -> None:
-    try:
+    with contextlib.suppress(Exception):
         target_page.AutoSize = False
-    except Exception:
-        pass
     for cell in (
         "PageWidth",
         "PageHeight",
@@ -1652,10 +1615,8 @@ def _copy_page_setup(source_page, target_page) -> None:
         "PageBottomMargin",
         "RouteStyle",
     ):
-        try:
+        with contextlib.suppress(Exception):
             target_page.PageSheet.CellsU(cell).FormulaU = source_page.PageSheet.CellsU(cell).FormulaU
-        except Exception:
-            pass
 
 
 def _copy_cells(source_shape, target_shape, cells, skip) -> None:
@@ -1725,10 +1686,8 @@ def _copy_native_extras(source_shape, target_page, target_shape) -> None:
         for hyperlink in source_shape.Hyperlinks:
             target_link = target_shape.AddHyperlink()
             for attr in ("Address", "SubAddress", "Description", "ExtraInfo", "Frame", "NewWindow"):
-                try:
+                with contextlib.suppress(Exception):
                     setattr(target_link, attr, getattr(hyperlink, attr))
-                except Exception:
-                    pass
     except Exception:
         pass
 
@@ -1744,12 +1703,8 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
         _copy_page_layers(source_page, target_page)
         source_nodes = _node_shapes(source_page)
         target_nodes = _node_shapes(target_page)
-        source_node_index = {
-            node.get("id"): index for index, node in enumerate(source_flow.get("nodes") or [])
-        }
-        target_node_index = {
-            node.get("id"): index for index, node in enumerate(target_flow.get("nodes") or [])
-        }
+        source_node_index = {node.get("id"): index for index, node in enumerate(source_flow.get("nodes") or [])}
+        target_node_index = {node.get("id"): index for index, node in enumerate(target_flow.get("nodes") or [])}
         for node_id in source_node_index.keys() & target_node_index.keys():
             source_shape = source_nodes[source_node_index[node_id]]
             target_index = target_node_index[node_id]
@@ -1762,12 +1717,8 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
                 _node_style_skip(target_node.get("style") or {}),
             )
             _copy_native_extras(source_shape, target_page, target_shape)
-        source_edges = [
-            (edge.get("from"), edge.get("to")) for edge in source_flow.get("edges") or []
-        ]
-        target_edges = [
-            (edge.get("from"), edge.get("to")) for edge in target_flow.get("edges") or []
-        ]
+        source_edges = [(edge.get("from"), edge.get("to")) for edge in source_flow.get("edges") or []]
+        target_edges = [(edge.get("from"), edge.get("to")) for edge in target_flow.get("edges") or []]
         source_connectors = _connector_shapes(source_page)
         target_connectors = _connector_shapes(target_page)
         source_edge_index = {key: index for index, key in enumerate(source_edges)}
@@ -1788,7 +1739,7 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
                 skip,
             )
             _copy_native_extras(source_shape, target_page, target_shape)
-        for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page)):
+        for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page), strict=False):
             _copy_native_extras(source_shape, target_page, target_shape)
 
 
@@ -1854,26 +1805,16 @@ def _copy_visual_shapes(source_body: bytes, target_body: bytes) -> bytes:
     ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
     with zipfile.ZipFile(io.BytesIO(source_body)) as source, zipfile.ZipFile(io.BytesIO(target_body)) as target:
         source_names = sorted(
-            [
-                name
-                for name in source.namelist()
-                if name.startswith("visio/pages/page") and name.endswith(".xml")
-            ],
+            [name for name in source.namelist() if name.startswith("visio/pages/page") and name.endswith(".xml")],
             key=_page_number,
         )
         target_names = sorted(
-            [
-                name
-                for name in target.namelist()
-                if name.startswith("visio/pages/page") and name.endswith(".xml")
-            ],
+            [name for name in target.namelist() if name.startswith("visio/pages/page") and name.endswith(".xml")],
             key=_page_number,
         )
         replacements = {}
-        for source_name, target_name in zip(source_names, target_names):
-            replacements[target_name] = _copy_visual_page(
-                source.read(source_name), target.read(target_name)
-            )
+        for source_name, target_name in zip(source_names, target_names, strict=False):
+            replacements[target_name] = _copy_visual_page(source.read(source_name), target.read(target_name))
         output = io.BytesIO()
         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
             for item in target.infolist():
@@ -1913,16 +1854,12 @@ def apply_waypoints(body: bytes, pages) -> bytes:
         raise VisioUnavailable(f"Visio 路径点应用失败：{exc}") from exc
     finally:
         if doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 doc.Close()
-            except Exception:
-                pass
             doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -1952,11 +1889,13 @@ def _copy_header_footer(source_body: bytes, target_body: bytes) -> bytes:
             target_root.append(clone)
     document = ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
     output = io.BytesIO()
-    with zipfile.ZipFile(io.BytesIO(target_body)) as target:
-        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
-            for item in target.infolist():
-                data = document if item.filename == "visio/document.xml" else target.read(item.filename)
-                out.writestr(item, data)
+    with (
+        zipfile.ZipFile(io.BytesIO(target_body)) as target,
+        zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out,
+    ):
+        for item in target.infolist():
+            data = document if item.filename == "visio/document.xml" else target.read(item.filename)
+            out.writestr(item, data)
     return output.getvalue()
 
 
@@ -1990,22 +1929,16 @@ def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
         bytes_out = target_path.read_bytes()
     finally:
         if target_doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 target_doc.Close()
-            except Exception:
-                pass
             target_doc = None
         if source_doc is not None:
-            try:
+            with contextlib.suppress(Exception):
                 source_doc.Close()
-            except Exception:
-                pass
             source_doc = None
         if visio is not None:
-            try:
+            with contextlib.suppress(Exception):
                 visio.Quit()
-            except Exception:
-                pass
             visio = None
         _wait_for_process(pid)
         time.sleep(0.2)
@@ -2026,7 +1959,12 @@ def _inject_flow(body: bytes, payload: Any) -> bytes:
             if item.filename == "[Content_Types].xml":
                 root = fromstring(data)
                 if not any(child.get("Extension") == "json" for child in root):
-                    ET.SubElement(root, f"{{{namespace}}}Default", Extension="json", ContentType="application/json")
+                    ET.SubElement(
+                        root,
+                        f"{{{namespace}}}Default",
+                        Extension="json",
+                        ContentType="application/json",
+                    )
                 if not any(child.get("Extension") == "flag" for child in root):
                     ET.SubElement(root, f"{{{namespace}}}Default", Extension="flag", ContentType="text/plain")
                 data = ET.tostring(root, encoding="utf-8", xml_declaration=True)

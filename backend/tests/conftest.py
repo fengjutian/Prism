@@ -26,7 +26,11 @@ def _cleanup_tmp_dir() -> None:
 
 # 进程退出时清理临时库，避免反复跑测试在系统临时目录堆积文件。
 atexit.register(_cleanup_tmp_dir)
-os.environ["DATABASE_URL"] = "sqlite:///" + (_TMP_DIR / "test.db").as_posix()
+# 默认把测试库指向临时 SQLite。真实数据库实例（PostgreSQL 等）的用例必须能连到
+# 外部 DSN，所以留一个逃生口：显式给了 PRISM_TEST_DATABASE_URL 就用它，不再覆盖。
+# 没有这个口子的话，PG 分支的用例会被这行强制改成 SQLite，永远只能 skip。
+_EXTERNAL_DSN = os.environ.get("PRISM_TEST_DATABASE_URL", "").strip()
+os.environ["DATABASE_URL"] = _EXTERNAL_DSN or "sqlite:///" + (_TMP_DIR / "test.db").as_posix()
 os.environ["MODEL_PROVIDER"] = "mock"
 os.environ["MODEL_API_KEY"] = ""
 os.environ["LOG_LEVEL"] = "WARNING"

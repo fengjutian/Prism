@@ -22,9 +22,7 @@ _REVISION_TAGS = frozenset(
         "sectPrChange",
     }
 )
-_VISIBLE_OPERATORS = re.compile(
-    rb"(?:^|\s)(?:Tj|TJ|'|\"|Do|re|f|F|f\*|S|s|B|B\*|b|b\*|sh)(?:\s|$)"
-)
+_VISIBLE_OPERATORS = re.compile(rb"(?:^|\s)(?:Tj|TJ|'|\"|Do|re|f|F|f\*|S|s|B|B\*|b|b\*|sh)(?:\s|$)")
 _FONT_FILE_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
 
 

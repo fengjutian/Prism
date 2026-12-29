@@ -209,6 +209,15 @@ class LocalOcrProvider:
             self._engine = RapidOCR()
         return self._engine
 
+    def engine(self):
+        """暴露底层 rapidocr 实例，供工具层的块级识别复用。
+
+        工具层（`office/advanced/advanced_media.py`、`office/pro/pro_visual.py`）
+        需要带坐标与置信度的 OCR 块，而 `ocr()` 协议只给纯文本。复用同一个
+        实例是为了不在这台机器上再加载一份 ONNX 模型。
+        """
+        return self._get_engine()
+
     def ocr(self, filename: str, data: bytes, pages: list[int] | None = None) -> dict[int, str]:
         suffix = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
         if suffix in _IMAGE_SUFFIXES:

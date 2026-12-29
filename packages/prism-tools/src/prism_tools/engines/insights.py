@@ -112,7 +112,7 @@ def openapi(op, obj):
     return result
 
 
-def analyze(name, a, reader, embed=None):
+def analyze(name, a, reader, embed=None, embedding_name=None, knowledge_index=None):
     kind, op = name.split(".")
     if op == "verify_manifest":
         manifest = a["manifest"]
@@ -128,7 +128,7 @@ def analyze(name, a, reader, embed=None):
     ):
         raise ValueError("Expected unique filenames")
     if kind == "knowledge":
-        return knowledge_tools.analyze(op, a, paths, reader, embed)
+        return knowledge_tools.analyze(op, a, paths, reader, embed, embedding_name, knowledge_index)
     if op == "group_extensions":
         return dict(Counter(PurePath(p).suffix.lower() for p in paths))
     body = reader(paths[0])

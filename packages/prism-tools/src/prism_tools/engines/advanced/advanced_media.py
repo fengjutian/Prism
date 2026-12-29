@@ -18,7 +18,14 @@ except ImportError:
 _pdf_lock = threading.Lock()
 
 
-def _ocr(data):
+def _ocr(data, recognize=None):
+    """OCR 一张位图，返回 `{text, blocks, average_score}`。
+
+    `recognize` 是宿主要注的识别入口：宿主有自己的 OCR 配置（引擎可换、
+    可被显式关闭），这时由宿主决定返回什么；没注入时用包内的 rapidocr。
+    """
+    if recognize is not None:
+        return recognize(data)
     rows = recognition_blocks(data)
     text = "\n".join(" ".join(line) for line in recognition_lines(rows))
     return {
@@ -28,7 +35,7 @@ def _ocr(data):
     }
 
 
-def pdf(op, a, inputs):
+def pdf(op, a, inputs, *, recognize=None):
     if pymupdf is None:
         raise ImportError("Install prism-tools[office] for advanced PDF operations")
     with _pdf_lock, pymupdf.open(stream=inputs[0], filetype="pdf") as doc:
@@ -45,7 +52,7 @@ def pdf(op, a, inputs):
                 }
             scale = min(3, 2500 / max(page.rect.width, page.rect.height))
             png = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB).tobytes("png")
-            return _ocr(png) if op == "ocr" else ("png", png)
+            return _ocr(png, recognize) if op == "ocr" else ("png", png)
         if op == "delete_pages":
             remove = set(a["pages"])
             if not remove < set(range(1, len(doc) + 1)):
@@ -63,7 +70,7 @@ def pdf(op, a, inputs):
         return "pdf", doc.tobytes(garbage=4, deflate=True)
 
 
-def image(op, a, inputs):
+def image(op, a, inputs, *, recognize=None):
     pics, _ = local_visual._pictures(inputs)
     pic = pics[0]
     if op == "contact_sheet":
@@ -90,7 +97,7 @@ def image(op, a, inputs):
         bg.save(buf, "JPEG", quality=a["quality"])
         return "jpg", buf.getvalue()
     pic.save(buf, "PNG")
-    return _ocr(buf.getvalue()) if op == "ocr" else ("png", buf.getvalue())
+    return _ocr(buf.getvalue(), recognize) if op == "ocr" else ("png", buf.getvalue())
 
 
 def av(kind, op, a, paths, inputs):

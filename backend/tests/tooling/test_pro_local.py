@@ -77,7 +77,8 @@ def test_pro(name, samples, monkeypatch):
         return samples[path]
 
     monkeypatch.setattr(pro_local, "read_local_bytes", read)
-    monkeypatch.setattr(pro_visual, "blocks", _mock_blocks)
+    # OCR 块由宿主注入引擎，替换点在这里（_detect 收的是位图字节）。
+    monkeypatch.setattr(pro_visual, "_detect", _mock_blocks)
     kind, op = name.split(".")
     source = op.split("_")[0] if kind == "convert" else kind
     ext = {
@@ -428,10 +429,7 @@ def test_visio_atomic_flow_edits(monkeypatch):
         (
             "import_csv",
             "a.csv",
-            "type,lane,id,text,kind,from,to,label\n"
-            "node,A,s,开始,start,,,\n"
-            "node,B,e,结束,end,,,\n"
-            "edge,,,,,s,e,\n",
+            "type,lane,id,text,kind,from,to,label\nnode,A,s,开始,start,,,\nnode,B,e,结束,end,,,\nedge,,,,,s,e,\n",
             ["A", "B"],
             2,
         ),
@@ -507,9 +505,7 @@ def test_visio_styles_movement_and_layout(monkeypatch):
     monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
 
     def run(name, args, source="a.vsdx", target="b.vsdx"):
-        ext, result = pro_local.process(
-            "visio", name, {"path": source, **args}, "grant"
-        )
+        ext, result = pro_local.process("visio", name, {"path": source, **args}, "grant")
         assert ext == "vsdx"
         bodies[target] = result
         return pro_graph.visio("flow_read", {}, [result])
@@ -557,9 +553,7 @@ def test_visio_styles_movement_and_layout(monkeypatch):
         target="e.vsdx",
     )
     assert uneven["nodes"][1]["y"] == 2.0
-    distributed = run(
-        "distribute", {"axis": "vertical"}, source="e.vsdx", target="f.vsdx"
-    )
+    distributed = run("distribute", {"axis": "vertical"}, source="e.vsdx", target="f.vsdx")
     ys = sorted((node["y"] for node in distributed["nodes"]), reverse=True)
     assert round(ys[0] - ys[1], 6) == round(ys[1] - ys[2], 6)
 
@@ -608,7 +602,10 @@ def test_visio_accessibility_and_annotations(monkeypatch):
     ext, linked = pro_local.process(
         "visio",
         "add_link",
-        {"path": "c.vsdx", "links": [{"target": "node", "id": "s", "url": "https://example.com", "label": "制度"}]},
+        {
+            "path": "c.vsdx",
+            "links": [{"target": "node", "id": "s", "url": "https://example.com", "label": "制度"}],
+        },
         "grant",
     )
     assert ext == "vsdx"

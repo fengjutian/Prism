@@ -15,6 +15,7 @@ from pptx import Presentation
 from prism_tools.engines.advanced import advanced_personal
 from pypdf import PdfReader
 
+from app.services.tooling.office import _prism
 from app.services.tooling.office.advanced import advanced_catalog, advanced_local, advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
 
@@ -150,7 +151,8 @@ def test_tools(name, samples, monkeypatch):
         assert grant_key == "test"
         return (samples / path).read_bytes()
 
-    monkeypatch.setattr(advanced_local, "read_local_bytes", read)
+    # 引擎的 reader 由 app/services/tooling/office/_prism.py 组装，替换点也在那里。
+    monkeypatch.setattr(_prism, "read_local_bytes", read)
     if op == "ocr" and not advanced_media.ocr.ocr_status()["available"]:
         pytest.skip("OCR disabled")
     _, fields, read_only = local_catalog.TOOLS[name]

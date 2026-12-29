@@ -117,13 +117,11 @@ def analyze(deck, slide, number):
             issues.append(["chart_candidate", key])
         if role == "table" and len(evidence) < 3:
             evidence[key] = [
-                [cell.text[:60] for cell in list(row.cells)[:6]]
-                for row in list(shape.table.rows)[:8]
+                [cell.text[:60] for cell in list(row.cells)[:6]] for row in list(shape.table.rows)[:8]
             ]
         if role == "chart" and len(evidence) < 3:
             evidence[key] = [
-                {"name": item.name[:80], "values": list(item.values[:12])}
-                for item in list(shape.chart.series)[:4]
+                {"name": item.name[:80], "values": list(item.values[:12])} for item in list(shape.chart.series)[:4]
             ]
         if role == "text":
             text.append(shape.text)

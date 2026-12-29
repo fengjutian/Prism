@@ -207,9 +207,7 @@ class ExtensionTests(unittest.TestCase):
                     </definedNames></workbook>"""
             }
         )
-        ranges = self.registry.execute(
-            "excel.named_ranges", {"path": "names"}, read_bytes=self.files.__getitem__
-        )
+        ranges = self.registry.execute("excel.named_ranges", {"path": "names"}, read_bytes=self.files.__getitem__)
         self.assertTrue(ranges[0]["hidden"])
         self.assertEqual(ranges[0]["local_sheet_id"], "0")
 
@@ -234,6 +232,13 @@ class ExtensionTests(unittest.TestCase):
         self.assertGreater(hits[0]["bm25"], hits[1]["bm25"])
         self.assertIsNone(hits[0]["page"])
         self.assertEqual(hits[0]["start_line"], 1)
+        self.assertEqual(hits[0]["matched_lines"][0]["line"], 1)
+
+        self.files["lines"] = b"first line\nsecond beta line\n"
+        line_hits = self.registry.execute(
+            "knowledge.search", {"paths": ["lines"], "query": "beta"}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual(line_hits[0]["matched_lines"], [{"line": 2, "text": "second beta line"}])
 
         self.files["cn"] = "项目预算超支了".encode()
         chinese = self.registry.execute(
@@ -241,9 +246,7 @@ class ExtensionTests(unittest.TestCase):
         )
         self.assertEqual(chinese[0]["path"], "cn")
 
-        chunks = self.registry.execute(
-            "knowledge.chunk", {"path": "dense"}, read_bytes=self.files.__getitem__
-        )
+        chunks = self.registry.execute("knowledge.chunk", {"path": "dense"}, read_bytes=self.files.__getitem__)
         self.assertEqual(chunks[0]["text"], "alpha alpha alpha")
         index = self.registry.execute(
             "knowledge.index", {"paths": ["dense", "sparse"]}, read_bytes=self.files.__getitem__
@@ -261,10 +264,7 @@ class ExtensionTests(unittest.TestCase):
 
     def test_knowledge_vector(self):
         def embed(texts):
-            return [
-                [0.0, 1.0] if ("fruit" in text or "banana" in text) else [1.0, 0.0]
-                for text in texts
-            ]
+            return [[0.0, 1.0] if ("fruit" in text or "banana" in text) else [1.0, 0.0] for text in texts]
 
         registry = ToolRegistry(embed=embed)
         files = {"a": b"apple pie", "b": b"banana bread"}

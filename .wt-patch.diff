@@ -1,0 +1,3819 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index fffc38f2..5b405f15 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -145,6 +145,73 @@ jobs:
+           TEST_MYSQL_DSN: mysql+pymysql://root:root@127.0.0.1:3306/prism_test
+         run: pytest tests/platform/test_mysql_dialect.py
+ 
++  postgres:
++    # PostgreSQL 是生产方言之一（DATABASE_URL 用 postgresql+psycopg://）。
++    # 以前只有「离线渲染 SQL」的方言校验，没有连过真库——迁移在真 PG 上跑不通
++    # （默认值、类型、约束）的话，要到部署那天才发现。这里补一个真实实例。
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: backend
++    services:
++      postgres:
++        image: postgres:16
++        env:
++          POSTGRES_USER: prism
++          POSTGRES_PASSWORD: prism
++          POSTGRES_DB: prism_test
++        ports:
++          - 5432:5432
++        options: >-
++          --health-cmd="pg_isready -U prism -d prism_test"
++          --health-interval=5s
++          --health-timeout=5s
++          --health-retries=30
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.12"
++          cache: pip
++          cache-dependency-path: |
++            backend/requirements.txt
++            backend/requirements/*.txt
++      - run: pip install -r requirements/dev.txt
++      - name: PostgreSQL dialect and live migration tests
++        env:
++          TEST_POSTGRES_DSN: postgresql+psycopg://prism:prism@127.0.0.1:5432/prism_test
++        run: pytest tests/platform/test_postgres_dialect.py
++      # 记忆库的 PG 分支靠 DATABASE_URL 判定后端；测试夹具默认把库改成临时 SQLite，
++      # 所以这里用 PRISM_TEST_DATABASE_URL 走逃生口（见 tests/conftest.py）。
++      - name: PostgreSQL memory backend tests
++        env:
++          PRISM_TEST_DATABASE_URL: postgresql+psycopg://prism:prism@127.0.0.1:5432/prism_test
++        run: pytest tests/knowledge/test_memory_maintenance.py -k pg
++
++  prism-tools:
++    # prism-tools 是独立的引擎包：自己的 ruff / pytest。
++    # 以前它没有门禁——只有后端 job 顺带 import 它，包本身改了没人拦。
++    # 引擎是所有本地工具的实现所在，回归必须在包这一层就拦住。
++    runs-on: ubuntu-latest
++    defaults:
++      run:
++        working-directory: packages/prism-tools
++    steps:
++      - uses: actions/checkout@v4
++      - uses: actions/setup-python@v5
++        with:
++          python-version: "3.12"
++      - name: Install
++        run: |
++          pip install -e .
++          pip install pytest==9.0.3 pytest-timeout==2.4.0 ruff==0.12.3
++      - name: Lint and format check
++        run: |
++          ruff check src tests
++          ruff format --check src tests
++      - name: Test
++        run: pytest -q --timeout=300
++
+   memory:
+     # vendored octop-memory：包自己的 ruff / strict mypy / pytest。
+     # 用 uv 是因为 pyproject 用的是 PEP 735 dependency-groups，pip 不认。
+diff --git a/backend/app/services/agents/delivery/delivery_checks.py b/backend/app/services/agents/delivery/delivery_checks.py
+index 5b532cb9..a0a94e47 100644
+--- a/backend/app/services/agents/delivery/delivery_checks.py
++++ b/backend/app/services/agents/delivery/delivery_checks.py
+@@ -133,7 +133,12 @@ def initialize(state, ctx, names):
+ 
+ def environment_facts(available: set[str]) -> str:
+     facts = []
+-    if available & {"local_directory.read", "local_directory.list", "local_directory.glob", "local_directory.grep"}:
++    if available & {
++        "local_directory.read",
++        "local_directory.list",
++        "local_directory.glob",
++        "local_directory.grep",
++    }:
+         facts.append("本地授权目录可读")
+     if available & {
+         "local_directory.create",
+diff --git a/backend/app/services/agents/runtime/run_focus.py b/backend/app/services/agents/runtime/run_focus.py
+index f6678922..1b7b5d07 100644
+--- a/backend/app/services/agents/runtime/run_focus.py
++++ b/backend/app/services/agents/runtime/run_focus.py
+@@ -234,9 +234,11 @@ def review_focus(data, kind, turn, messages, tools, recorder):
+                 "已提供 Visio 原生工具：优先用 visio.create_native_flow（多页用 visio.create_native_flow_pages）"
+                 "生成原生泳道容器、动态连接线和自动布线。需要增量修改时用 visio.flow_patch，"
+                 "单节点/连线/泳道修改用 visio.node_delete / visio.edge_delete / visio.node_rename / visio.lane_*；"
+-                "多页增删改排序用 visio.page_add / visio.page_delete / visio.page_rename / visio.page_reorder / visio.page_duplicate，"
++                "多页增删改排序用 visio.page_add / visio.page_delete / visio.page_rename / "
++                "visio.page_reorder / visio.page_duplicate，"
+                 "需要 PDF/PNG 时用 visio.export_pdf / visio.export_png；"
+-                "生成后用 visio.flow_read 回读、visio.flow_validate 校验、visio.check_overlap 检查重叠；不要手写 Open XML。"
++                "生成后用 visio.flow_read 回读、visio.flow_validate 校验、"
++                "visio.check_overlap 检查重叠；不要手写 Open XML。"
+             )
+         elif "visio.create_flow" in names:
+             hints.append(
+diff --git a/backend/app/services/agents/tools/capability_plan.py b/backend/app/services/agents/tools/capability_plan.py
+index ff568755..cbff9d84 100644
+--- a/backend/app/services/agents/tools/capability_plan.py
++++ b/backend/app/services/agents/tools/capability_plan.py
+@@ -30,8 +30,7 @@ class CapabilityPlan:
+         self.calls += 1
+         result = outcome.result if isinstance(outcome.result, dict) else {}
+         denied = outcome.error_code == "policy_denied" or (
+-            outcome.status in {"denied", "rejected"}
+-            and not outcome.error_code
++            outcome.status in {"denied", "rejected"} and not outcome.error_code
+         )
+         self.recovery_code = outcome.error_code or ""
+         if name == ACCESS and result.get("available") is False:
+diff --git a/backend/app/services/knowledge_base/ocr.py b/backend/app/services/knowledge_base/ocr.py
+index b95d13fd..bce150cb 100644
+--- a/backend/app/services/knowledge_base/ocr.py
++++ b/backend/app/services/knowledge_base/ocr.py
+@@ -209,6 +209,15 @@ class LocalOcrProvider:
+             self._engine = RapidOCR()
+         return self._engine
+ 
++    def engine(self):
++        """暴露底层 rapidocr 实例，供工具层的块级识别复用。
++
++        工具层（`office/advanced/advanced_media.py`、`office/pro/pro_visual.py`）
++        需要带坐标与置信度的 OCR 块，而 `ocr()` 协议只给纯文本。复用同一个
++        实例是为了不在这台机器上再加载一份 ONNX 模型。
++        """
++        return self._get_engine()
++
+     def ocr(self, filename: str, data: bytes, pages: list[int] | None = None) -> dict[int, str]:
+         suffix = ("." + filename.rsplit(".", 1)[-1].lower()) if "." in filename else ""
+         if suffix in _IMAGE_SUFFIXES:
+diff --git a/backend/app/services/model_providers/anthropic_provider.py b/backend/app/services/model_providers/anthropic_provider.py
+index d637bb46..daf96cde 100644
+--- a/backend/app/services/model_providers/anthropic_provider.py
++++ b/backend/app/services/model_providers/anthropic_provider.py
+@@ -263,7 +263,9 @@ class AnthropicProvider(ModelProvider):
+         开了扩展思考时它必须**大于** budget_tokens，否则上游直接拒。
+         """
+         capabilities = (
+-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
++            self._capability_for(model)
++            if self._capability_for is not None
++            else settings.model_capabilities.get(model)
+         )
+         if capabilities is None:
+             return DEFAULT_MAX_TOKENS
+@@ -288,7 +290,9 @@ class AnthropicProvider(ModelProvider):
+         payload = self._build_payload(model=model, messages=messages, tools=tools)
+ 
+         capabilities = (
+-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
++            self._capability_for(model)
++            if self._capability_for is not None
++            else settings.model_capabilities.get(model)
+         )
+         if capabilities is not None:
+             if not capabilities.chat_eligible:
+diff --git a/backend/app/services/model_providers/gateway.py b/backend/app/services/model_providers/gateway.py
+index c3c4f336..b6988fbf 100644
+--- a/backend/app/services/model_providers/gateway.py
++++ b/backend/app/services/model_providers/gateway.py
+@@ -277,7 +277,11 @@ class Gateway(ModelProvider):
+                             ErrorCode.MODEL_TIMEOUT,
+                             "模型请求超出总截止时间",
+                             status_code=504,
+-                            details={"provider_id": candidate.provider_id, "model": model, "turn_budget_exhausted": True},
++                            details={
++                                "provider_id": candidate.provider_id,
++                                "model": model,
++                                "turn_budget_exhausted": True,
++                            },
+                         )
+                     charge = None
+                     if governance.policy:
+diff --git a/backend/app/services/model_providers/model_gateway.py b/backend/app/services/model_providers/model_gateway.py
+index c3fe2b6c..142f7df8 100644
+--- a/backend/app/services/model_providers/model_gateway.py
++++ b/backend/app/services/model_providers/model_gateway.py
+@@ -375,7 +375,9 @@ class OpenAICompatibleProvider(ModelProvider):
+             "stream": True,
+         }
+         capabilities = (
+-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
++            self._capability_for(model)
++            if self._capability_for is not None
++            else settings.model_capabilities.get(model)
+         )
+         if capabilities is not None:
+             if not capabilities.chat_eligible:
+diff --git a/backend/app/services/tooling/office/advanced/advanced_local.py b/backend/app/services/tooling/office/advanced/advanced_local.py
+index f30cace4..178c2350 100644
+--- a/backend/app/services/tooling/office/advanced/advanced_local.py
++++ b/backend/app/services/tooling/office/advanced/advanced_local.py
+@@ -1,56 +1,22 @@
+-from pathlib import Path
++"""高级文件与办公工具：实现见 prism-tools，这里只做宿主适配。
+ 
+-from prism_tools.engines.advanced import advanced_office, advanced_personal
++宿主要注入两样东西：文件读取（走目录授权）与 OCR（走后端配置的 provider）。
++"""
+ 
+-from app.services.tooling.office.advanced import advanced_media
+-from app.services.tooling.workspace.local_directory import read_local_bytes
++from __future__ import annotations
++
++from prism_tools.engines.advanced import advanced_local as _engine
+ 
+-_TYPES = {
+-    "word": "docx",
+-    "excel": "xlsx",
+-    "ppt": "pptx",
+-    "pdf": "pdf",
+-    "image": "png jpg jpeg webp",
+-    "video": "mp4",
+-    "audio": "wav mp3 ogg flac m4a",
+-    "mail": "eml",
+-    "calendar": "ics",
+-    "office_pdf": "docx pptx xlsx",
+-    "word_markdown": "docx",
+-    "markdown_word": "md markdown",
+-    "ppt_markdown": "pptx",
+-    "pdf_text": "pdf",
+-}
++from app.services.tooling.office._prism import call, reader
++from app.services.tooling.office.advanced import advanced_media
+ 
+ 
+ def process(kind, op, args, grant, *, read=None):
+-    paths = list(args.get("files", args.get("paths", [args["path"]] if "path" in args else [])))
+-    inputs = []
+-    remaining = 32 * 1024**2
+-    for key in ("picture", "overlay"):
+-        if key in args:
+-            paths.append(args[key])
+-    for i, path in enumerate(paths):
+-        typ = "image" if i and "picture" in args else op if kind == "convert" else kind
+-        if typ != "file" and Path(path).suffix.lower()[1:] not in _TYPES[typ].split():
+-            raise ValueError
+-        body = read(path) if read else read_local_bytes(path, grant_key=grant)
+-        remaining -= len(body)
+-        if remaining < 0:
+-            raise ValueError
+-        inputs.append(body)
+-    if kind == "file":
+-        return advanced_office.files(op, args, paths, inputs)
+-    if kind in ("audio", "video"):
+-        return advanced_media.av(kind, op, args, paths, inputs)
+-    return {
+-        "word": advanced_office.word,
+-        "ppt": advanced_office.ppt,
+-        "excel": advanced_office.excel,
+-        "convert": advanced_office.convert,
+-        "pdf": advanced_media.pdf,
+-        "image": advanced_media.image,
+-        "diagram": advanced_personal.diagram,
+-        "mail": advanced_personal.mail,
+-        "calendar": advanced_personal.calendar,
+-    }[kind](op, args, inputs)
++    return call(
++        _engine.process,
++        kind,
++        op,
++        args,
++        read or reader(grant),
++        recognize=advanced_media._ocr,
++    )
+diff --git a/backend/app/services/tooling/office/advanced/advanced_media.py b/backend/app/services/tooling/office/advanced/advanced_media.py
+index 6aac41e4..6c1cb2c6 100644
+--- a/backend/app/services/tooling/office/advanced/advanced_media.py
++++ b/backend/app/services/tooling/office/advanced/advanced_media.py
+@@ -1,196 +1,60 @@
+-import io
+-import json
+-import tempfile
+-import threading
+-from pathlib import Path
+-from types import ModuleType
++"""媒体处理（PDF / 图片 / 音视频）：实现见 prism-tools，这里只做宿主适配。
+ 
+-from PIL import Image, ImageEnhance, ImageOps
+-from prism_tools.engines.local import local_visual
++宿主与包内最大的差别是 OCR：包内固定用 rapidocr，宿主用自己配置的 provider
++（可能是 pytesseract，也可能被显式关闭）。所以这里把识别入口**注入**进引擎，
++而不是在宿主侧另写一份 OCR 实现——两份实现曾经在同一个工具上给出过不同结构
++（一边只有 `text`，一边还带 `blocks` 与 `average_score`）。
++"""
++
++from __future__ import annotations
++
++from prism_tools.engines.advanced import advanced_media as _engine
++from prism_tools.engines.shared.recognition import blocks as recognition_blocks
++from prism_tools.engines.shared.recognition import lines as recognition_lines
+ 
+ from app.services.knowledge_base import ocr
++from app.services.tooling.office._prism import call
++
++#: 引擎的 pymupdf 与锁：别的模块（pro_visual.pdf）直接用。
++pymupdf = _engine.pymupdf
++_pdf_lock = _engine._pdf_lock
+ 
+-try:
+-    import pymupdf
+-except ImportError:
+-    # 缺依赖时放一个空模块占位：调用方照样在这里抛 AttributeError，
+-    # 但模块名对 mypy 始终是 ModuleType，调用点不用再写 Optional 判空。
+-    pymupdf = ModuleType("pymupdf")
+ 
+-_pdf_lock = threading.Lock()
++def _blocks(data):
++    """本地 rapidocr 的块识别。只有 LocalOcrProvider 有这个能力。"""
++    provider = ocr.get_ocr_provider()
++    if not isinstance(provider, ocr.LocalOcrProvider):
++        raise ValueError
++    return recognition_blocks(data, engine=provider.engine())
+ 
+ 
+ def _ocr(data):
++    """按后端配置的 provider 识别一张位图。
++
++    返回结构与 prism-tools 的 `_ocr` 对齐：`text` 一定有；引擎能给块时
++    （本地 rapidocr）再带上 `blocks` 与 `average_score`。
++    """
+     provider = ocr.get_ocr_provider()
+     if isinstance(provider, ocr.DisabledOcrProvider):
+         raise ValueError
++    if isinstance(provider, ocr.LocalOcrProvider):
++        rows = _blocks(data)
++        text = "\n".join(" ".join(line) for line in recognition_lines(rows))
++        return {
++            "text": text[:32000],
++            "blocks": rows[:100],
++            "average_score": round(sum(r["score"] for r in rows) / len(rows), 4) if rows else 0,
++        }
+     return {"text": "\n".join(provider.ocr("source.png", data).values())[:32000]}
+ 
+ 
+ def pdf(op, a, inputs):
+-    with _pdf_lock, pymupdf.open(stream=inputs[0], filetype="pdf") as doc:
+-        if doc.needs_pass or not 1 <= len(doc) <= 500:
+-            raise ValueError
+-        if op in ("render", "ocr", "tables"):
+-            page = doc[a["page"] - 1]
+-            if op == "tables":
+-                return {
+-                    "tables": [
+-                        [[str(c or "")[:120] for c in row[:20]] for row in t.extract()[:50]]
+-                        for t in page.find_tables().tables[:4]
+-                    ]
+-                }
+-            scale = min(3, 2500 / max(page.rect.width, page.rect.height))
+-            png = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB).tobytes("png")
+-            return _ocr(png) if op == "ocr" else ("png", png)
+-        if op == "delete_pages":
+-            remove = set(a["pages"])
+-            if not remove < set(range(1, len(doc) + 1)):
+-                raise ValueError
+-            doc.select([i for i in range(len(doc)) if i + 1 not in remove])
+-        elif op == "number":
+-            for i, page in enumerate(doc, 1):
+-                page.insert_text((page.rect.width / 2, page.rect.height - 14), str(i))
+-        elif op == "watermark":
+-            with pymupdf.open(stream=inputs[1], filetype="pdf") as stamp:
+-                if len(stamp) != 1:
+-                    raise ValueError
+-                for page in doc:
+-                    page.show_pdf_page(page.rect, stamp, 0)
+-        return "pdf", doc.tobytes(garbage=4, deflate=True)
++    return call(_engine.pdf, op, a, inputs, recognize=_ocr)
+ 
+ 
+ def image(op, a, inputs):
+-    pics, _ = local_visual._pictures(inputs)
+-    pic = pics[0]
+-    if op == "contact_sheet":
+-        n, w = a["column"], a["width"]
+-        if n * w * w * ((len(pics) + n - 1) // n) > 20000000:
+-            raise ValueError
+-        pic = Image.new("RGBA", (n * w, w * ((len(pics) + n - 1) // n)), "white")
+-        for i, p in enumerate(pics):
+-            p.thumbnail((w, w))
+-            pic.alpha_composite(p, ((i % n) * w + (w - p.width) // 2, (i // n) * w + (w - p.height) // 2))
+-    elif op == "flip":
+-        pic = (ImageOps.mirror if a["axis"] == "horizontal" else ImageOps.flip)(pic)
+-    elif op == "enhance":
+-        pic = ImageEnhance.Contrast(ImageEnhance.Brightness(pic).enhance(a["brightness"])).enhance(a["contrast"])
+-    elif op == "watermark":
+-        p = pics[1]
+-        p.thumbnail(pic.size)
+-        p.putalpha(p.getchannel("A").point(lambda v: v * a["opacity"]))
+-        pic.alpha_composite(p, (pic.width - p.width, pic.height - p.height))
+-    buf = io.BytesIO()
+-    if op == "compress":
+-        bg = Image.new("RGB", pic.size, "white")
+-        bg.paste(pic, mask=pic.getchannel("A"))
+-        bg.save(buf, "JPEG", quality=a["quality"])
+-        return "jpg", buf.getvalue()
+-    pic.save(buf, "PNG")
+-    return _ocr(buf.getvalue()) if op == "ocr" else ("png", buf.getvalue())
++    return call(_engine.image, op, a, inputs, recognize=_ocr)
+ 
+ 
+ def av(kind, op, a, paths, inputs):
+-    with tempfile.TemporaryDirectory() as folder:
+-        root = Path(folder)
+-        args = []
+-        duration = 0
+-        for i, (path, data) in enumerate(zip(paths, inputs, strict=True)):
+-            ext = Path(path).suffix.lower()[1:]
+-            src = f"input{i}.{ext}"
+-            (root / src).write_bytes(data)
+-            opts = ["-protocol_whitelist", "file", "-f"]
+-            opts += ["mov", "-enable_drefs", "0", "-use_absolute_path", "0"] if ext in ("mp4", "m4a") else [ext]
+-            meta = json.loads(
+-                local_visual._run(
+-                    "ffprobe",
+-                    [
+-                        *opts,
+-                        "-show_entries",
+-                        "stream=codec_type,codec_name,width,height,sample_rate,channels:format=duration",
+-                        "-of",
+-                        "json",
+-                        src,
+-                    ],
+-                    root,
+-                )
+-            )
+-            streams = meta["streams"]
+-            duration += float(meta["format"]["duration"])
+-            if (
+-                not 0 < duration <= 300
+-                or len(streams) > 8
+-                or any(s.get("width", 0) * s.get("height", 0) > 8294400 for s in streams)
+-            ):
+-                raise ValueError
+-            stream = next(s for s in streams if s["codec_type"] == kind)
+-            if op == "info":
+-                return {**stream, "duration": duration}
+-            args.extend([*opts, "-i", src])
+-        if kind == "audio" or op == "audio":
+-            target = a.get("audio_format", "wav")
+-            if target not in {"wav", "mp3", "ogg", "flac"}:
+-                raise ValueError
+-            if op == "concat":
+-                chain = "".join(
+-                    f"[{i}:a:0]aformat=sample_rates=44100:channel_layouts=stereo,asetpts=PTS-STARTPTS[a{i}];"
+-                    for i in range(len(inputs))
+-                )
+-                args += [
+-                    "-filter_complex",
+-                    chain
+-                    + "".join(f"[a{i}]" for i in range(len(inputs)))
+-                    + f"concat=n={len(inputs)}:v=0:a=1[out]",
+-                    "-map",
+-                    "[out]",
+-                ]
+-            else:
+-                args += ["-map", "0:a:0"]
+-                if op == "trim":
+-                    args += ["-ss", str(a["seconds"]), "-t", str(a["duration"])]
+-                if op in ("volume", "denoise", "normalize"):
+-                    args += [
+-                        "-af",
+-                        {
+-                            "volume": f"volume={float(a.get('gain_db', 0))}dB",
+-                            "normalize": "loudnorm",
+-                            "denoise": "afftdn",
+-                        }[op],
+-                    ]
+-            args += ["-ar", "44100", "-ac", "2"]
+-        else:
+-            target = "mp4"
+-            if op == "concat":
+-                chain = "".join(
+-                    f"[{i}:v:0]scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=24,setpts=PTS-STARTPTS[v{i}];"
+-                    for i in range(len(inputs))
+-                )
+-                args += [
+-                    "-filter_complex",
+-                    chain
+-                    + "".join(f"[v{i}]" for i in range(len(inputs)))
+-                    + f"concat=n={len(inputs)}:v=1:a=0[out]",
+-                    "-map",
+-                    "[out]",
+-                    "-an",
+-                ]
+-            else:
+-                args += ["-map", "0:v:0", "-map", "0:a:0?", "-c:a", "aac"]
+-                if op == "rotate":
+-                    args += ["-vf", {90: "transpose=1", 180: "hflip,vflip", 270: "transpose=2"}[a["angle"]]]
+-                elif op == "crop":
+-                    w, h, x, y = (int(a[k]) for k in ("width", "height", "x", "y"))
+-                    if x + w > stream["width"] or y + h > stream["height"] or any(v % 2 for v in (x, y, w, h)):
+-                        raise ValueError
+-                    args += ["-vf", f"crop={w}:{h}:{x}:{y}"]
+-                elif op == "speed":
+-                    speed = float(a["speed"])
+-                    args += ["-vf", f"setpts=(PTS-STARTPTS)/{speed}"]
+-                    if any(s["codec_type"] == "audio" for s in streams):
+-                        args += ["-af", f"atempo={speed}"]
+-            args += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+-        output = root / ("output." + target)
+-        local_visual._run("ffmpeg", [*args, "-map_metadata", "-1", "-fs", "17000000", output.name], root)
+-        if output.stat().st_size > 16 * 1024**2:
+-            raise ValueError
+-        return target, output.read_bytes()
++    return call(_engine.av, kind, op, a, paths, inputs)
+diff --git a/backend/app/services/tooling/office/local/local_data.py b/backend/app/services/tooling/office/local/local_data.py
+index 88ecf3aa..18ecac15 100644
+--- a/backend/app/services/tooling/office/local/local_data.py
++++ b/backend/app/services/tooling/office/local/local_data.py
+@@ -1,137 +1,21 @@
+-"""Bounded file comparisons and tabular transformations with artifact-only output."""
++"""Bounded file comparisons and tabular transformations with artifact-only output.
+ 
+-from __future__ import annotations
++实现见 `prism_tools.engines.local.local_data` 与 `prism_tools.files`——表格读取、
++去重、排序、导出只有一份，在 prism-tools 里。这里只做宿主适配：把后端的
++目录授权（或已上传的输入）包装成引擎要的 reader。
++"""
+ 
+-import csv
+-import io
+-import json
+-import math
+-from pathlib import Path
++from __future__ import annotations
+ 
+-from prism_tools.engines.local import local_office
++from prism_tools.engines.local import local_data as _engine
+ from prism_tools.files import inspect_files as inspect_bytes
+ 
+-from app.services.tooling.workspace.local_directory import read_local_bytes
++from app.services.tooling.office._prism import call, reader
+ 
+ 
+ def inspect_files(op, args, grant, *, read=None):
+-    return inspect_bytes(op, args, read or (lambda path: read_local_bytes(path, grant_key=grant)))
+-
+-
+-def _unique(pairs):
+-    obj = dict(pairs)
+-    if len(obj) != len(pairs):
+-        raise ValueError
+-    return obj
+-
+-
+-def _records(path, text):
+-    ext = Path(path).suffix.lower()
+-    if ext in (".csv", ".tsv"):
+-        reader = csv.reader(io.StringIO(text, newline=""), delimiter="," if ext == ".csv" else "\t", strict=True)
+-        header = next(reader)
+-        if len(set(header)) != len(header):
+-            raise ValueError
+-        for line in reader:
+-            if line:
+-                yield dict(zip(header, line, strict=True))
+-    elif ext == ".json":
+-        items = json.loads(text, object_pairs_hook=_unique)
+-        if not isinstance(items, list):
+-            raise ValueError
+-        yield from items
+-    elif ext == ".jsonl":
+-        for line in io.StringIO(text):
+-            if line.strip():
+-                yield json.loads(line, object_pairs_hook=_unique)
+-    else:
+-        raise ValueError
+-
+-
+-def _read(paths, grant, read=None):
+-    remaining = 8 * 1024**2
+-    rows = []
+-    columns = []
+-    for path in paths:
+-        data = read(path) if read else read_local_bytes(path, grant_key=grant)
+-        remaining -= len(data)
+-        if remaining < 0:
+-            raise ValueError
+-        before = len(rows)
+-        for item in _records(path, data.decode("utf-8-sig")):
+-            if not isinstance(item, dict) or not 1 <= len(item) <= 100:
+-                raise ValueError
+-            if not columns:
+-                columns = list(item)
+-                if any(not k.strip() or len(k) > 128 for k in columns):
+-                    raise ValueError
+-            if rows and item.keys() != rows[0].keys():
+-                raise ValueError
+-            if len(rows) >= 10000 or (len(rows) + 1) * len(columns) > 100000:
+-                raise ValueError
+-            if any(
+-                isinstance(v, dict | list)
+-                or (isinstance(v, float) and not math.isfinite(v))
+-                or (isinstance(v, str) and len(v) > 32000)
+-                for v in item.values()
+-            ):
+-                raise ValueError
+-            rows.append(item)
+-        if len(rows) == before:
+-            raise ValueError
+-    return columns, rows
+-
+-
+-def _output(fmt, cols, rows):
+-    if fmt == "json":
+-        return fmt, json.dumps([{c: r[c] for c in cols} for r in rows], ensure_ascii=False).encode()
+-    if fmt == "jsonl":
+-        return fmt, (
+-            "\n".join(json.dumps({c: r[c] for c in cols}, ensure_ascii=False) for r in rows) + "\n"
+-        ).encode()
+-    matrix = [cols, *([r[c] for c in cols] for r in rows)]
+-    if fmt == "xlsx":
+-        return local_office.excel("create", {"sheet": "Data", "rows": matrix}, None)
+-    if fmt not in ("csv", "tsv"):
+-        raise ValueError
+-    buf = io.StringIO(newline="")
+-    writer = csv.writer(buf, delimiter="," if fmt == "csv" else "\t")
+-    for line in matrix:
+-        writer.writerow(local_office._csv_value(value) for value in line)
+-    return fmt, buf.getvalue().encode("utf-8-sig")
++    return inspect_bytes(op, args, read or reader(grant))
+ 
+ 
+ def transform(op, args, grant, *, read=None):
+-    paths = args["paths"] if op == "merge" else [args["path"]]
+-    cols, rows = _read(paths, grant, read)
+-    if op == "inspect":
+-        return {
+-            "rows": len(rows),
+-            "columns": cols,
+-            "empty": {c: sum(r[c] is None or r[c] == "" for r in rows) for c in cols},
+-        }
+-    if op in ("select", "deduplicate"):
+-        keys = args["columns"]
+-        if not set(keys).issubset(cols):
+-            raise ValueError
+-        if op == "select":
+-            cols = keys
+-        else:
+-            unique = {}
+-            for row in rows:
+-                unique.setdefault(tuple((type(row[k]), row[k]) for k in keys), row)
+-            rows = list(unique.values())
+-    elif op in ("sort", "filter"):
+-        field = args["field"]
+-        if field not in cols:
+-            raise ValueError
+-        if op == "sort":
+-            rows.sort(
+-                key=lambda r: (r[field] is None, isinstance(r[field], str), r[field]), reverse=args["descending"]
+-            )
+-        else:
+-            value = args["value"]
+-            rows = [r for r in rows if r[field] == value and isinstance(r[field], bool) == isinstance(value, bool)]
+-    elif op not in ("convert", "merge"):
+-        raise ValueError
+-    return _output(args["output"], cols, rows)
++    return call(_engine.transform, op, args, read or reader(grant))
+diff --git a/backend/app/services/tooling/office/local/local_zip.py b/backend/app/services/tooling/office/local/local_zip.py
+index 01682420..3e59f41b 100644
+--- a/backend/app/services/tooling/office/local/local_zip.py
++++ b/backend/app/services/tooling/office/local/local_zip.py
+@@ -1,260 +1,45 @@
+-"""Archive operations on authorized bytes; never extract member paths on the host."""
++"""Archive operations on authorized bytes; never extract member paths on the host.
++
++实现见 `prism_tools.engines.local.local_zip`——压缩包的读写与成员名校验只有
++一份，在 prism-tools 里。这里保留的是宿主特有的两件事：按授权键读字节，
++以及把解出来的文件落进产物中心。
++"""
+ 
+ from __future__ import annotations
+ 
+ import asyncio
+-import gzip
+ import hashlib
+-import io
+-import stat
+-import tarfile
+ import tempfile
+-import unicodedata
+-import zipfile
+-import zlib
+-from pathlib import Path, PureWindowsPath
++from pathlib import Path
++
++from prism_tools.engines.local import local_zip as _engine
+ 
+ from app.core.config import settings
+ from app.core.errors import AppError, ErrorCode
+ from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+-from app.services.storage.keys import safe_relative_path
++from app.services.tooling.office._prism import reader
+ from app.services.tooling.office.local import secure_archive
+-from app.services.tooling.workspace.local_directory import read_local_bytes
+-
+-_LIMIT = 16 * 1024**2
+-
+-
+-def _validate(names):
+-    seen = set()
+-    for name in names:
+-        if safe_relative_path(name) != name or "\\" in name or any(ch in '<>:"|?*' or ord(ch) < 32 for ch in name):
+-            raise ValueError
+-        if any(p.endswith((" ", ".")) or PureWindowsPath(p).is_reserved() for p in name.split("/")):
+-            raise ValueError
+-        key = unicodedata.normalize("NFC", name).casefold()
+-        if key in seen or any(key.startswith(s + "/") or s.startswith(key + "/") for s in seen):
+-            raise ValueError
+-        seen.add(key)
+-
+ 
+-def _entries(z):
+-    if len(z.infolist()) > 200:
+-        raise ValueError
+-    files = {}
+-    names = []
+-    size = 0
+-    for item in z.infolist():
+-        if (
+-            item.orig_filename != item.filename
+-            or item.flag_bits & 1
+-            or item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+-        ):
+-            raise ValueError
+-        mode = stat.S_IFMT(item.external_attr >> 16)
+-        if item.is_dir():
+-            if mode not in (0, stat.S_IFDIR) or item.file_size:
+-                raise ValueError
+-            _validate([item.filename[:-1]])
+-            continue
+-        if mode not in (0, stat.S_IFREG):
+-            raise ValueError
+-        size += item.file_size
+-        if item.file_size > _LIMIT or size > 2 * _LIMIT:
+-            raise ValueError
+-        names.append(item.filename)
+-        files[item.filename] = item
+-    _validate(names)
+-    return files
+-
+-
+-def _pack(files):
+-    if len(files) > 200 or sum(map(len, files.values())) > 2 * _LIMIT:
+-        raise ValueError
+-    _validate(files)
+-    buf = io.BytesIO()
+-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as z:
+-        for name, data in files.items():
+-            z.writestr(name, data)
+-    if buf.tell() > _LIMIT:
+-        raise ValueError
+-    return [("archive.zip", buf.getvalue())]
+-
+-
+-def _append(files, paths, grant):
+-    _validate([*files, *paths])
+-    size = sum(map(len, files.values()))
+-    for path in paths:
+-        data = read_local_bytes(path, grant_key=grant)
+-        size += len(data)
+-        if size > 2 * _LIMIT:
+-            raise ValueError
+-        files[path] = data
+-    return _pack(files)
+-
+-
+-def process(name, args, grant):
+-    if name == "zip.create":
+-        return _append({}, args["files"], grant)
+-    if not args["path"].lower().endswith(".zip"):
+-        raise ValueError
+-    data = read_local_bytes(args["path"], grant_key=grant)
+-    with zipfile.ZipFile(io.BytesIO(data)) as z:
+-        files = _entries(z)
+-        if name == "zip.list":
+-            return {
+-                "items": [
+-                    {"name": key, "size": v.file_size, "compressed": v.compress_size} for key, v in files.items()
+-                ]
+-            }
+-        if name == "zip.verify":
+-            for item in files.values():
+-                z.read(item)
+-            return {"ok": True, "files": len(files)}
+-        if name == "zip.read_text":
+-            text = z.read(files[args["member"]]).decode("utf-8-sig")
+-            if "\0" in text:
+-                raise ValueError
+-            return {"text": text[:16000], "truncated": len(text) > 16000}
+-        if name == "zip.extract":
+-            selected = args.get("members", list(files))
+-            if not 1 <= len(selected) <= 50 or len(set(selected)) != len(selected):
+-                raise ValueError
+-            return [(key, z.read(files[key])) for key in selected]
+-        if name == "zip.remove":
+-            removed = set(args["members"])
+-            if not removed.issubset(files):
+-                raise ValueError
+-            return _pack({key: z.read(v) for key, v in files.items() if key not in removed})
+-        if name == "zip.add":
+-            return _append({key: z.read(v) for key, v in files.items()}, args["files"], grant)
+-    raise ValueError
+-
+-
+-def _gunzip(data, limit):
+-    decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+-    body = decoder.decompress(data, limit + 1)
+-    if len(body) > limit or not decoder.eof or decoder.unused_data or decoder.unconsumed_tail:
+-        raise ValueError
+-    return body
+-
+-
+-def _gzip_file(name, args, grant):
+-    path = args["path"]
+-    filename = Path(path).name
+-    data = read_local_bytes(path, grant_key=grant)
+-    if name == "gzip.compress":
+-        body = gzip.compress(data, compresslevel=6, mtime=0)
+-        filename += ".gz"
+-    else:
+-        if not filename.lower().endswith(".gz"):
+-            raise ValueError
+-        body = _gunzip(data, _LIMIT)
+-        if name == "gzip.verify":
+-            return {"ok": True, "bytes": len(body)}
+-        filename = filename[:-3]
+-    _validate([filename])
+-    if len(body) > _LIMIT:
+-        raise ValueError
+-    return [(filename, body)]
+-
+-
+-def _make_tar(files, compression):
+-    buf = io.BytesIO()
+-    with tarfile.open(fileobj=buf, mode="w", format=tarfile.PAX_FORMAT) as archive:
+-        for key, body in files:
+-            item = tarfile.TarInfo(key)
+-            item.size = len(body)
+-            if buf.tell() + len(body) > 2 * _LIMIT:
+-                raise ValueError
+-            archive.addfile(item, io.BytesIO(body))
+-    if buf.tell() > 2 * _LIMIT:
+-        raise ValueError
+-    result = buf.getvalue()
+-    filename = "archive.tar"
+-    if compression == "gzip":
+-        result = gzip.compress(result, compresslevel=6, mtime=0)
+-        filename += ".gz"
+-    if len(result) > _LIMIT:
+-        raise ValueError
+-    return [(filename, result)]
+-
+-
+-def _tar_files(data):
+-    if len(data) % 512 or len(data) < 1024 or data[-1024:] != bytes(1024):
+-        raise ValueError
+-    files = {}
+-    total = 0
+-    with tarfile.open(fileobj=io.BytesIO(data), mode="r:") as archive:
+-        for index, item in enumerate(archive):
+-            if index >= 200 or item.sparse is not None or not 0 <= item.size <= _LIMIT:
+-                raise ValueError
+-            key = item.name
+-            while key.startswith("./"):
+-                key = key[2:]
+-            if item.isdir() and not item.size:
+-                if key not in ("", "."):
+-                    _validate([key])
+-                continue
+-            if item.type not in (tarfile.REGTYPE, tarfile.AREGTYPE) or key in files:
+-                raise ValueError
+-            total += item.size
+-            end = item.offset_data + item.size
+-            if total > 2 * _LIMIT or end > len(data) - 1024:
+-                raise ValueError
+-            files[key] = data[item.offset_data : end]
+-        if any(memoryview(data)[archive.offset :]):
+-            raise ValueError
+-    _validate(files)
+-    return files
+-
+-
+-def _tar_operation(name, args, grant):
+-    if name == "tar.create":
+-        paths = args["files"]
+-        _validate(paths)
+-        return _make_tar(((p, read_local_bytes(p, grant_key=grant)) for p in paths), args["compression"])
+-    path = args["path"]
+-    data = read_local_bytes(path, grant_key=grant)
+-    if name == "zip.to_tar":
+-        if not path.lower().endswith(".zip"):
+-            raise ValueError
+-        with zipfile.ZipFile(io.BytesIO(data)) as z:
+-            return _make_tar(((key, z.read(item)) for key, item in _entries(z).items()), args["compression"])
+-    if path.lower().endswith((".tgz", ".tar.gz")):
+-        data = _gunzip(data, 2 * _LIMIT)
+-    elif not path.lower().endswith(".tar"):
+-        raise ValueError
+-    files = _tar_files(data)
+-    if name == "tar.list":
+-        return {"items": [{"name": key, "size": len(value)} for key, value in files.items()]}
+-    if name == "tar.read_text":
+-        text = files[args["member"]].decode("utf-8-sig")
+-        if "\0" in text:
+-            raise ValueError
+-        return {"text": text[:16000], "truncated": len(text) > 16000}
+-    if name == "tar.to_zip":
+-        return _pack(files)
+-    if name == "tar.extract":
+-        selected = args.get("members", list(files))
+-        if not 1 <= len(selected) <= 50 or len(set(selected)) != len(selected):
+-            raise ValueError
+-        return [(key, files[key]) for key in selected]
+-    raise ValueError
++#: 引擎里的纯函数，别处直接用（site_review / pro_local 要 _pack / _entries）。
++_entries = _engine._entries
++_pack = _engine._pack
++_validate = _engine._validate
+ 
+ 
+ async def execute(db, invocation_id, run_id, name, args, grant):
++    read = reader(grant)
+     try:
+-        handler = process
++        handler = _engine.process
+         if name.startswith("gzip."):
+-            handler = _gzip_file
++            handler = _engine._gzip_file
+         elif name.startswith("tar.") or name == "zip.to_tar":
+-            handler = _tar_operation
++            handler = _engine._tar_operation
+         if name.partition(".")[0] in secure_archive.FORMATS:
+             result = await asyncio.wait_for(
+                 asyncio.to_thread(secure_archive.process, name, args, grant, _validate), timeout=85
+             )
+         else:
+-            result = await asyncio.wait_for(asyncio.to_thread(handler, name, args, grant), timeout=85)
++            result = await asyncio.wait_for(asyncio.to_thread(handler, name, args, read), timeout=85)
+         if isinstance(result, dict):
+             return result
+         if sum(len(body) for _, body in result) > settings.executor_max_total_artifact_bytes:
+diff --git a/backend/app/services/tooling/office/local/secure_archive.py b/backend/app/services/tooling/office/local/secure_archive.py
+index 8762f22f..274c501e 100644
+--- a/backend/app/services/tooling/office/local/secure_archive.py
++++ b/backend/app/services/tooling/office/local/secure_archive.py
+@@ -1,177 +1,25 @@
+-"""Fixed 7-Zip commands with stdin credentials and bounded stdout extraction."""
++"""7-Zip 固定命令：实现见 prism-tools，这里只做宿主适配。
++
++引擎实现在 `prism_tools.engines.local.secure_archive`，与 prism-tools 的其他
++引擎共用同一份代码。这里保留的只有两件事：把后端的目录授权包装成引擎要的
++reader，以及把引擎的错误翻译成后端的错误契约。
++"""
+ 
+ from __future__ import annotations
+ 
+-import os
+-import shutil
+-import subprocess
+-import tempfile
+-import threading
+-import time
+-from pathlib import Path
++from prism_tools.engines.local import secure_archive as _engine
+ 
+-from app.core.errors import AppError, ErrorCode
+-from app.services.tooling.workspace.local_directory import read_local_bytes
++from app.services.tooling.office._prism import call, reader
+ 
+-LIMIT = 16 * 1024**2
+-FORMATS = {"archive7z": "7z", "rar": "rar", "zip_aes": "zip"}
++FORMATS = _engine.FORMATS
++LIMIT = _engine.LIMIT
+ 
+ 
+ def binary():
+-    if os.name == "nt":
+-        for base, suffix in (("LOCALAPPDATA", "Prism/tools/7-Zip"), ("ProgramFiles", "7-Zip")):
+-            if os.environ.get(base):
+-                path = Path(os.environ[base]) / suffix / "7z.exe"
+-                if path.is_file() and path.with_name("7z.dll").is_file():
+-                    return str(path)
+-    for program in ("7zz", "7z"):
+-        found = shutil.which(program)
+-        if found and Path(found).is_absolute() and Path(found).resolve().parent != Path.cwd():
+-            return found
+-    raise AppError(
+-        ErrorCode.TOOL_EXECUTION_FAILED, "请安装完整的 7-Zip 并确认服务可找到 7z 或 7zz。", status_code=422
+-    )
+-
+-
+-def _command(root, params, password, deadline, limit):
+-    remaining = deadline - time.monotonic()
+-    if remaining <= 0:
+-        raise ValueError
+-    cmd = [binary(), *params[:1], "-bd", "-y", "-sccUTF-8", "-spd", "-mmt=2", *params[1:]]
+-    with subprocess.Popen(
+-        cmd,
+-        cwd=root,
+-        stdin=subprocess.PIPE,
+-        stdout=subprocess.PIPE,
+-        stderr=subprocess.DEVNULL,
+-        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
+-    ) as child:
+-        timer = threading.Timer(min(remaining, 30), child.kill)
+-        timer.start()
+-        try:
+-            if password:
+-                child.stdin.write((password + "\n").encode())
+-            child.stdin.close()
+-            data = child.stdout.read(limit + 1)
+-            if len(data) > limit or child.wait() != 0:
+-                raise ValueError
+-            return data
+-        finally:
+-            timer.cancel()
+-            if child.poll() is None:
+-                child.kill()
+-
+-
+-def _list(root, source, kind, password, deadline, validate):
+-    data = _command(root, ["l", "-slt", "-ba", "-t" + kind, "--", source], password, deadline, 512 * 1024)
+-    result = {}
+-    total = 0
+-    text = data.decode("utf-8").replace("\r\n", "\n")
+-    first = text.find("Path = ")
+-    if first < 0:
+-        raise ValueError
+-    for block in text[first:].strip("\n").split("\n\n"):
+-        fields = {}
+-        for line in block.split("\n"):
+-            key, sep, value = line.partition(" = ")
+-            if not sep or key in fields:
+-                raise ValueError
+-            fields[key] = value
+-        path = fields["Path"].replace(os.sep, "/")
+-        validate([path])
+-        attrs = fields.get("Attributes", "")
+-        if (
+-            any(fields.get(k) for k in ("Symbolic Link", "Hard Link", "Copy Link", "Comment"))
+-            or any(fields.get(k) == "+" for k in ("Alternate Stream", "Split Before", "Split After", "Anti"))
+-            or any(part.startswith(("l", "b", "c", "p", "s")) for part in attrs.split() if len(part) >= 10)
+-        ):
+-            raise ValueError
+-        if fields.get("Folder") == "+" or attrs.startswith("D"):
+-            continue
+-        size = int(fields["Size"])
+-        total += size
+-        if path in result or not 0 <= size <= LIMIT or total > 2 * LIMIT or len(result) >= 50:
+-            raise ValueError
+-        result[path] = {"name": path, "size": size, "encrypted": fields.get("Encrypted") == "+"}
+-    validate(result)
+-    return result
+-
+-
+-def _create(root, kind, args, grant, password, deadline, validate):
+-    if kind == "zip" and not (password.isascii() and password.isprintable()):
+-        raise AppError(
+-            ErrorCode.VALIDATION_ERROR,
+-            "创建加密 ZIP 请使用可打印 ASCII 密码。中文密码可改用 7z 格式。",
+-            status_code=422,
+-        )
+-    paths = args["files"]
+-    validate(paths)
+-    if kind == "rar" or (kind == "zip" and not password) or not 1 <= len(paths) <= 50:
+-        raise ValueError
+-    folder = root / "input"
+-    folder.mkdir()
+-    total = 0
+-    for path in paths:
+-        data = read_local_bytes(path, grant_key=grant)
+-        total += len(data)
+-        if total > 2 * LIMIT:
+-            raise ValueError
+-        target = folder / path
+-        target.parent.mkdir(parents=True, exist_ok=True)
+-        target.write_bytes(data)
+-    output = root / ("archive." + kind)
+-    options = ["-p", "-mhe=on" if kind == "7z" else "-mem=AES256"] if password else []
+-    _command(folder, ["a", "-t" + kind, *options, "--", str(output), "."], password, deadline, 128 * 1024)
+-    if not 0 < output.stat().st_size <= LIMIT:
+-        raise ValueError
+-    return [(output.name, output.read_bytes())]
++    """定位 7z 可执行文件；找不到时抛后端契约里的 AppError。"""
++    return call(_engine.binary)
+ 
+ 
+ def process(name, args, grant, validate):
+-    prefix, op = name.split(".")
+-    kind = FORMATS[prefix]
+-    password = args.get("password_ref", "")
+-    if "password_ref" in args and (
+-        not password or len(password.encode()) > 512 or any(ord(c) < 32 for c in password)
+-    ):
+-        raise ValueError
+-    deadline = time.monotonic() + 75
+-    with tempfile.TemporaryDirectory() as folder:
+-        root = Path(folder)
+-        if op == "create":
+-            return _create(root, kind, args, grant, password, deadline, validate)
+-        if not args["path"].lower().endswith("." + kind):
+-            raise ValueError
+-        data = read_local_bytes(args["path"], grant_key=grant)
+-        source = "input." + kind
+-        if kind == "rar" and data.startswith(b"Rar!\x1a\x07\x01\x00"):
+-            kind = "rar5"
+-        (root / source).write_bytes(data)
+-        entries = _list(root, source, kind, password, deadline, validate)
+-        if op == "list":
+-            return {"items": list(entries.values())}
+-        names = [args["member"]] if op == "read_text" else args.get("members", list(entries))
+-        if not names or len(names) != len(set(names)):
+-            raise ValueError
+-        outputs = []
+-        for key in names:
+-            entry = entries[key]
+-            if entry["encrypted"] and not password:
+-                raise AppError(
+-                    ErrorCode.TOOL_EXECUTION_FAILED, "加密成员需要已授权的密码凭据引用。", status_code=422
+-                )
+-            body = _command(root, ["x", "-so", "-t" + kind, "--", source, key], password, deadline, entry["size"])
+-            if len(body) != entry["size"]:
+-                raise ValueError
+-            if op == "read_text":
+-                text = body.decode("utf-8-sig")
+-                if "\0" in text:
+-                    raise ValueError
+-                return {"text": text[:16000], "truncated": len(text) > 16000}
+-            if op == "extract":
+-                outputs.append((key, body))
+-        if op == "verify":
+-            return {"ok": True, "files": len(entries)}
+-        if op != "extract":
+-            raise ValueError
+-        return outputs
++    """`grant` 是后端的授权键；引擎要的是一个按路径读字节的函数。"""
++    return call(_engine.process, name, args, reader(grant), validate)
+diff --git a/backend/app/services/tooling/office/pro/native_visio.py b/backend/app/services/tooling/office/pro/native_visio.py
+index fe3fd395..478c2f5a 100644
+--- a/backend/app/services/tooling/office/pro/native_visio.py
++++ b/backend/app/services/tooling/office/pro/native_visio.py
+@@ -8,6 +8,7 @@ callers fall back to the pure-Python generator when Visio is unavailable.
+ 
+ from __future__ import annotations
+ 
++import contextlib
+ import copy
+ import ctypes
+ import io
+@@ -91,19 +92,13 @@ def create_flow_pages(pages, with_waypoints: bool = True) -> tuple[str, bytes]:
+         if not result["valid"]:
+             raise ValueError("；".join(result["errors"]))
+     result = _create(pages)
+-    if with_waypoints and any(
+-        edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])
+-    ):
++    if with_waypoints and any(edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])):
+         return "vsdx", apply_waypoints(result[1], pages)
+     return result
+ 
+ 
+ def export_pdf(body: bytes, pages) -> tuple[str, bytes]:
+-    if (
+-        not isinstance(pages, list)
+-        or not pages
+-        or not all(isinstance(page, int) and page >= 1 for page in pages)
+-    ):
++    if not isinstance(pages, list) or not pages or not all(isinstance(page, int) and page >= 1 for page in pages):
+         raise ValueError("pages 必须是非空正整数列表")
+     if len(set(pages)) != len(pages):
+         raise ValueError("pages 不能重复")
+@@ -146,10 +141,8 @@ def _export(
+         pid = _process_id(visio)
+         visio.Visible = False
+         visio.AlertResponse = 7
+-        try:
++        with contextlib.suppress(Exception):
+             visio.ScreenUpdating = False
+-        except Exception:
+-            pass
+         doc = visio.Documents.Open(str(source))
+         if fmt == "pdf":
+             doc.ExportAsFixedFormat(1, str(output), 1, 0)
+@@ -183,16 +176,12 @@ def _export(
+         raise VisioUnavailable(f"Visio 导出失败：{exc}") from exc
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -204,9 +193,7 @@ def add_page(body: bytes, flow) -> tuple[str, bytes]:
+     if not result["valid"]:
+         raise ValueError("；".join(result["errors"]))
+     pages = _flow_pages(body)
+-    updated = _modify_document(
+-        body, lambda doc: _add_page(doc, flow, len(pages))
+-    )
++    updated = _modify_document(body, lambda doc: _add_page(doc, flow, len(pages)))
+     return "vsdx", _inject_flow(updated, _flow_payload([*pages, flow]))
+ 
+ 
+@@ -329,10 +316,8 @@ def _modify_document(body: bytes, callback):
+         pid = _process_id(visio)
+         visio.Visible = False
+         visio.AlertResponse = 7
+-        try:
++        with contextlib.suppress(Exception):
+             visio.ScreenUpdating = False
+-        except Exception:
+-            pass
+         doc = visio.Documents.Open(str(source))
+         callback(doc)
+         doc.SaveAs(str(output))
+@@ -344,16 +329,12 @@ def _modify_document(body: bytes, callback):
+         raise VisioUnavailable(f"Visio 页面操作失败：{exc}") from exc
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -415,10 +396,8 @@ def _create(pages) -> tuple[str, bytes]:
+         pid = _process_id(visio)
+         visio.Visible = False
+         visio.AlertResponse = 7
+-        try:
++        with contextlib.suppress(Exception):
+             visio.ScreenUpdating = False
+-        except Exception:
+-            pass
+         doc = visio.Documents.Add(str(_template_path(visio)))
+         base = doc.Pages.Item(1)
+         for _ in range(len(pages) - 1):
+@@ -439,16 +418,12 @@ def _create(pages) -> tuple[str, bytes]:
+         raise VisioUnavailable(f"Visio 原生生图失败：{exc}") from exc
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         if folder is not None:
+@@ -476,7 +451,11 @@ def _prepare_page(page, flow, doc, index) -> None:
+ 
+ def _adjust_lanes(page, titles) -> list[Any]:
+     lanes = sorted(
+-        [shape for shape in page.Shapes if (shape.NameU or "").startswith(("Swimlane (vertical)", "Swimlane (horizontal)"))],
++        [
++            shape
++            for shape in page.Shapes
++            if (shape.NameU or "").startswith(("Swimlane (vertical)", "Swimlane (horizontal)"))
++        ],
+         key=lambda shape: shape.CellsU("PinX").ResultIU,
+     )
+     if not lanes:
+@@ -543,7 +522,7 @@ def _node_positions(flow, lanes):
+ 
+ def _node_distances(flow):
+     starts = [node["id"] for node in flow["nodes"] if node.get("kind", "task") == "start"]
+-    distances = {node_id: 0 for node_id in starts}
++    distances = dict.fromkeys(starts, 0)
+     frontier = list(starts)
+     while frontier:
+         node_id = frontier.pop(0)
+@@ -766,10 +745,8 @@ def _apply_waypoints(page, connector, edge) -> None:
+         )
+         for cell in ("Char.Color", "Char.Font", "Char.Size"):
+             if cell in style:
+-                try:
++                with contextlib.suppress(Exception):
+                     text_shape.CellsU(cell).FormulaU = style[cell]
+-                except Exception:
+-                    pass
+         _copy_shape_layers(connector, page, text_shape)
+ 
+ 
+@@ -809,8 +786,10 @@ def _fit_swimlanes(page, lanes, positions):
+ 
+ def _add_nodes_and_edges(page, flow, lanes, doc) -> dict[str, Any]:
+     positions = _node_positions(flow, lanes)
+-    if positions and not any(node.get("x") is not None for node in flow["nodes"]) and not any(
+-        edge.get("waypoints") for edge in flow.get("edges", [])
++    if (
++        positions
++        and not any(node.get("x") is not None for node in flow["nodes"])
++        and not any(edge.get("waypoints") for edge in flow.get("edges", []))
+     ):
+         _fit_swimlanes(page, lanes, positions)
+         positions = _node_positions(flow, lanes)
+@@ -840,8 +819,12 @@ def _add_connectors(page, flow, doc, shapes) -> None:
+     automatic = not any(node.get("x") is not None for node in flow["nodes"]) and not any(
+         item.get("waypoints") for item in edges
+     )
+-    corrections = {source for source, target in pairs if (target, source) in pairs and
+-                   shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU}
++    corrections = {
++        source
++        for source, target in pairs
++        if (target, source) in pairs
++        and shapes[source].CellsU("PinY").ResultIU < shapes[target].CellsU("PinY").ResultIU
++    }
+     lanes = {node["id"]: node["lane"] for node in flow["nodes"]}
+     sources: dict[str, set[Any]] = {}
+     for item in edges:
+@@ -906,16 +889,12 @@ def _read_document(body: bytes, callback):
+         return callback(doc)
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -1053,10 +1032,7 @@ def list_layers(body: bytes):
+     return _read_document(
+         body,
+         lambda doc: {
+-            "pages": [
+-                {"name": page.Name, "layers": [layer.Name for layer in page.Layers]}
+-                for page in doc.Pages
+-            ]
++            "pages": [{"name": page.Name, "layers": [layer.Name for layer in page.Layers]} for page in doc.Pages]
+         },
+     )
+ 
+@@ -1162,10 +1138,7 @@ def list_masters(stencil: str):
+         if "visio/masters/masters.xml" not in archive.namelist():
+             raise ValueError("Stencil 中没有 Master")
+         root = fromstring(archive.read("visio/masters/masters.xml"))
+-    masters = [
+-        {"name": item.get("Name"), "name_u": item.get("NameU")}
+-        for item in root.findall("./{*}Master")
+-    ]
++    masters = [{"name": item.get("Name"), "name_u": item.get("NameU")} for item in root.findall("./{*}Master")]
+     return {"name": path.stem, "path": str(path), "masters": masters}
+ 
+ 
+@@ -1189,16 +1162,12 @@ def _use_document(path: Path):
+         return output.read_bytes()
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -1241,22 +1210,16 @@ def use_master(stencil: str, master: str) -> tuple[str, bytes]:
+         return "vsdx", binary
+     finally:
+         if stencil_doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 stencil_doc.Close()
+-            except Exception:
+-                pass
+             stencil_doc = None
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -1411,10 +1374,8 @@ def fit_page(body: bytes):
+             _, _, right, top = bounds
+             width = max(right, 1.0) + 0.25
+             height = max(top, 1.0) + 0.25
+-            try:
++            with contextlib.suppress(Exception):
+                 page.AutoSize = False
+-            except Exception:
+-                pass
+             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
+             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
+             background = _find_shape(page, "PrismBackground")
+@@ -1471,7 +1432,17 @@ def apply_theme(body: bytes, theme: str, family: str, points: int):
+     return "vsdx", _inject_flow(updated, _flow_payload(pages))
+ 
+ 
+-def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page_height, header: str, footer: str, background: str):
++def set_page(
++    body: bytes,
++    paper: str,
++    orientation: str,
++    margin,
++    page_width,
++    page_height,
++    header: str,
++    footer: str,
++    background: str,
++):
+     if paper == "custom":
+         if not page_width or not page_height:
+             raise ValueError("自定义纸张需要 page_width 和 page_height")
+@@ -1492,10 +1463,8 @@ def set_page(body: bytes, paper: str, orientation: str, margin, page_width, page
+ 
+     def action(doc):
+         for page in doc.Pages:
+-            try:
++            with contextlib.suppress(Exception):
+                 page.AutoSize = False
+-            except Exception:
+-                pass
+             page.PageSheet.CellsU("PageWidth").FormulaU = f"{width} in"
+             page.PageSheet.CellsU("PageHeight").FormulaU = f"{height} in"
+             page.PageSheet.CellsU("PrintPageOrientation").FormulaU = "2" if width > height else "1"
+@@ -1521,10 +1490,8 @@ def add_title(body: bytes, page_number: int, text: str, points: int):
+ 
+     def action(doc):
+         page = doc.Pages.Item(page_number)
+-        try:
++        with contextlib.suppress(Exception):
+             page.AutoSize = False
+-        except Exception:
+-            pass
+         _remove_shapes(page, ("PrismTitle",))
+         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
+         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
+@@ -1571,10 +1538,8 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
+ 
+     def action(doc):
+         page = doc.Pages.Item(page_number)
+-        try:
++        with contextlib.suppress(Exception):
+             page.AutoSize = False
+-        except Exception:
+-            pass
+         _remove_shapes(page, ("PrismLegend",))
+         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
+         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
+@@ -1638,10 +1603,8 @@ def _copy_document_properties(source, target) -> None:
+ 
+ 
+ def _copy_page_setup(source_page, target_page) -> None:
+-    try:
++    with contextlib.suppress(Exception):
+         target_page.AutoSize = False
+-    except Exception:
+-        pass
+     for cell in (
+         "PageWidth",
+         "PageHeight",
+@@ -1652,10 +1615,8 @@ def _copy_page_setup(source_page, target_page) -> None:
+         "PageBottomMargin",
+         "RouteStyle",
+     ):
+-        try:
++        with contextlib.suppress(Exception):
+             target_page.PageSheet.CellsU(cell).FormulaU = source_page.PageSheet.CellsU(cell).FormulaU
+-        except Exception:
+-            pass
+ 
+ 
+ def _copy_cells(source_shape, target_shape, cells, skip) -> None:
+@@ -1725,10 +1686,8 @@ def _copy_native_extras(source_shape, target_page, target_shape) -> None:
+         for hyperlink in source_shape.Hyperlinks:
+             target_link = target_shape.AddHyperlink()
+             for attr in ("Address", "SubAddress", "Description", "ExtraInfo", "Frame", "NewWindow"):
+-                try:
++                with contextlib.suppress(Exception):
+                     setattr(target_link, attr, getattr(hyperlink, attr))
+-                except Exception:
+-                    pass
+     except Exception:
+         pass
+ 
+@@ -1744,12 +1703,8 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
+         _copy_page_layers(source_page, target_page)
+         source_nodes = _node_shapes(source_page)
+         target_nodes = _node_shapes(target_page)
+-        source_node_index = {
+-            node.get("id"): index for index, node in enumerate(source_flow.get("nodes") or [])
+-        }
+-        target_node_index = {
+-            node.get("id"): index for index, node in enumerate(target_flow.get("nodes") or [])
+-        }
++        source_node_index = {node.get("id"): index for index, node in enumerate(source_flow.get("nodes") or [])}
++        target_node_index = {node.get("id"): index for index, node in enumerate(target_flow.get("nodes") or [])}
+         for node_id in source_node_index.keys() & target_node_index.keys():
+             source_shape = source_nodes[source_node_index[node_id]]
+             target_index = target_node_index[node_id]
+@@ -1762,12 +1717,8 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
+                 _node_style_skip(target_node.get("style") or {}),
+             )
+             _copy_native_extras(source_shape, target_page, target_shape)
+-        source_edges = [
+-            (edge.get("from"), edge.get("to")) for edge in source_flow.get("edges") or []
+-        ]
+-        target_edges = [
+-            (edge.get("from"), edge.get("to")) for edge in target_flow.get("edges") or []
+-        ]
++        source_edges = [(edge.get("from"), edge.get("to")) for edge in source_flow.get("edges") or []]
++        target_edges = [(edge.get("from"), edge.get("to")) for edge in target_flow.get("edges") or []]
+         source_connectors = _connector_shapes(source_page)
+         target_connectors = _connector_shapes(target_page)
+         source_edge_index = {key: index for index, key in enumerate(source_edges)}
+@@ -1788,7 +1739,7 @@ def _copy_native_state(source_doc, target_doc, source_pages, target_pages) -> No
+                 skip,
+             )
+             _copy_native_extras(source_shape, target_page, target_shape)
+-        for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page)):
++        for source_shape, target_shape in zip(_lane_shapes(source_page), _lane_shapes(target_page), strict=False):
+             _copy_native_extras(source_shape, target_page, target_shape)
+ 
+ 
+@@ -1854,26 +1805,16 @@ def _copy_visual_shapes(source_body: bytes, target_body: bytes) -> bytes:
+     ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+     with zipfile.ZipFile(io.BytesIO(source_body)) as source, zipfile.ZipFile(io.BytesIO(target_body)) as target:
+         source_names = sorted(
+-            [
+-                name
+-                for name in source.namelist()
+-                if name.startswith("visio/pages/page") and name.endswith(".xml")
+-            ],
++            [name for name in source.namelist() if name.startswith("visio/pages/page") and name.endswith(".xml")],
+             key=_page_number,
+         )
+         target_names = sorted(
+-            [
+-                name
+-                for name in target.namelist()
+-                if name.startswith("visio/pages/page") and name.endswith(".xml")
+-            ],
++            [name for name in target.namelist() if name.startswith("visio/pages/page") and name.endswith(".xml")],
+             key=_page_number,
+         )
+         replacements = {}
+-        for source_name, target_name in zip(source_names, target_names):
+-            replacements[target_name] = _copy_visual_page(
+-                source.read(source_name), target.read(target_name)
+-            )
++        for source_name, target_name in zip(source_names, target_names, strict=False):
++            replacements[target_name] = _copy_visual_page(source.read(source_name), target.read(target_name))
+         output = io.BytesIO()
+         with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+             for item in target.infolist():
+@@ -1913,16 +1854,12 @@ def apply_waypoints(body: bytes, pages) -> bytes:
+         raise VisioUnavailable(f"Visio 路径点应用失败：{exc}") from exc
+     finally:
+         if doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 doc.Close()
+-            except Exception:
+-                pass
+             doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -1952,11 +1889,13 @@ def _copy_header_footer(source_body: bytes, target_body: bytes) -> bytes:
+             target_root.append(clone)
+     document = ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
+     output = io.BytesIO()
+-    with zipfile.ZipFile(io.BytesIO(target_body)) as target:
+-        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out:
+-            for item in target.infolist():
+-                data = document if item.filename == "visio/document.xml" else target.read(item.filename)
+-                out.writestr(item, data)
++    with (
++        zipfile.ZipFile(io.BytesIO(target_body)) as target,
++        zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as out,
++    ):
++        for item in target.infolist():
++            data = document if item.filename == "visio/document.xml" else target.read(item.filename)
++            out.writestr(item, data)
+     return output.getvalue()
+ 
+ 
+@@ -1990,22 +1929,16 @@ def preserve_native_state(source_body: bytes, target_body: bytes) -> bytes:
+         bytes_out = target_path.read_bytes()
+     finally:
+         if target_doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 target_doc.Close()
+-            except Exception:
+-                pass
+             target_doc = None
+         if source_doc is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 source_doc.Close()
+-            except Exception:
+-                pass
+             source_doc = None
+         if visio is not None:
+-            try:
++            with contextlib.suppress(Exception):
+                 visio.Quit()
+-            except Exception:
+-                pass
+             visio = None
+         _wait_for_process(pid)
+         time.sleep(0.2)
+@@ -2026,7 +1959,12 @@ def _inject_flow(body: bytes, payload: Any) -> bytes:
+             if item.filename == "[Content_Types].xml":
+                 root = fromstring(data)
+                 if not any(child.get("Extension") == "json" for child in root):
+-                    ET.SubElement(root, f"{{{namespace}}}Default", Extension="json", ContentType="application/json")
++                    ET.SubElement(
++                        root,
++                        f"{{{namespace}}}Default",
++                        Extension="json",
++                        ContentType="application/json",
++                    )
+                 if not any(child.get("Extension") == "flag" for child in root):
+                     ET.SubElement(root, f"{{{namespace}}}Default", Extension="flag", ContentType="text/plain")
+                 data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+diff --git a/backend/app/services/tooling/office/pro/pro_local.py b/backend/app/services/tooling/office/pro/pro_local.py
+index 30f5f4c7..67a76434 100644
+--- a/backend/app/services/tooling/office/pro/pro_local.py
++++ b/backend/app/services/tooling/office/pro/pro_local.py
+@@ -1,15 +1,12 @@
+ """Grant-bound input collection and non-destructive file operations."""
+ 
+-import csv
+ import hashlib
+ import io
+ import json
+ import logging
+-import re
+ from pathlib import Path, PurePosixPath
+ from zipfile import ZipFile
+ 
+-from defusedxml.ElementTree import fromstring
+ from prism_tools.engines.pro import pro_documents, pro_excel, pro_formats, pro_graph
+ 
+ from app.core.errors import AppError, ErrorCode
+@@ -423,7 +420,11 @@ def _read_flow(body):
+     if not isinstance(flow, dict):
+         raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取流程图结构", status_code=422)
+     if "pages" in flow:
+-        raise AppError(ErrorCode.VALIDATION_ERROR, "多页 flow 暂不支持结构化编辑，请使用 page_* 工具", status_code=422)
++        raise AppError(
++            ErrorCode.VALIDATION_ERROR,
++            "多页 flow 暂不支持结构化编辑，请使用 page_* 工具",
++            status_code=422,
++        )
+     return flow
+ 
+ 
+@@ -494,14 +495,10 @@ def _flow_diff(first, second):
+     left_nodes = {node.get("id"): node for node in left.get("nodes") or [] if isinstance(node, dict)}
+     right_nodes = {node.get("id"): node for node in right.get("nodes") or [] if isinstance(node, dict)}
+     left_edges = {
+-        (edge.get("from"), edge.get("to")): edge
+-        for edge in left.get("edges") or []
+-        if isinstance(edge, dict)
++        (edge.get("from"), edge.get("to")): edge for edge in left.get("edges") or [] if isinstance(edge, dict)
+     }
+     right_edges = {
+-        (edge.get("from"), edge.get("to")): edge
+-        for edge in right.get("edges") or []
+-        if isinstance(edge, dict)
++        (edge.get("from"), edge.get("to")): edge for edge in right.get("edges") or [] if isinstance(edge, dict)
+     }
+     node_changes = {
+         "added": [node_id for node_id in right_nodes if node_id not in left_nodes],
+@@ -564,11 +561,7 @@ def _find_node(flow, node_id):
+ 
+ def _find_edge(flow, source, target):
+     edge = next(
+-        (
+-            edge
+-            for edge in flow.get("edges") or []
+-            if edge.get("from") == source and edge.get("to") == target
+-        ),
++        (edge for edge in flow.get("edges") or [] if edge.get("from") == source and edge.get("to") == target),
+         None,
+     )
+     if edge is None:
+@@ -874,16 +867,10 @@ def _flow_extract(op, a, body):
+         if not isinstance(index, int) or not 1 <= index <= len(lanes):
+             raise AppError(ErrorCode.VALIDATION_ERROR, "泳道序号超出范围", status_code=422)
+         lane_name = lanes[index - 1]
+-        nodes = [
+-            {**node, "lane": 1}
+-            for node in flow.get("nodes") or []
+-            if node.get("lane") == index
+-        ]
++        nodes = [{**node, "lane": 1} for node in flow.get("nodes") or [] if node.get("lane") == index]
+         node_ids = {node.get("id") for node in nodes}
+         edges = [
+-            edge
+-            for edge in flow.get("edges") or []
+-            if edge.get("from") in node_ids and edge.get("to") in node_ids
++            edge for edge in flow.get("edges") or [] if edge.get("from") in node_ids and edge.get("to") in node_ids
+         ]
+         extracted = {
+             "title": f"{flow.get('title') or '流程'} - {lane_name}",
+@@ -982,8 +969,7 @@ def _flow_edit(op, a, body):
+     if op == "edge_delete":
+         edge = a["edge"]
+         if not any(
+-            item.get("from") == edge["from"] and item.get("to") == edge["to"]
+-            for item in flow.get("edges", [])
++            item.get("from") == edge["from"] and item.get("to") == edge["to"] for item in flow.get("edges", [])
+         ):
+             raise AppError(ErrorCode.VALIDATION_ERROR, "连线不存在", status_code=422)
+         return _apply_flow(flow, {"edges_remove": [edge]}, body)
+@@ -1013,11 +999,7 @@ def _flow_edit(op, a, body):
+         if any(node.get("lane") == index for node in nodes):
+             raise AppError(ErrorCode.VALIDATION_ERROR, "该泳道仍有节点，请先移动或删除节点", status_code=422)
+         new_lanes = [*lanes[: index - 1], *lanes[index:]]
+-        updates = [
+-            {"id": node["id"], "lane": node["lane"] - 1}
+-            for node in nodes
+-            if node.get("lane", 0) > index
+-        ]
++        updates = [{"id": node["id"], "lane": node["lane"] - 1} for node in nodes if node.get("lane", 0) > index]
+         return _apply_flow(flow, {"lanes": new_lanes, "nodes_update": updates}, body)
+     if op == "lane_rename":
+         new_lanes = [*lanes]
+diff --git a/backend/app/services/tooling/office/pro/pro_visual.py b/backend/app/services/tooling/office/pro/pro_visual.py
+index 87a30829..ae2996c7 100644
+--- a/backend/app/services/tooling/office/pro/pro_visual.py
++++ b/backend/app/services/tooling/office/pro/pro_visual.py
+@@ -1,254 +1,42 @@
+-import io
+-import json
+-import re
+-import threading
+-from functools import lru_cache
++"""图片与 PDF 处理：实现见 prism-tools，这里只做宿主适配。
+ 
+-from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
+-from prism_tools.engines.local import local_office, local_visual
+-from prism_tools.engines.pro import pro_excel
++宿主与包内的差别只在 OCR：包内固定 rapidocr，宿主用后端配置的 provider
++（可能是 pytesseract，也可能被显式关闭）。这里把识别入口注入进去，
++而不是在宿主侧另写一份块识别实现——两份实现曾经在同一个工具上给出过
++不同的结构（一边只有 `text`，一边还带 `blocks` 与 `average_score`）。
++"""
+ 
+-from app.services.knowledge_base import ocr
+-from app.services.tooling.office.advanced import advanced_media
+-from app.services.tooling.office.local import local_zip
+-
+-
+-def _save(pic, fmt="PNG", **opts):
+-    buf = io.BytesIO()
+-    pic.save(buf, fmt, **opts)
+-    return buf.getvalue()
++from __future__ import annotations
+ 
++from prism_tools.engines.pro import pro_visual as _engine
++from prism_tools.engines.shared.recognition import blocks as recognition_blocks
+ 
+-def image(op, a, data):
+-    if op == "exif":
+-        with Image.open(io.BytesIO(data[0]), formats=("JPEG", "PNG", "WEBP")) as source:
+-            exif = source.getexif()
+-            return {
+-                k: str(exif.get(tag, ""))[:160]
+-                for k, tag in {"make": 271, "model": 272, "orientation": 274, "date": 306, "software": 305}.items()
+-            }
+-    pics, _ = local_visual._pictures(data)
+-    p = pics[0]
+-    if op == "palette":
+-        colors = p.convert("RGB").quantize(colors=8).convert("RGB").getcolors()
+-        return {
+-            "colors": [
+-                {"rgb": "#{:02x}{:02x}{:02x}".format(*rgb), "count": n} for n, rgb in sorted(colors, reverse=True)
+-            ]
+-        }
+-    if op == "batch_resize":
+-        files = {}
+-        for i, pic in enumerate(pics, 1):
+-            pic.thumbnail((a["width"], a["height"]))
+-            files[f"{i}.png"] = _save(pic)
+-        return "zip", local_zip._pack(files)[0][1]
+-    if op == "print_sheet":
+-        sheet = Image.new("RGB", (1240, 1754), "white")
+-        n = a["column"]
+-        w, h = 1200 // n, 1700 // ((len(pics) + n - 1) // n)
+-        for i, pic in enumerate(pics):
+-            pic.thumbnail((w - 12, h - 12))
+-            sheet.paste(pic, (20 + i % n * w + (w - pic.width) // 2, 27 + i // n * h + (h - pic.height) // 2), pic)
+-        return "pdf", _save(sheet, "PDF", resolution=150)
+-    if op == "icon":
+-        return "ico", _save(ImageOps.pad(p, (256, 256), color=(0, 0, 0, 0)), "ICO")
+-    if op == "trim":
+-        bg = Image.new("RGBA", p.size, p.getpixel((0, 0)))
+-        box = ImageChops.difference(p, bg).getbbox(alpha_only=False)
+-        if box:
+-            p = p.crop(box)
+-    elif op == "pad":
+-        w, h = a["width"], a["height"]
+-        if w < p.width or h < p.height:
+-            raise ValueError
+-        canvas = Image.new("RGBA", (w, h), a["color"])
+-        canvas.alpha_composite(p, ((w - p.width) // 2, (h - p.height) // 2))
+-        p = canvas
+-    elif op == "difference":
+-        if p.size != pics[1].size:
+-            raise ValueError
+-        diff = ImageChops.difference(p, pics[1])
+-        p = ImageChops.lighter(diff.convert("RGB"), diff.getchannel("A").convert("RGB"))
+-    elif op == "pixelate":
+-        x, y, w, h = (a[k] for k in ("x", "y", "width", "height"))
+-        if x + w > p.width or y + h > p.height:
+-            raise ValueError
+-        region = p.crop((x, y, x + w, y + h))
+-        p.paste(region.resize((max(1, w // 12), max(1, h // 12))).resize((w, h), Image.Resampling.NEAREST), (x, y))
+-    elif op == "remove_background":
+-        diff = ImageChops.difference(p.convert("RGB"), Image.new("RGB", p.size, a["color"]))
+-        r, g, b = diff.split()
+-        mask = ImageChops.lighter(ImageChops.lighter(r, g), b).point(lambda v: 255 if v > a["tolerance"] else 0)
+-        p.putalpha(ImageChops.darker(mask, p.getchannel("A")))
+-    elif op == "grayscale":
+-        alpha = p.getchannel("A")
+-        p = ImageOps.grayscale(p)
+-        p.putalpha(alpha)
+-    elif op == "blur":
+-        p = p.filter(ImageFilter.GaussianBlur(a["radius"]))
+-    elif op == "sharpen":
+-        p = p.filter(ImageFilter.SHARPEN)
+-    return "png", _save(p)
+-
++from app.services.knowledge_base import ocr
++from app.services.tooling.office._prism import call
+ 
+-_lock = threading.Lock()
++#: 引擎里的图片编码助手。
++_save = _engine._save
+ 
+ 
+-@lru_cache(maxsize=1)
+-def _provider():
+-    return ocr.get_ocr_provider()
++def _detect(data):
++    """本地 rapidocr 的块识别。只有 LocalOcrProvider 有这个能力。"""
++    provider = ocr.get_ocr_provider()
++    if not isinstance(provider, ocr.LocalOcrProvider):
++        raise ValueError
++    return recognition_blocks(data, engine=provider.engine())
+ 
+ 
+ def blocks(pic):
+-    if not isinstance(ocr.get_ocr_provider(), ocr.LocalOcrProvider):
+-        raise ValueError
+-    with _lock:
+-        engine = _provider()._get_engine()
+-        result = engine(_save(pic.convert("RGB")))
+-        if result.txts is None:
+-            return []
+-        if len(result.txts) > 1000:
+-            raise ValueError
+-        rows = []
+-        for box, text, score in zip(result.boxes, result.txts, result.scores, strict=True):
+-            xs, ys = zip(*box, strict=True)
+-            rows.append(
+-                {
+-                    "text": str(text)[:500],
+-                    "score": float(score),
+-                    "bounds": [int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))],
+-                }
+-            )
+-        return rows
++    return call(_engine.blocks, pic, detect=_detect)
+ 
+ 
+-def _lines(rows):
+-    lines = []
+-    for b in sorted(rows, key=lambda r: r["bounds"][1]):
+-        if not lines or b["bounds"][1] >= lines[-1][0]["bounds"][3]:
+-            lines.append([])
+-        lines[-1].append(b)
+-    return [[b["text"] for b in sorted(line, key=lambda r: r["bounds"][0])] for line in lines]
++def recognize(op, a, data):
++    return call(_engine.recognize, op, a, data, detect=_detect)
+ 
+ 
+-def recognize(op, a, data):
+-    pics, _ = local_visual._pictures(data)
+-    rows = blocks(pics[0])
+-    lines = _lines(rows)
+-    text = "\n".join(" ".join(line) for line in lines)
+-    if op == "batch":
+-        texts = [text, *["\n".join(r["text"] for r in blocks(pic)) for pic in pics[1:]]]
+-        return "txt", "\n\n".join(f"## {i}\n{v}" for i, v in enumerate(texts, 1)).encode()
+-    if op == "table":
+-        return local_office._save(pro_excel._write(lines), "xlsx")
+-    if op == "markdown":
+-        return "md", text.replace("\n", "  \n").encode()
+-    if op == "overlay":
+-        draw = ImageDraw.Draw(pics[0])
+-        for row in rows:
+-            draw.rectangle(row["bounds"], outline="#007dcc", width=2)
+-        return "png", _save(pics[0])
+-    if op == "json":
+-        return "json", json.dumps(rows, ensure_ascii=False).encode()
+-    if op == "contact":
+-        return {
+-            "emails": re.findall(r"[\w.+-]{1,64}@[\w.-]{1,128}\.\w{2,16}", text)[:30],
+-            "phones": re.findall(r"\+?\d[\d ()-]{5,20}\d", text)[:30],
+-        }
+-    if op == "invoice":
+-        return {
+-            "numbers": re.findall(r"(?<!\d)\d{8,20}(?!\d)", text)[:30],
+-            "dates": re.findall(r"\d{4}[-年/.]\d{1,2}[-月/.]\d{1,2}", text)[:30],
+-            "amounts": re.findall(r"[¥￥$]?\d[\d,]{0,16}\.\d{2}", text)[:30],
+-        }
+-    if op == "low_confidence":
+-        rows = [r for r in rows if r["score"] < a["confidence"]]
+-    if op == "search":
+-        rows = [r for r in rows if a["old"] in r["text"]]
+-    return {"blocks": rows[:100], "total": len(rows)}
++def image(op, a, data):
++    return call(_engine.image, op, a, data)
+ 
+ 
+ def pdf(op, a, data):
+-    fitz = advanced_media.pymupdf
+-    with advanced_media._pdf_lock, fitz.open(stream=data[0], filetype="pdf") as doc:
+-        if not 1 <= len(doc) <= 500 or doc.needs_pass:
+-            raise ValueError
+-        if op == "bookmarks":
+-            return {"bookmarks": doc.get_toc()[:500]}
+-        if op == "set_bookmarks":
+-            if len(a["labels"]) != len(doc):
+-                raise ValueError
+-            doc.set_toc([[1, t, i] for i, t in enumerate(a["labels"], 1)])
+-        elif op == "annotations":
+-            return {
+-                "annotations": [
+-                    {"page": p.number + 1, "type": m.type[1], "text": m.info["content"][:256]}
+-                    for p in doc
+-                    for m in p.annots()
+-                ][:200]
+-            }
+-        elif op == "annotate":
+-            p = doc[a["page"] - 1]
+-            point = fitz.Point(a["x"], a["y"])
+-            if point not in p.rect:
+-                raise ValueError
+-            p.add_text_annot(point, a["text"])
+-        elif op in ("fields", "fill"):
+-            values = a.get("replacements", {})
+-            fields = []
+-            for p in doc:
+-                for w in p.widgets():
+-                    fields.append(w.field_name)
+-                    if w.field_name in values:
+-                        if w.field_type != fitz.PDF_WIDGET_TYPE_TEXT:
+-                            raise ValueError
+-                        w.field_value = values[w.field_name]
+-                        w.update()
+-            if op == "fields":
+-                return {"names": fields[:500]}
+-            if set(values) - set(fields):
+-                raise ValueError
+-        elif op in ("redact", "highlight"):
+-            count = 0
+-            for p in doc:
+-                found = p.search_for(a["old"])
+-                count += len(found)
+-                if count > 2000:
+-                    raise ValueError
+-                if not found:
+-                    continue
+-                if op == "highlight":
+-                    p.add_highlight_annot(found)
+-                else:
+-                    for rect in found:
+-                        p.add_redact_annot(rect, fill=(0, 0, 0))
+-                    p.apply_redactions()
+-            if not count:
+-                raise ValueError
+-        elif op == "split":
+-            files = {}
+-            if len(doc) > 200:
+-                raise ValueError
+-            for i in range(len(doc)):
+-                with fitz.open() as part:
+-                    part.insert_pdf(doc, from_page=i, to_page=i)
+-                    files[f"{i + 1:03}.pdf"] = part.tobytes(deflate=True)
+-                    if sum(map(len, files.values())) > 32 * 1024**2:
+-                        raise ValueError
+-            return "zip", local_zip._pack(files)[0][1]
+-        elif op == "searchable":
+-            page = doc[a["page"] - 1]
+-            zoom = min(2, 2000 / max(page.rect.width, page.rect.height))
+-            pix = page.get_pixmap(matrix=fitz.Matrix(zoom, zoom), colorspace=fitz.csRGB)
+-            rows = blocks(Image.frombytes("RGB", (pix.width, pix.height), pix.samples))
+-            if not rows:
+-                raise ValueError
+-            with fitz.open() as out:
+-                p = out.new_page(width=pix.width, height=pix.height)
+-                p.insert_image(p.rect, pixmap=pix)
+-                for r in rows:
+-                    x, y, right, bottom = r["bounds"]
+-                    size = min(bottom - y, (right - x) / max(1, len(r["text"])))
+-                    p.insert_text((x, bottom), r["text"], fontname="china-s", fontsize=max(1, size), render_mode=3)
+-                return "pdf", out.tobytes(deflate=True)
+-        return "pdf", doc.tobytes(garbage=4, deflate=True)
++    return call(_engine.pdf, op, a, data)
+diff --git a/backend/app/services/tooling/office/pro/visio_imports.py b/backend/app/services/tooling/office/pro/visio_imports.py
+index c541a3ff..9857274a 100644
+--- a/backend/app/services/tooling/office/pro/visio_imports.py
++++ b/backend/app/services/tooling/office/pro/visio_imports.py
+@@ -41,11 +41,7 @@ def import_csv(data: bytes) -> dict:
+     edges: list[dict] = []
+     title = ""
+     for raw in reader:
+-        row = {
+-            str(key).strip().lower(): (value or "").strip()
+-            for key, value in raw.items()
+-            if key is not None
+-        }
++        row = {str(key).strip().lower(): (value or "").strip() for key, value in raw.items() if key is not None}
+         if not any(row.values()):
+             continue
+         title = title or row.get("title", "")
+diff --git a/backend/app/services/tooling/workspace/local_directory.py b/backend/app/services/tooling/workspace/local_directory.py
+index f3e138ea..0b6b5c06 100644
+--- a/backend/app/services/tooling/workspace/local_directory.py
++++ b/backend/app/services/tooling/workspace/local_directory.py
+@@ -12,7 +12,7 @@ import re
+ import stat
+ import zipfile
+ from collections.abc import Callable
+-from contextlib import ExitStack
++from contextlib import ExitStack, suppress
+ from ctypes import wintypes
+ from functools import partial
+ from hashlib import sha256
+@@ -226,7 +226,8 @@ def ensure_local_directory_tool(db: Session) -> None:
+             ToolDefinition(
+                 name=MKDIR_TOOL_NAME,
+                 description=(
+-                    "Create a directory inside the authorized local directory, creating missing parent directories as needed."
++                    "Create a directory inside the authorized local directory, "
++                    "creating missing parent directories as needed."
+                 ),
+                 execution_type="builtin",
+                 input_schema={
+@@ -272,7 +273,8 @@ def ensure_local_directory_tool(db: Session) -> None:
+         ),
+         (
+             CREATE_TOOL_NAME,
+-            "Create a new UTF-8 text file inside the authorized local directory, creating missing parent directories as needed.",
++            "Create a new UTF-8 text file inside the authorized local directory, "
++            "creating missing parent directories as needed.",
+             False,
+         ),
+     ):
+@@ -378,10 +380,8 @@ def _open_parent(root: Path, parts: list[str], *, create: bool = False) -> int:
+             except FileNotFoundError:
+                 if not create:
+                     raise
+-                try:
++                with suppress(FileExistsError):
+                     os.mkdir(part, 0o700, dir_fd=parent)
+-                except FileExistsError:
+-                    pass
+                 child = os.open(part, flags, dir_fd=parent)
+             os.close(parent)
+             parent = child
+@@ -484,13 +484,7 @@ def _access_local_file(
+         # failure can release its receipt so a corrected path or file can retry.
+         definitive = isinstance(
+             exc,
+-            (
+-                ValueError,
+-                FileNotFoundError,
+-                FileExistsError,
+-                NotADirectoryError,
+-                IsADirectoryError,
+-            ),
++            ValueError | FileNotFoundError | FileExistsError | NotADirectoryError | IsADirectoryError,
+         )
+         raise AppError(
+             ErrorCode.VALIDATION_ERROR if definitive else ErrorCode.TOOL_EXECUTION_FAILED,
+diff --git a/backend/tests/agents/test_dynamic_round.py b/backend/tests/agents/test_dynamic_round.py
+index a0074e81..20d80658 100644
+--- a/backend/tests/agents/test_dynamic_round.py
++++ b/backend/tests/agents/test_dynamic_round.py
+@@ -36,4 +36,3 @@ def test_search_promotes_hidden_binding_in_next_model_round(client, monkeypatch)
+     _send(client, agent, "demo_0")
+     assert "demo_7" not in provider.rounds[0]
+     assert "demo_7" in provider.rounds[1]
+-
+diff --git a/backend/tests/agents/test_ppt_upgrade.py b/backend/tests/agents/test_ppt_upgrade.py
+index 2caf87b4..c7847e80 100644
+--- a/backend/tests/agents/test_ppt_upgrade.py
++++ b/backend/tests/agents/test_ppt_upgrade.py
+@@ -30,4 +30,3 @@ def test_ppt_template_upgrade_preserves_existing_agent(client):
+     assert result["system_prompt"] == template["content"]
+     for key in ("id", "model", "name", "quick_prompts", "skill_names"):
+         assert result[key] == agent[key]
+-
+diff --git a/backend/tests/agents/test_run_focus.py b/backend/tests/agents/test_run_focus.py
+index 0d94b64c..31506818 100644
+--- a/backend/tests/agents/test_run_focus.py
++++ b/backend/tests/agents/test_run_focus.py
+@@ -56,8 +56,7 @@ def test_binary_and_stalled_review():
+ 
+ def test_no_delivery_removes_observation_tools_then_stops():
+     tools = [
+-        {"function": {"name": name}}
+-        for name in ("local_directory.read", "local_directory.create", "visio.create")
++        {"function": {"name": name}} for name in ("local_directory.read", "local_directory.create", "visio.create")
+     ]
+     messages = [{"role": "system", "content": "base"}]
+     data = {"last_output_turn": 1}
+diff --git a/backend/tests/conftest.py b/backend/tests/conftest.py
+index e9fa9ccb..4de90f19 100644
+--- a/backend/tests/conftest.py
++++ b/backend/tests/conftest.py
+@@ -26,7 +26,11 @@ def _cleanup_tmp_dir() -> None:
+ 
+ # 进程退出时清理临时库，避免反复跑测试在系统临时目录堆积文件。
+ atexit.register(_cleanup_tmp_dir)
+-os.environ["DATABASE_URL"] = "sqlite:///" + (_TMP_DIR / "test.db").as_posix()
++# 默认把测试库指向临时 SQLite。真实数据库实例（PostgreSQL 等）的用例必须能连到
++# 外部 DSN，所以留一个逃生口：显式给了 PRISM_TEST_DATABASE_URL 就用它，不再覆盖。
++# 没有这个口子的话，PG 分支的用例会被这行强制改成 SQLite，永远只能 skip。
++_EXTERNAL_DSN = os.environ.get("PRISM_TEST_DATABASE_URL", "").strip()
++os.environ["DATABASE_URL"] = _EXTERNAL_DSN or "sqlite:///" + (_TMP_DIR / "test.db").as_posix()
+ os.environ["MODEL_PROVIDER"] = "mock"
+ os.environ["MODEL_API_KEY"] = ""
+ os.environ["LOG_LEVEL"] = "WARNING"
+diff --git a/backend/tests/conversations/test_context_trim.py b/backend/tests/conversations/test_context_trim.py
+index c2599079..75ea4e6f 100644
+--- a/backend/tests/conversations/test_context_trim.py
++++ b/backend/tests/conversations/test_context_trim.py
+@@ -369,7 +369,9 @@ def test_periodic_compaction_uses_soft_budget(monkeypatch):
+         run_id="periodic",
+     )
+     trim_context(state, turn=8)
+-    periodic = [payload for name, payload in events if name == "context.trimmed" and payload.get("stage") == "periodic"]
++    periodic = [
++        payload for name, payload in events if name == "context.trimmed" and payload.get("stage") == "periodic"
++    ]
+     assert periodic
+     assert periodic[0]["dropped_tool_groups"] == 1
+     _assert_legal(state.messages)
+diff --git a/backend/tests/execution/test_local_directory.py b/backend/tests/execution/test_local_directory.py
+index bf35a57b..a85910bb 100644
+--- a/backend/tests/execution/test_local_directory.py
++++ b/backend/tests/execution/test_local_directory.py
+@@ -304,7 +304,9 @@ def test_failed_mkdir_receipt_is_released_for_retry(client, agent, folder):
+     with SessionLocal() as db:
+         local_directory.ensure_local_directory_tool(db)
+         db.commit()
+-    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    assert (
++        client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    )
+     grant = local_directory_grant_key()
+     with SessionLocal() as db:
+         owner = db.get(Agent, agent["id"])
+@@ -350,7 +352,9 @@ def test_failed_create_receipt_is_released_for_retry(client, agent, folder):
+     with SessionLocal() as db:
+         local_directory.ensure_local_directory_tool(db)
+         db.commit()
+-    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    assert (
++        client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    )
+     with SessionLocal() as db:
+         owner = db.get(Agent, agent["id"])
+         owner.local_directory_grant_key = local_directory_grant_key()
+diff --git a/backend/tests/governance/test_policy.py b/backend/tests/governance/test_policy.py
+index aec7f231..50492fe7 100644
+--- a/backend/tests/governance/test_policy.py
++++ b/backend/tests/governance/test_policy.py
+@@ -114,7 +114,9 @@ def test_visio_flow_inherits_create_policy(client, agent, tmp_path, monkeypatch)
+     config = tmp_path / "local-directory.txt"
+     config.write_text(str(tmp_path), encoding="utf-8")
+     monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+-    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    assert (
++        client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
++    )
+     with SessionLocal() as db:
+         _add_rule(db, agent_id=agent["id"], tool_name="visio.create", effect="allow", priority=100)
+         engine = PolicyEngine(db)
+diff --git a/backend/tests/platform/test_postgres_dialect.py b/backend/tests/platform/test_postgres_dialect.py
+index a967e0a5..5b0cca91 100644
+--- a/backend/tests/platform/test_postgres_dialect.py
++++ b/backend/tests/platform/test_postgres_dialect.py
+@@ -2,6 +2,9 @@
+ 
+ 本机没有 PG 服务时，用 Alembic 的离线模式（--sql）渲染 SQL 来验证方言兼容性：
+ 不连接数据库，但会走真实的迁移脚本与 PG 方言编译器。
++
++真正的服务端语义（默认值、索引、事务）由 `TEST_POSTGRES_DSN` 指向的实例验证；
++没有配置时那条用例跳过——跳过不等于通过，CI 的 postgres job 会带实例跑它。
+ """
+ 
+ import os
+@@ -10,8 +13,13 @@ import sys
+ from pathlib import Path
+ 
+ import pytest
++from sqlalchemy import JSON, Text, create_engine, inspect, select
++from sqlalchemy.orm import Session
+ 
++from alembic.autogenerate import compare_metadata
++from alembic.migration import MigrationContext
+ from app.core.config import settings
++from app.models.entities import Agent, Base
+ 
+ pytest.importorskip("psycopg", reason="需要 psycopg 才能渲染 PostgreSQL 方言")
+ 
+@@ -66,3 +74,75 @@ def test_postgres_url_does_not_use_sqlite_batch_mode(monkeypatch):
+ 
+     monkeypatch.setattr(settings, "database_url", "sqlite:///./x.db")
+     assert settings.is_sqlite is True
++
++
++TEST_POSTGRES_DSN = os.environ.get("TEST_POSTGRES_DSN", "").strip()
++
++#: 反射出来的差异里，这几类算「结构漂移」，必须为空。
++#: 索引/约束的命名与存在形式是方言相关的（PG 与 SQLite 的反射结果本来就不一样），
++#: 拿它们做断言只会制造假红；列级别的增删改才是真漂移。
++_COLUMN_DRIFT = {"add_column", "remove_column", "modify_column", "modify_type", "modify_nullable"}
++
++
++@pytest.mark.skipif(
++    not TEST_POSTGRES_DSN,
++    reason="需要 TEST_POSTGRES_DSN 指向一个可写的 PostgreSQL 空库",
++)
++def test_migrations_apply_and_match_models_on_postgres():
++    """真实 PostgreSQL：升级到 head，确认表结构与 ORM 模型没有列级漂移。"""
++    env = {**os.environ, "DATABASE_URL": TEST_POSTGRES_DSN, "LOG_LEVEL": "WARNING"}
++    result = subprocess.run(
++        [sys.executable, "-m", "alembic", "upgrade", "head"],
++        cwd=BACKEND_ROOT,
++        capture_output=True,
++        text=True,
++        env=env,
++        timeout=300,
++    )
++    assert result.returncode == 0, result.stderr[-3000:]
++
++    engine = create_engine(TEST_POSTGRES_DSN)
++    try:
++        tables = set(inspect(engine).get_table_names())
++        assert set(TABLES) <= tables, f"迁移后缺表: {sorted(set(TABLES) - tables)}"
++
++        with engine.connect() as connection:
++            diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
++        relevant = [item for item in diff if "alembic_version" not in str(item)]
++        drift = [item for item in relevant if item[0] in _COLUMN_DRIFT]
++        assert drift == [], f"迁移与模型存在列级漂移: {drift}"
++
++        # JSON 列真的能写能读回来（PostgreSQL 的 JSON 类型不是 SQLite 的 TEXT）
++        with Session(engine) as db:
++            agent = Agent(name="postgres-dialect-test")
++            db.add(agent)
++            db.commit()
++            loaded = db.scalars(
++                select(Agent).where(Agent.name == "postgres-dialect-test", Agent.tenant_id == "default")
++            ).one()
++            assert loaded.tool_names == []
++            assert loaded.labels == {}
++            loaded.labels = {"env": "postgres"}
++            db.commit()
++            assert db.get(Agent, agent.id).labels == {"env": "postgres"}
++            db.delete(loaded)
++            db.commit()
++    finally:
++        engine.dispose()
++
++
++def test_model_text_and_json_defaults_are_portable():
++    """ORM 模型里 TEXT/JSON 的 server_default 必须是括号表达式。
++
++    迁移与模型是两份手写 schema；只改一边的话，PostgreSQL 上 `create_all` /
++    测试库与迁移出来的库会不一致。
++    """
++    offenders = []
++    for table in Base.metadata.sorted_tables:
++        for column in table.columns:
++            default = column.server_default
++            if default is None or not isinstance(column.type, JSON | Text):
++                continue
++            if not str(default.arg).startswith("("):
++                offenders.append(f"{table.name}.{column.name}={default.arg}")
++    assert offenders == [], f"这些 TEXT/JSON 默认值在 PostgreSQL 上会失败: {offenders}"
+diff --git a/backend/tests/tooling/test_advanced_local.py b/backend/tests/tooling/test_advanced_local.py
+index 08f8398b..2e28f19e 100644
+--- a/backend/tests/tooling/test_advanced_local.py
++++ b/backend/tests/tooling/test_advanced_local.py
+@@ -15,6 +15,7 @@ from pptx import Presentation
+ from prism_tools.engines.advanced import advanced_personal
+ from pypdf import PdfReader
+ 
++from app.services.tooling.office import _prism
+ from app.services.tooling.office.advanced import advanced_catalog, advanced_local, advanced_media
+ from app.services.tooling.office.local import local_catalog, local_files
+ 
+@@ -150,7 +151,8 @@ def test_tools(name, samples, monkeypatch):
+         assert grant_key == "test"
+         return (samples / path).read_bytes()
+ 
+-    monkeypatch.setattr(advanced_local, "read_local_bytes", read)
++    # 引擎的 reader 由 app/services/tooling/office/_prism.py 组装，替换点也在那里。
++    monkeypatch.setattr(_prism, "read_local_bytes", read)
+     if op == "ocr" and not advanced_media.ocr.ocr_status()["available"]:
+         pytest.skip("OCR disabled")
+     _, fields, read_only = local_catalog.TOOLS[name]
+diff --git a/backend/tests/tooling/test_native_visio.py b/backend/tests/tooling/test_native_visio.py
+index 0a79f030..4f14c60b 100644
+--- a/backend/tests/tooling/test_native_visio.py
++++ b/backend/tests/tooling/test_native_visio.py
+@@ -110,19 +110,13 @@ def test_native_visio_layers_and_native_annotations(monkeypatch):
+     assert read["links"][0]["url"] == "https://example.com"
+     inspected = pro_graph.visio("inspect", {}, [linked])
+     hyperlinks = [
+-        hyperlink
+-        for shape in inspected["pages"][0]["shapes"]
+-        for hyperlink in shape.get("hyperlinks", [])
++        hyperlink for shape in inspected["pages"][0]["shapes"] for hyperlink in shape.get("hyperlinks", [])
+     ]
+     assert any(hyperlink["cells"].get("Address") == "https://example.com" for hyperlink in hyperlinks)
+     bodies["c.vsdx"] = linked
+-    _, layered = pro_local.process(
+-        "visio", "layer_add", {"path": "c.vsdx", "name": "测试层"}, "grant"
+-    )
++    _, layered = pro_local.process("visio", "layer_add", {"path": "c.vsdx", "name": "测试层"}, "grant")
+     assert "测试层" in native_visio.list_layers(layered)["pages"][0]["layers"]
+-    _, assigned = native_visio.assign_layer(
+-        layered, "测试层", [{"target": "node", "id": "start"}]
+-    )
++    _, assigned = native_visio.assign_layer(layered, "测试层", [{"target": "node", "id": "start"}])
+     assert "测试层" in native_visio.list_layers(assigned)["pages"][0]["layers"]
+ 
+ 
+@@ -131,9 +125,7 @@ def test_native_visio_cross_page_link():
+     _, linked = native_visio.add_page_link(body, 1, "start", 2, "转到第二页")
+     inspected = pro_graph.visio("inspect", {}, [linked])
+     hyperlinks = [
+-        hyperlink
+-        for shape in inspected["pages"][0]["shapes"]
+-        for hyperlink in shape.get("hyperlinks", [])
++        hyperlink for shape in inspected["pages"][0]["shapes"] for hyperlink in shape.get("hyperlinks", [])
+     ]
+     assert any(hyperlink["cells"].get("SubAddress") for hyperlink in hyperlinks)
+ 
+@@ -174,9 +166,7 @@ def test_native_visio_route_theme_page_and_legend():
+     _, fitted = native_visio.fit_page(themed)
+     fitted_page = pro_graph.visio("inspect", {}, [fitted])["pages"][0]
+     assert fitted_page["width"] < 12
+-    _, configured = native_visio.set_page(
+-        fitted, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
+-    )
++    _, configured = native_visio.set_page(fitted, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF")
+     configured_page = pro_graph.visio("inspect", {}, [configured])["pages"][0]
+     assert round(configured_page["width"], 2) == 16.54
+     assert round(configured_page["height"], 2) == 11.69
+@@ -184,8 +174,7 @@ def test_native_visio_route_theme_page_and_legend():
+     _, titled = native_visio.add_title(configured, 1, "测试标题", 16)
+     titled_page = pro_graph.visio("inspect", {}, [titled])["pages"][0]
+     assert any(
+-        shape["name"] == "PrismTitle" and shape["text"].strip() == "测试标题"
+-        for shape in titled_page["shapes"]
++        shape["name"] == "PrismTitle" and shape["text"].strip() == "测试标题" for shape in titled_page["shapes"]
+     )
+     _, legended = native_visio.add_legend(titled, 1, "all")
+     legend_page = pro_graph.visio("inspect", {}, [legended])["pages"][0]
+@@ -225,9 +214,7 @@ def test_native_visio_manual_waypoints(monkeypatch):
+         "connector_waypoints",
+         {
+             "path": "a.vsdx",
+-            "waypoints": [
+-                {"from": "start", "to": "submit", "points": [{"x": 1.5, "y": 7.2}]}
+-            ],
++            "waypoints": [{"from": "start", "to": "submit", "points": [{"x": 1.5, "y": 7.2}]}],
+         },
+         "grant",
+     )
+@@ -258,9 +245,7 @@ def test_native_visio_manual_waypoints(monkeypatch):
+ def test_native_visio_preserves_page_presentation(monkeypatch):
+     flow = _flow("保留页面")
+     _, source = native_visio.create_flow(flow)
+-    _, source = native_visio.set_page(
+-        source, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
+-    )
++    _, source = native_visio.set_page(source, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF")
+     _, source = native_visio.add_title(source, 1, "保留标题", 16)
+     _, source = native_visio.add_legend(source, 1, "all")
+     monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: source)
+@@ -277,9 +262,10 @@ def test_native_visio_preserves_page_presentation(monkeypatch):
+     assert "PrismTitle" in names
+     assert "PrismLegendTitle" in names
+     assert "PrismBackground" in names
+-    assert native_visio._read_document(
+-        updated, lambda doc: (doc.HeaderCenter, doc.FooterCenter)
+-    ) == ("页眉", "页脚")
++    assert native_visio._read_document(updated, lambda doc: (doc.HeaderCenter, doc.FooterCenter)) == (
++        "页眉",
++        "页脚",
++    )
+ 
+ 
+ def test_native_visio_preserves_theme_route_layers(monkeypatch):
+@@ -288,9 +274,7 @@ def test_native_visio_preserves_theme_route_layers(monkeypatch):
+     _, source = native_visio.apply_theme(source, "dark", "Arial", 12)
+     _, source = native_visio.set_connector_route(source, "curved")
+     _, source = native_visio.add_layer(source, "测试层")
+-    _, source = native_visio.assign_layer(
+-        source, "测试层", [{"target": "node", "id": "start"}]
+-    )
++    _, source = native_visio.assign_layer(source, "测试层", [{"target": "node", "id": "start"}])
+     _, source = native_visio.add_annotations(
+         source,
+         "links",
+diff --git a/backend/tests/tooling/test_pro_local.py b/backend/tests/tooling/test_pro_local.py
+index 56d1f625..b36ab121 100644
+--- a/backend/tests/tooling/test_pro_local.py
++++ b/backend/tests/tooling/test_pro_local.py
+@@ -77,7 +77,8 @@ def test_pro(name, samples, monkeypatch):
+         return samples[path]
+ 
+     monkeypatch.setattr(pro_local, "read_local_bytes", read)
+-    monkeypatch.setattr(pro_visual, "blocks", _mock_blocks)
++    # OCR 块由宿主注入引擎，替换点在这里（_detect 收的是位图字节）。
++    monkeypatch.setattr(pro_visual, "_detect", _mock_blocks)
+     kind, op = name.split(".")
+     source = op.split("_")[0] if kind == "convert" else kind
+     ext = {
+@@ -428,10 +429,7 @@ def test_visio_atomic_flow_edits(monkeypatch):
+         (
+             "import_csv",
+             "a.csv",
+-            "type,lane,id,text,kind,from,to,label\n"
+-            "node,A,s,开始,start,,,\n"
+-            "node,B,e,结束,end,,,\n"
+-            "edge,,,,,s,e,\n",
++            "type,lane,id,text,kind,from,to,label\nnode,A,s,开始,start,,,\nnode,B,e,结束,end,,,\nedge,,,,,s,e,\n",
+             ["A", "B"],
+             2,
+         ),
+@@ -507,9 +505,7 @@ def test_visio_styles_movement_and_layout(monkeypatch):
+     monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+ 
+     def run(name, args, source="a.vsdx", target="b.vsdx"):
+-        ext, result = pro_local.process(
+-            "visio", name, {"path": source, **args}, "grant"
+-        )
++        ext, result = pro_local.process("visio", name, {"path": source, **args}, "grant")
+         assert ext == "vsdx"
+         bodies[target] = result
+         return pro_graph.visio("flow_read", {}, [result])
+@@ -557,9 +553,7 @@ def test_visio_styles_movement_and_layout(monkeypatch):
+         target="e.vsdx",
+     )
+     assert uneven["nodes"][1]["y"] == 2.0
+-    distributed = run(
+-        "distribute", {"axis": "vertical"}, source="e.vsdx", target="f.vsdx"
+-    )
++    distributed = run("distribute", {"axis": "vertical"}, source="e.vsdx", target="f.vsdx")
+     ys = sorted((node["y"] for node in distributed["nodes"]), reverse=True)
+     assert round(ys[0] - ys[1], 6) == round(ys[1] - ys[2], 6)
+ 
+@@ -608,7 +602,10 @@ def test_visio_accessibility_and_annotations(monkeypatch):
+     ext, linked = pro_local.process(
+         "visio",
+         "add_link",
+-        {"path": "c.vsdx", "links": [{"target": "node", "id": "s", "url": "https://example.com", "label": "制度"}]},
++        {
++            "path": "c.vsdx",
++            "links": [{"target": "node", "id": "s", "url": "https://example.com", "label": "制度"}],
++        },
+         "grant",
+     )
+     assert ext == "vsdx"
+diff --git a/docs/features/planning/gap-closing-plan.md b/docs/features/planning/gap-closing-plan.md
+index cdd5aedc..3c5a95fa 100644
+--- a/docs/features/planning/gap-closing-plan.md
++++ b/docs/features/planning/gap-closing-plan.md
+@@ -47,33 +47,35 @@
+ 
+ | # | 缺口 | 域 | 难度 | 批次 | 状态 |
+ |---|---|---|---|---|---|
+-| 1 | 上下文占用分解接 token 口径 | 上下文 | 中 | W1 | 📋 |
++| 1 | 上下文占用分解接 token 口径 | 上下文 | 中 | W1 | ✅ |
+ | 2 | 线程历史版本化 | 上下文 | 高 | W1 | ✅ |
+ | 3 | 服务端 i18n | 上下文 | 中 | W1 | ✅ |
+ | 4 | 备份自动调度 + 远端镜像 | 运维 | 中 | W1 | ✅ |
+ | 5 | 环境变量/运行时配置管理 | 运维 | 中 | W1 | ✅ |
+-| 6 | 提供商预设 + 其他适配器 | 模型 | 中 | W2 | 📋 |
+-| 7 | 模型能力配置界面 | 模型 | 中 | W2 | 📋 |
+-| 8 | Ollama 下载/目录管理 | 模型 | 中 | W2 | 📋 |
+-| 9 | ONNX 推理 | 模型 | 高 | W2 | 📋 |
+-| 10 | 人设运行时切换 | 运行时 | 中 | W2 | 📋 |
++| 6 | 提供商预设 + 其他适配器 | 模型 | 中 | W2 | ✅ |
++| 7 | 模型能力配置界面 | 模型 | 中 | W2 | ✅ |
++| 8 | Ollama 下载/目录管理 | 模型 | 中 | W2 | ✅ |
++| 9 | ONNX 推理 | 模型 | 高 | W2 | 🟡 接入层已做，真实推理需部署方自带模型文件 |
++| 10 | 人设运行时切换 | 运行时 | 中 | W2 | ✅ |
+ | 11 | 工具目录 catalog | 运行时 | 中 | W2 | ✅ |
+-| 12 | 产物内容检索 + 全文索引 | 运行时 | 中 | W2 | 📋 |
++| 12 | 产物内容检索 + 全文索引 | 运行时 | 中 | W2 | ✅ |
+ | 13 | 交互式终端 | 运行时 | **高（风险）** | W2 | ✅（受控控制台 + 会话） |
+ | 14 | 前端接回服务端斜杠命令目录 | 交互 | 小 | W3 | ✅ |
+ | 15 | 斜杠命令结果卡片 | 交互 | 中 | W3 | ✅ |
+-| 16 | 渠道侧斜杠命令 | 交互 | 中 | W3 | 📋 |
++| 16 | 渠道侧斜杠命令 | 交互 | 中 | W3 | ✅ |
+ | 17 | `/compact` 手动压缩 | 交互 | 小 | W3 | ✅ |
+-| 18 | WS 网关 | 交互 | **高** | W3 | 📋 |
++| 18 | WS 网关 | 交互 | **高** | W3 | ✅ |
+ | 19 | OAuth 登录 / LDAP 绑定 | 人 | 高 | W4 | ✅ |
+ | 20 | 用户邀请 / 角色管理 | 人 | 中 | W4 | ✅ |
+-| 21 | 首启向导 / TLS | 人 | 中 | W4 | 📋 |
+-| 22 | SSO Cookie 会话 | 人 | 中 | W4 | 📋 |
++| 21 | 首启向导 / TLS | 人 | 中 | W4 | ✅ |
++| 22 | SSO Cookie 会话 | 人 | 中 | W4 | ✅ |
+ 
+ > 已落地：3 服务端 i18n（`core/i18n.py`）、4 备份自动调度（含界面）、5 运行时配置管理（含界面）、
+ > 2 线程历史版本化（见 [conversation-versions.md](../conversations/conversation-versions.md)）、11 工具目录 catalog（见 [tool-catalog.md](../tools/tool-catalog.md)）、
+ > 14–15 斜杠命令目录与结果卡片、17 `/compact`（见 [slash-commands.md](../conversations/slash-commands.md)）。
+-> 20 成员邀请（见 [invitations.md](../governance/membership-invitations.md)）；19 OAuth / LDAP 仍未做。
++> 20 成员邀请（见 [invitations.md](../governance/membership-invitations.md)）；
++> 19 OAuth / LDAP 也已落地（见 [oauth-ldap.md](../governance/oauth-ldap.md)）。
++> 唯一没做满的是 9 ONNX 推理：接入层已就绪，真实推理要部署方自带模型文件。
+ >
+ > 表里 22 行：原清单 21 项里「交互」被拆成 5 项（WS / 前端目录 / 结果卡片 / 渠道侧 / `/compact`），
+ > 「运维」3 项，「上下文」3 项，「模型」4 项，「人」4 项，「运行时」4 项。
+diff --git a/docs/features/planning/octop-feature-inventory.md b/docs/features/planning/octop-feature-inventory.md
+index 7c0cff75..45b2a577 100644
+--- a/docs/features/planning/octop-feature-inventory.md
++++ b/docs/features/planning/octop-feature-inventory.md
+@@ -12,14 +12,14 @@
+ <!-- inventory-metrics:start -->
+ | 维度 | Octop（v1.0.3b9 / 1fad0751） | 本项目 |
+ |---|---|---|
+-| 后端 Python 文件 | 757 | 641 |
+-| 后端代码行 | 195,068 | 132,911 |
+-| API 端点 | 693（99 个路由文件） | 572（149 个文件、98 个 router） |
+-| 前端 | dashboard（React）+ desktop + mobile | 432 个 ts/tsx、139,478 行、33 个视图 |
++| 后端 Python 文件 | 757 | 682 |
++| 后端代码行 | 195,068 | 142,374 |
++| API 端点 | 693（99 个路由文件） | 580（149 个文件、98 个 router） |
++| 前端 | dashboard（React）+ desktop + mobile | 466 个 ts/tsx、145,415 行、32 个视图 |
+ | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 65 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / code_mode.run / computer.analyze / computer.authorize / computer.click / computer.key / computer.list_windows / computer.revoke / computer.screenshot / computer.type / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
+-| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 346 个测试文件、3,852 个用例函数（参数化展开前）+ 97 条 Rust 单测 |
++| 测试 | 669 个测试文件、5,853 个用例函数、141,208 行（`Octop/tests/`，不计入上面的后端行数） | 383 个测试文件、4,037 个用例函数（参数化展开前）+ 97 条 Rust 单测 |
+ 
+-**结论先行**：后端代码是对方的 68%（195,068 vs 132,911 行，差 1.5 倍），API 端点 83%（693 vs 572），用例数 66%（5,853 vs 3,852）。
++**结论先行**：后端代码是对方的 73%（195,068 vs 142,374 行，差 1.4 倍），API 端点 84%（693 vs 580），用例数 69%（5,853 vs 4,037）。
+ 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
+ <!-- inventory-metrics:end -->
+ 
+diff --git a/docs/roadmap.md b/docs/roadmap.md
+index 415dc1ff..d1cbe7c0 100644
+--- a/docs/roadmap.md
++++ b/docs/roadmap.md
+@@ -17,7 +17,7 @@
+ ## 前端组件迁移：移除 Ant Design
+ 
+ 目标是移除前端对 Ant Design 的直接依赖。采用 shadcn/ui 的源码自持方式，在
+-`frontend/src/shared/ui/` 管理可复用组件和样式。弹窗、菜单、选择器等交互使用
++`frontend/packages/ui/src/` 管理可复用组件和样式。弹窗、菜单、选择器等交互使用
+ Base UI 原语，视觉沿用项目主题变量、20px 页面内边距和 Lucide 图标。对话输入继续使用
+ Chatscope，JSON 编辑继续使用 Monaco。
+ 
+@@ -226,7 +226,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
+ 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
+ 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
+ 主应用已清零，`app` 基线同步收紧至 **0 条**。
+-`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前 **28 条 / 10 个文件**。
++`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前同样是 **0 条**（两条基线都已清零）。
+ 
+ 所以用棘轮而不是一刀切：
+ 
+@@ -284,8 +284,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
+ - [x] `tests/` 纳入棘轮（`--scope tests`，基线 `mypy-ratchet-baseline-tests.json`，
+       起步 84 条 / 39 个文件）。单独一条基线而不是并进 app：否则「产品代码越来越干净」
+       这个数字会把「测试代码一直没人管」盖住
+-- [ ] `tests/` 的 28 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
+-      的 `response.json()` 是 `Any`，大量断言依赖它）
++- [x] `tests/` 的 28 条降到 0：原先主要集中在夹具与 `client` 返回值的类型（`TestClient`
++      的 `response.json()` 是 `Any`，大量断言依赖它），已补类型标注
+ 
+ ### 测试覆盖率
+ 
+diff --git a/frontend/src/features/tools/ToolsPanel.test.tsx b/frontend/src/features/tools/ToolsPanel.test.tsx
+index 67f601fe..dc9ee69a 100644
+--- a/frontend/src/features/tools/ToolsPanel.test.tsx
++++ b/frontend/src/features/tools/ToolsPanel.test.tsx
+@@ -490,6 +490,8 @@ describe("工具授权", () => {
+     [500, "allow"],
+     [501, "deny"],
+     [558, "allow"],
++    // 558 行授权变更要走真实的分批提交 + 二次重试，渲染和断言都超过 vitest
++    // 默认的 5 秒；这条用例慢是预期的，不该按 flaky 处理，放宽超时即可。
+   ] as const)("分批提交 %i 项授权变更 %s", async (total, effect) => {
+     const rows = Array.from({length: total}, (_, i) => ({
+       name: `misc.${i}`,
+@@ -519,7 +521,7 @@ describe("工具授权", () => {
+       await act(async () => submit());
+       expect(calls[2]).toEqual(calls[1]);
+     }
+-  });
++  }, 30_000);
+   it("可搜索所有工具，批量操作跳过停用、受限和无需变更的项目", async () => {
+     const rows = Array.from({length: 13}, (_, i) => ({
+       name: i < 9 ? `misc.${i}` : `browser.${i}`,
+diff --git a/frontend/vitest.config.ts b/frontend/vitest.config.ts
+index 57d28681..d72a2856 100644
+--- a/frontend/vitest.config.ts
++++ b/frontend/vitest.config.ts
+@@ -22,6 +22,17 @@ export default defineConfig({
+       provider: "v8",
+       reporter: ["text", "json-summary"],
+       reportsDirectory: "coverage",
++      // 真门槛，不是只出一份报告。
++      // 2026-12-29 实测：statements 59.34% / branches 56.41% / functions 49.71% / lines 61.33%。
++      // 门槛按「比实测低约 2 个点」设——比实测低是为了留出正常改动的余量（少写几行代码
++      // 不该让 CI 红），但比「删掉一批测试」或「新增一大片不带测试的代码」要高。
++      // 后端覆盖率用的是同样的思路（85% 门槛 vs 实测 87.7%）。
++      thresholds: {
++        statements: 57,
++        branches: 54,
++        functions: 47,
++        lines: 59,
++      },
+     },
+     restoreMocks: true,
+     clearMocks: true,
+diff --git a/packages/prism-tools/README.md b/packages/prism-tools/README.md
+index 0dc1110c..38246860 100644
+--- a/packages/prism-tools/README.md
++++ b/packages/prism-tools/README.md
+@@ -37,6 +37,23 @@ print(tools.execute("file.checksum", {"path": "doc"}, read_bytes=files.__getitem
+ - browser 在禁用页面脚本和外部请求的 Chromium 中分析提供的 HTML。工作流支持静态检查和比较，YAML 需 workflow 扩展。不会启动工作流。
+ - all 包含全部 Python 扩展，外部程序仍需单独安装。
+ 
++## Embedding 与持久化索引
++
++`knowledge.*` 支持 OpenAI 兼容的 embedding 接口，可通过环境变量配置：
++
++- `PRISM_TOOLS_EMBEDDING_BASE_URL`
++- `PRISM_TOOLS_EMBEDDING_API_KEY`
++- `PRISM_TOOLS_EMBEDDING_MODEL`
++- `PRISM_TOOLS_EMBEDDING_DIMENSION`
++- `PRISM_TOOLS_EMBEDDING_BATCH_SIZE`（默认 16）
++- `PRISM_TOOLS_EMBEDDING_TIMEOUT_SECONDS`（默认 20）
++- `PRISM_TOOLS_EMBEDDING_MAX_RETRIES`（默认 2）
++- `PRISM_TOOLS_EMBEDDING_RETRY_BACKOFF_SECONDS`（默认 0.5）
++
++也兼容 `KNOWLEDGE_REMOTE_EMBEDDING_*` 环境变量别名。可用 `ToolRegistry.from_env(knowledge_index=".prism-tools/knowledge.sqlite3")`，或在 Python 中直接传 `embedding=EmbeddingConfig(...)`。自定义 `embed` 回调建议同时传 `embedding_name`，用于隔离持久化向量。
++
++持久化索引用 SQLite 保存 chunk 与向量。`knowledge.index` 是唯一写入方，按文件 SHA-256 判断文档是否变化，并按 embedding 模型身份保存向量；`knowledge.search / chunk / similar` 优先读取未变化文档的缓存。`PRISM_TOOLS_KNOWLEDGE_INDEX` 可用于 `from_env()` 默认索引路径。
++
+ ## MCP Server
+ 
+ 安装 mcp 扩展后运行 prism-tools-mcp，使用 stdio。默认只有 search_tools 和 describe_tool。客户端配置示例仅允许计算校验值。
+diff --git a/packages/prism-tools/src/prism_tools/__init__.py b/packages/prism-tools/src/prism_tools/__init__.py
+index d9d1672a..a02cf3db 100644
+--- a/packages/prism-tools/src/prism_tools/__init__.py
++++ b/packages/prism-tools/src/prism_tools/__init__.py
+@@ -1,7 +1,8 @@
+ """Reusable Prism tool discovery and portable operations."""
+ 
++from .embeddings import EmbeddingConfig, RemoteEmbedding
+ from .registry import ToolDefinition, ToolRegistry
+ from .search import score
+ from .tool_family import ToolFamily
+ 
+-__all__ = ["ToolDefinition", "ToolFamily", "ToolRegistry", "score"]
++__all__ = ["EmbeddingConfig", "RemoteEmbedding", "ToolDefinition", "ToolFamily", "ToolRegistry", "score"]
+diff --git a/packages/prism-tools/src/prism_tools/cli.py b/packages/prism-tools/src/prism_tools/cli.py
+index f3078d34..7784d9d8 100644
+--- a/packages/prism-tools/src/prism_tools/cli.py
++++ b/packages/prism-tools/src/prism_tools/cli.py
+@@ -23,7 +23,7 @@ def main():
+     parser.add_argument("--input", action="append", default=[], metavar="NAME=FILE")
+     parser.add_argument("--repository", type=Path, help="Trusted Git checkout, selected by the operator")
+     args = parser.parse_args()
+-    registry = ToolRegistry(repository=args.repository)
++    registry = ToolRegistry.from_env(repository=args.repository)
+     if args.limit < 0:
+         parser.error("limit must be non-negative")
+     if args.install:
+diff --git a/packages/prism-tools/src/prism_tools/engines/advanced/advanced_local.py b/packages/prism-tools/src/prism_tools/engines/advanced/advanced_local.py
+index 07800ece..8b3d80c9 100644
+--- a/packages/prism-tools/src/prism_tools/engines/advanced/advanced_local.py
++++ b/packages/prism-tools/src/prism_tools/engines/advanced/advanced_local.py
+@@ -1,3 +1,4 @@
++from functools import partial
+ from pathlib import Path
+ 
+ from prism_tools.engines.advanced import advanced_media, advanced_office, advanced_personal
+@@ -20,7 +21,8 @@ _TYPES = {
+ }
+ 
+ 
+-def process(kind, op, args, grant):
++def process(kind, op, args, grant, *, recognize=None):
++    """`recognize` 是宿主要注的 OCR 入口（宿主有自己的 OCR 配置时才用）。"""
+     paths = list(args.get("files", args.get("paths", [args["path"]] if "path" in args else [])))
+     inputs = []
+     remaining = 32 * 1024**2
+@@ -40,14 +42,15 @@ def process(kind, op, args, grant):
+         return advanced_office.files(op, args, paths, inputs)
+     if kind in ("audio", "video"):
+         return advanced_media.av(kind, op, args, paths, inputs)
+-    return {
++    handlers = {
+         "word": advanced_office.word,
+         "ppt": advanced_office.ppt,
+         "excel": advanced_office.excel,
+         "convert": advanced_office.convert,
+-        "pdf": advanced_media.pdf,
++        "pdf": partial(advanced_media.pdf, recognize=recognize),
+         "image": advanced_media.image,
+         "diagram": advanced_personal.diagram,
+         "mail": advanced_personal.mail,
+         "calendar": advanced_personal.calendar,
+-    }[kind](op, args, inputs)
++    }
++    return handlers[kind](op, args, inputs)
+diff --git a/packages/prism-tools/src/prism_tools/engines/advanced/advanced_media.py b/packages/prism-tools/src/prism_tools/engines/advanced/advanced_media.py
+index 9bfc655b..11bc1b36 100644
+--- a/packages/prism-tools/src/prism_tools/engines/advanced/advanced_media.py
++++ b/packages/prism-tools/src/prism_tools/engines/advanced/advanced_media.py
+@@ -18,7 +18,14 @@ except ImportError:
+ _pdf_lock = threading.Lock()
+ 
+ 
+-def _ocr(data):
++def _ocr(data, recognize=None):
++    """OCR 一张位图，返回 `{text, blocks, average_score}`。
++
++    `recognize` 是宿主要注的识别入口：宿主有自己的 OCR 配置（引擎可换、
++    可被显式关闭），这时由宿主决定返回什么；没注入时用包内的 rapidocr。
++    """
++    if recognize is not None:
++        return recognize(data)
+     rows = recognition_blocks(data)
+     text = "\n".join(" ".join(line) for line in recognition_lines(rows))
+     return {
+@@ -28,7 +35,7 @@ def _ocr(data):
+     }
+ 
+ 
+-def pdf(op, a, inputs):
++def pdf(op, a, inputs, *, recognize=None):
+     if pymupdf is None:
+         raise ImportError("Install prism-tools[office] for advanced PDF operations")
+     with _pdf_lock, pymupdf.open(stream=inputs[0], filetype="pdf") as doc:
+@@ -45,7 +52,7 @@ def pdf(op, a, inputs):
+                 }
+             scale = min(3, 2500 / max(page.rect.width, page.rect.height))
+             png = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), colorspace=pymupdf.csRGB).tobytes("png")
+-            return _ocr(png) if op == "ocr" else ("png", png)
++            return _ocr(png, recognize) if op == "ocr" else ("png", png)
+         if op == "delete_pages":
+             remove = set(a["pages"])
+             if not remove < set(range(1, len(doc) + 1)):
+@@ -63,7 +70,7 @@ def pdf(op, a, inputs):
+         return "pdf", doc.tobytes(garbage=4, deflate=True)
+ 
+ 
+-def image(op, a, inputs):
++def image(op, a, inputs, *, recognize=None):
+     pics, _ = local_visual._pictures(inputs)
+     pic = pics[0]
+     if op == "contact_sheet":
+@@ -90,7 +97,7 @@ def image(op, a, inputs):
+         bg.save(buf, "JPEG", quality=a["quality"])
+         return "jpg", buf.getvalue()
+     pic.save(buf, "PNG")
+-    return _ocr(buf.getvalue()) if op == "ocr" else ("png", buf.getvalue())
++    return _ocr(buf.getvalue(), recognize) if op == "ocr" else ("png", buf.getvalue())
+ 
+ 
+ def av(kind, op, a, paths, inputs):
+diff --git a/packages/prism-tools/src/prism_tools/engines/deck/slide_design.py b/packages/prism-tools/src/prism_tools/engines/deck/slide_design.py
+index 4907ec5d..8bb55502 100644
+--- a/packages/prism-tools/src/prism_tools/engines/deck/slide_design.py
++++ b/packages/prism-tools/src/prism_tools/engines/deck/slide_design.py
+@@ -117,13 +117,11 @@ def analyze(deck, slide, number):
+             issues.append(["chart_candidate", key])
+         if role == "table" and len(evidence) < 3:
+             evidence[key] = [
+-                [cell.text[:60] for cell in list(row.cells)[:6]]
+-                for row in list(shape.table.rows)[:8]
++                [cell.text[:60] for cell in list(row.cells)[:6]] for row in list(shape.table.rows)[:8]
+             ]
+         if role == "chart" and len(evidence) < 3:
+             evidence[key] = [
+-                {"name": item.name[:80], "values": list(item.values[:12])}
+-                for item in list(shape.chart.series)[:4]
++                {"name": item.name[:80], "values": list(item.values[:12])} for item in list(shape.chart.series)[:4]
+             ]
+         if role == "text":
+             text.append(shape.text)
+diff --git a/packages/prism-tools/src/prism_tools/engines/insights.py b/packages/prism-tools/src/prism_tools/engines/insights.py
+index 74ac6ff5..779ad0a4 100644
+--- a/packages/prism-tools/src/prism_tools/engines/insights.py
++++ b/packages/prism-tools/src/prism_tools/engines/insights.py
+@@ -112,7 +112,7 @@ def openapi(op, obj):
+     return result
+ 
+ 
+-def analyze(name, a, reader, embed=None):
++def analyze(name, a, reader, embed=None, embedding_name=None, knowledge_index=None):
+     kind, op = name.split(".")
+     if op == "verify_manifest":
+         manifest = a["manifest"]
+@@ -128,7 +128,7 @@ def analyze(name, a, reader, embed=None):
+     ):
+         raise ValueError("Expected unique filenames")
+     if kind == "knowledge":
+-        return knowledge_tools.analyze(op, a, paths, reader, embed)
++        return knowledge_tools.analyze(op, a, paths, reader, embed, embedding_name, knowledge_index)
+     if op == "group_extensions":
+         return dict(Counter(PurePath(p).suffix.lower() for p in paths))
+     body = reader(paths[0])
+diff --git a/packages/prism-tools/src/prism_tools/engines/inspection.py b/packages/prism-tools/src/prism_tools/engines/inspection.py
+index 48f07352..0b7f0320 100644
+--- a/packages/prism-tools/src/prism_tools/engines/inspection.py
++++ b/packages/prism-tools/src/prism_tools/engines/inspection.py
+@@ -22,9 +22,7 @@ _REVISION_TAGS = frozenset(
+         "sectPrChange",
+     }
+ )
+-_VISIBLE_OPERATORS = re.compile(
+-    rb"(?:^|\s)(?:Tj|TJ|'|\"|Do|re|f|F|f\*|S|s|B|B\*|b|b\*|sh)(?:\s|$)"
+-)
++_VISIBLE_OPERATORS = re.compile(rb"(?:^|\s)(?:Tj|TJ|'|\"|Do|re|f|F|f\*|S|s|B|B\*|b|b\*|sh)(?:\s|$)")
+ _FONT_FILE_KEYS = ("/FontFile", "/FontFile2", "/FontFile3")
+ 
+ 
+diff --git a/packages/prism-tools/src/prism_tools/engines/knowledge.py b/packages/prism-tools/src/prism_tools/engines/knowledge.py
+index b5d2a0a4..bb811f51 100644
+--- a/packages/prism-tools/src/prism_tools/engines/knowledge.py
++++ b/packages/prism-tools/src/prism_tools/engines/knowledge.py
+@@ -1,14 +1,18 @@
+-"""BM25 retrieval with source citations and optional host-provided vectors."""
++"""BM25 retrieval with source citations, optional vectors and a SQLite index."""
+ 
+ from __future__ import annotations
+ 
++import hashlib
+ import io
++import json
+ import math
+ import re
++import sqlite3
+ from bisect import bisect_right
+ from collections import Counter, defaultdict
++from contextlib import nullcontext
+ from dataclasses import dataclass
+-from pathlib import PurePath
++from pathlib import Path, PurePath
+ 
+ from prism_tools.engines.shared.text import encoding
+ 
+@@ -31,6 +35,33 @@ _TERM_LIMIT = 200
+ _WORD = re.compile(r"[a-z0-9_]+")
+ _CJK = re.compile(r"[\u3400-\u9fff]+")
+ _TOKEN_CHAR = re.compile(r"[a-z0-9_\u3400-\u9fff]")
++_SCHEMA = """
++CREATE TABLE IF NOT EXISTS documents (
++    path TEXT PRIMARY KEY,
++    sha256 TEXT NOT NULL
++);
++CREATE TABLE IF NOT EXISTS chunks (
++    path TEXT NOT NULL,
++    chunk_index INTEGER NOT NULL,
++    start INTEGER NOT NULL,
++    end INTEGER NOT NULL,
++    start_line INTEGER NOT NULL,
++    end_line INTEGER NOT NULL,
++    page INTEGER,
++    text TEXT NOT NULL,
++    PRIMARY KEY (path, chunk_index),
++    FOREIGN KEY (path) REFERENCES documents(path) ON DELETE CASCADE
++);
++CREATE TABLE IF NOT EXISTS embeddings (
++    path TEXT NOT NULL,
++    chunk_index INTEGER NOT NULL,
++    model TEXT NOT NULL,
++    vector TEXT NOT NULL,
++    PRIMARY KEY (path, chunk_index, model),
++    FOREIGN KEY (path, chunk_index) REFERENCES chunks(path, chunk_index) ON DELETE CASCADE
++);
++CREATE INDEX IF NOT EXISTS embeddings_model_path ON embeddings (model, path);
++"""
+ 
+ 
+ @dataclass(frozen=True)
+@@ -43,6 +74,7 @@ class _Chunk:
+     start_line: int
+     end_line: int
+     page: int | None
++    cached: bool = False
+ 
+ 
+ def _cjk_tokens(text):
+@@ -60,9 +92,7 @@ def tokens(text):
+     lowered = text.casefold()
+     if jieba is not None:
+         return [
+-            part
+-            for part in (token.strip() for token in jieba.lcut(lowered))
+-            if part and _TOKEN_CHAR.search(part)
++            part for part in (token.strip() for token in jieba.lcut(lowered)) if part and _TOKEN_CHAR.search(part)
+         ]
+     return [*_WORD.findall(lowered), *_cjk_tokens(lowered)]
+ 
+@@ -89,7 +119,7 @@ def _split_spans(text):
+     return spans
+ 
+ 
+-def _segment_chunks(path, text, page, start_index):
++def _segment_chunks(path, text, page):
+     line_starts = _line_starts(text)
+     chunks = []
+     for start, end in _split_spans(text):
+@@ -99,7 +129,7 @@ def _segment_chunks(path, text, page, start_index):
+         chunks.append(
+             _Chunk(
+                 path=path,
+-                index=start_index + len(chunks),
++                index=len(chunks),
+                 text=snippet,
+                 start=start,
+                 end=end,
+@@ -133,28 +163,135 @@ def _text_segments(body):
+     return [(text, None)]
+ 
+ 
+-def _load_chunks(paths, reader):
++class _KnowledgeStore:
++    def __init__(self, path):
++        self.path = str(path)
++        self._connection = None
++
++    def __enter__(self):
++        path = Path(self.path)
++        if path.parent != Path("."):
++            path.parent.mkdir(parents=True, exist_ok=True)
++        self._connection = sqlite3.connect(self.path)
++        self._connection.execute("PRAGMA foreign_keys = ON")
++        self._connection.execute("PRAGMA journal_mode = WAL")
++        self._connection.execute("PRAGMA synchronous = NORMAL")
++        self._connection.execute("PRAGMA busy_timeout = 5000")
++        self._connection.executescript(_SCHEMA)
++        return self
++
++    def __exit__(self, *_):
++        if self._connection is not None:
++            self._connection.close()
++            self._connection = None
++
++    def get_chunks(self, path, sha256):
++        row = self._connection.execute("SELECT sha256 FROM documents WHERE path = ?", (path,)).fetchone()
++        if row is None or row[0] != sha256:
++            return None
++        rows = self._connection.execute(
++            "SELECT chunk_index, text, start, end, start_line, end_line, page "
++            "FROM chunks WHERE path = ? ORDER BY chunk_index",
++            (path,),
++        ).fetchall()
++        return [
++            _Chunk(
++                path=path,
++                index=row[0],
++                text=row[1],
++                start=row[2],
++                end=row[3],
++                start_line=row[4],
++                end_line=row[5],
++                page=row[6],
++                cached=True,
++            )
++            for row in rows
++        ]
++
++    def put_chunks(self, path, sha256, chunks):
++        self._connection.execute("DELETE FROM documents WHERE path = ?", (path,))
++        self._connection.execute("INSERT INTO documents(path, sha256) VALUES (?, ?)", (path, sha256))
++        self._connection.executemany(
++            "INSERT INTO chunks(path, chunk_index, start, end, start_line, end_line, page, text) "
++            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
++            [
++                (
++                    path,
++                    chunk.index,
++                    chunk.start,
++                    chunk.end,
++                    chunk.start_line,
++                    chunk.end_line,
++                    chunk.page,
++                    chunk.text,
++                )
++                for chunk in chunks
++            ],
++        )
++        self._connection.commit()
++
++    def get_vectors(self, chunks, model):
++        result = [None] * len(chunks)
++        by_path = {}
++        for index, chunk in enumerate(chunks):
++            by_path.setdefault(chunk.path, []).append((index, chunk.index))
++        for path, entries in by_path.items():
++            rows = self._connection.execute(
++                "SELECT chunk_index, vector FROM embeddings WHERE model = ? AND path = ?",
++                (model, path),
++            ).fetchall()
++            mapping = {chunk_index: json.loads(vector) for chunk_index, vector in rows}
++            for index, chunk_index in entries:
++                result[index] = mapping.get(chunk_index)
++        return result
++
++    def put_vectors(self, chunks, model, vectors):
++        self._connection.executemany(
++            "INSERT OR REPLACE INTO embeddings(path, chunk_index, model, vector) VALUES (?, ?, ?, ?)",
++            [
++                (chunk.path, chunk.index, model, json.dumps(vector))
++                for chunk, vector in zip(chunks, vectors, strict=True)
++            ],
++        )
++        self._connection.commit()
++
++
++def _load_chunks(paths, reader, store=None, persist=False):
+     chunks = []
+     text_bytes = 0
+     pdf_bytes = 0
+     text_chars = 0
+     for path in paths:
+         body = reader(path)
+-        if PurePath(path).suffix.lower() == ".pdf":
++        is_pdf = PurePath(path).suffix.lower() == ".pdf"
++        if is_pdf:
+             pdf_bytes += len(body)
+             if pdf_bytes > _MAX_PDF_BYTES:
+                 raise ValueError("PDF inputs exceed 8 MiB")
+-            segments = _pdf_segments(body)
+         else:
+             text_bytes += len(body)
+             if text_bytes > _MAX_TEXT_BYTES:
+                 raise ValueError("Text inputs exceed 1 MiB")
+-            segments = _text_segments(body)
++        digest = hashlib.sha256(body).hexdigest()
++        if store is not None:
++            cached = store.get_chunks(path, digest)
++            if cached is not None:
++                text_chars += sum(len(chunk.text) for chunk in cached)
++                if text_chars > _MAX_TEXT_CHARS:
++                    raise ValueError("Extracted text exceeds 1 MiB")
++                chunks.extend(cached)
++                continue
++        segments = _pdf_segments(body) if is_pdf else _text_segments(body)
++        fresh = []
+         for text, page in segments:
+             text_chars += len(text)
+             if text_chars > _MAX_TEXT_CHARS:
+                 raise ValueError("Extracted text exceeds 1 MiB")
+-            chunks.extend(_segment_chunks(path, text, page, len(chunks)))
++            fresh.extend(_segment_chunks(path, text, page))
++        if store is not None and persist:
++            store.put_chunks(path, digest, fresh)
++        chunks.extend(fresh)
+     return chunks
+ 
+ 
+@@ -214,20 +351,56 @@ def _cosine(left, right):
+     return dot / (left_norm * right_norm)
+ 
+ 
+-def _vector_scores(embed, query, chunks):
++def _ensure_vectors(chunks, embed, store=None, embedding_name=None, persist=False):
++    if embed is None:
++        return None
++    if store is not None and embedding_name:
++        vectors = [None] * len(chunks)
++        cached_indices = [index for index, chunk in enumerate(chunks) if chunk.cached]
++        if cached_indices:
++            stored = store.get_vectors([chunks[index] for index in cached_indices], embedding_name)
++            for index, vector in zip(cached_indices, stored, strict=True):
++                vectors[index] = vector
++        missing = [index for index, vector in enumerate(vectors) if vector is None]
++        if missing:
++            computed = _embed(embed, [chunks[index].text for index in missing])
++            for index, vector in zip(missing, computed, strict=True):
++                vectors[index] = vector
++            if persist:
++                store.put_vectors([chunks[index] for index in missing], embedding_name, computed)
++        return vectors
++    return _embed(embed, [chunk.text for chunk in chunks])
++
++
++def _vector_scores(embed, query, chunks, store=None, embedding_name=None, persist=False):
+     if embed is None:
+         return None
+     if not chunks:
+         return []
+-    vectors = _embed(embed, [query, *(chunk.text for chunk in chunks)])
+-    query_vector, *chunk_vectors = vectors
+-    return [_cosine(query_vector, vector) for vector in chunk_vectors]
++    vectors = _ensure_vectors(chunks, embed, store, embedding_name, persist)
++    query_vector = _embed(embed, [query])[0]
++    return [_cosine(query_vector, vector) for vector in vectors]
+ 
+ 
+-def search_chunks(chunks, query, embed):
++def _matched_lines(chunk, query_terms):
++    if not query_terms:
++        return []
++    lines = chunk.text.splitlines()
++    matched = []
++    for offset, line in enumerate(lines):
++        lowered = line.casefold()
++        if any(term in lowered for term in query_terms):
++            matched.append({"line": chunk.start_line + offset, "text": line[:300]})
++            if len(matched) == 20:
++                break
++    return matched
++
++
++def search_chunks(chunks, query, embed, store=None, embedding_name=None):
+     retrieval = _Retrieval(chunks)
+-    lexical = retrieval.bm25(tokens(query))
+-    vector = _vector_scores(embed, query, chunks)
++    query_terms = tokens(query)
++    lexical = retrieval.bm25(query_terms)
++    vector = _vector_scores(embed, query, chunks, store, embedding_name)
+     best_lexical = max(lexical, default=0.0)
+     hits = []
+     for index, chunk in enumerate(chunks):
+@@ -251,6 +424,7 @@ def search_chunks(chunks, query, embed):
+                 "start_line": chunk.start_line,
+                 "end_line": chunk.end_line,
+                 "page": chunk.page,
++                "matched_lines": _matched_lines(chunk, query_terms),
+                 "text": chunk.text,
+             }
+         )
+@@ -289,10 +463,10 @@ def inspect_index(chunks):
+     }
+ 
+ 
+-def similar(paths, reader, embed):
++def similar(paths, reader, embed, store=None):
+     if len(paths) != 2:
+         raise ValueError("Expected two documents")
+-    chunks = _load_chunks(paths, reader)
++    chunks = _load_chunks(paths, reader, store)
+     texts = ["\n".join(chunk.text for chunk in chunks if chunk.path == path) for path in paths]
+     left = set(tokens(texts[0]))
+     right = set(tokens(texts[1]))
+@@ -308,7 +482,7 @@ def similar(paths, reader, embed):
+     return result
+ 
+ 
+-def chunk(path, reader):
++def chunk(path, reader, store=None):
+     return [
+         {
+             "path": item.path,
+@@ -320,22 +494,32 @@ def chunk(path, reader):
+             "end_line": item.end_line,
+             "page": item.page,
+         }
+-        for item in _load_chunks([path], reader)
++        for item in _load_chunks([path], reader, store)
+     ]
+ 
+ 
+-def analyze(op, a, paths, reader, embed=None):
++def _analyze(op, a, paths, reader, embed, embedding_name, store):
+     if op == "chunk":
+         if len(paths) != 1:
+             raise ValueError("Expected one filename")
+-        return chunk(paths[0], reader)
++        return chunk(paths[0], reader, store)
+     if op == "similar":
+-        return similar(paths, reader, embed)
++        return similar(paths, reader, embed, store)
+     if op == "index":
+-        return inspect_index(_load_chunks(paths, reader))
++        chunks = _load_chunks(paths, reader, store, persist=True)
++        if embed is not None and store is not None:
++            _ensure_vectors(chunks, embed, store, embedding_name, persist=True)
++        return inspect_index(chunks)
+     if op == "search":
+         query = a["query"]
+         if not isinstance(query, str) or not 1 <= len(query) <= 1000:
+             raise ValueError("Expected query of 1-1000 characters")
+-        return search_chunks(_load_chunks(paths, reader), query, embed)
++        chunks = _load_chunks(paths, reader, store)
++        return search_chunks(chunks, query, embed, store, embedding_name)
+     raise ValueError
++
++
++def analyze(op, a, paths, reader, embed=None, embedding_name=None, knowledge_index=None):
++    context = _KnowledgeStore(knowledge_index) if knowledge_index else nullcontext(None)
++    with context as store:
++        return _analyze(op, a, paths, reader, embed, embedding_name, store)
+diff --git a/packages/prism-tools/src/prism_tools/engines/pro/pro_graph.py b/packages/prism-tools/src/prism_tools/engines/pro/pro_graph.py
+index 5333d1f8..d2528374 100644
+--- a/packages/prism-tools/src/prism_tools/engines/pro/pro_graph.py
++++ b/packages/prism-tools/src/prism_tools/engines/pro/pro_graph.py
+@@ -460,7 +460,9 @@ def _vsdx_flow(flow):
+         )
+         geometry(background, [(0, 0), (lane_width, 0), (lane_width, height), (0, height), (0, 0)])
+         lane_alts = flow.get("lane_alt") or []
+-        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
++        lane_alt = (
++            lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
++        )
+         alt_text(background, lane_alt)
+         header_width, header_height = lane_width - 0.4, 0.45
+         header = new_shape("PrismLaneLabel")
+@@ -596,11 +598,7 @@ def _section_rows(shape, name):
+         return []
+     rows = []
+     for row in section.findall("./{*}Row"):
+-        cells = {
+-            cell.get("N"): cell.get("V")
+-            for cell in row.findall("./{*}Cell")
+-            if cell.get("N")
+-        }
++        cells = {cell.get("N"): cell.get("V") for cell in row.findall("./{*}Cell") if cell.get("N")}
+         rows.append({"name": row.get("N"), "cells": cells})
+     return rows
+ 
+@@ -613,9 +611,7 @@ def _inspect(body):
+         page_elements = []
+         if "visio/pages/pages.xml" in z.namelist():
+             page_elements = fromstring(z.read("visio/pages/pages.xml")).findall("./{*}Page")
+-        files = sorted(
+-            name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name)
+-        )
++        files = sorted(name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name))
+         for index, filename in enumerate(files):
+             root = fromstring(z.read(filename))
+             shapes = []
+@@ -665,9 +661,10 @@ def _inspect(body):
+ 
+ 
+ def _flow_from_records(records, cols):
+-    labels = [s["text"] or f"泳道{index}" for index, s in enumerate(
+-        (s for s in records if s["name"] == "PrismLaneLabel"), 1
+-    )]
++    labels = [
++        s["text"] or f"泳道{index}"
++        for index, s in enumerate((s for s in records if s["name"] == "PrismLaneLabel"), 1)
++    ]
+     lanes = labels or [f"泳道{index}" for index in range(1, max(1, cols) + 1)]
+     nodes = [
+         {"id": f"n{index}", "text": s["text"], "lane": 1, "kind": "task"}
+@@ -761,7 +758,9 @@ def _validate_flow(flow):
+     if starts:
+         reachable = set(starts)
+         while True:
+-            expanded = {edge.get("to") for edge in edges if edge.get("from") in reachable and edge.get("to") in ids}
++            expanded = {
++                edge.get("to") for edge in edges if edge.get("from") in reachable and edge.get("to") in ids
++            }
+             if expanded <= reachable:
+                 break
+             reachable |= expanded
+@@ -818,9 +817,7 @@ def patch_flow(flow, patch):
+                 edge[key] = change[key]
+     for change in patch.get("edges_remove") or []:
+         edges = [
+-            edge
+-            for edge in edges
+-            if not (edge.get("from") == change["from"] and edge.get("to") == change["to"])
++            edge for edge in edges if not (edge.get("from") == change["from"] and edge.get("to") == change["to"])
+         ]
+     updated["lanes"] = lanes
+     updated["nodes"] = nodes
+@@ -852,7 +849,7 @@ def _check_lanes(flow):
+     lanes = flow.get("lanes") or []
+     nodes = flow.get("nodes") or []
+     node_by_id = {node.get("id"): node for node in nodes if isinstance(node, dict)}
+-    lane_names = {index: name for index, name in enumerate(lanes, 1)}
++    lane_names = dict(enumerate(lanes, 1))
+     cross_lane_edges = []
+     for edge in flow.get("edges", []):
+         if not isinstance(edge, dict):
+@@ -948,18 +945,11 @@ def _is_node_shape(shape):
+         name, master = shape, None
+     else:
+         name, master = shape.get("NameU", ""), shape.get("Master")
+-    return (
+-        name == "PrismBox"
+-        or name.startswith(("Process", "Decision", "Start/End"))
+-        or master in _NODE_MASTERS
+-    )
++    return name == "PrismBox" or name.startswith(("Process", "Decision", "Start/End")) or master in _NODE_MASTERS
+ 
+ 
+ def _is_connector_shape(shape):
+-    return (
+-        shape.get("NameU", "").startswith("Dynamic connector")
+-        or shape.get("Master") in _CONNECTOR_MASTERS
+-    )
++    return shape.get("NameU", "").startswith("Dynamic connector") or shape.get("Master") in _CONNECTOR_MASTERS
+ 
+ 
+ def _check_overlap(flow, shapes, pages):
+@@ -1114,9 +1104,7 @@ def _check_reading_order(flow, shapes):
+     if len(node_shapes) != len(flow_nodes):
+         warnings.append("VSDX 节点数与结构化 flow 不一致")
+     flow_order = [
+-        {"id": node.get("id"), "text": node.get("text")}
+-        for node in flow_nodes
+-        if isinstance(node, dict)
++        {"id": node.get("id"), "text": node.get("text")} for node in flow_nodes if isinstance(node, dict)
+     ]
+     indices = sorted(
+         range(len(node_shapes)),
+@@ -1130,9 +1118,9 @@ def _check_reading_order(flow, shapes):
+             spatial_order.append(
+                 {
+                     "id": None,
+-                    "text": "".join(
+-                        "".join(item.itertext()) for item in node_shapes[index].findall("./{*}Text")
+-                    )[:80],
++                    "text": "".join("".join(item.itertext()) for item in node_shapes[index].findall("./{*}Text"))[
++                        :80
++                    ],
+                 }
+             )
+     return {
+@@ -1251,7 +1239,9 @@ def _svg_flow(flow):
+             stroke="#D6E0EC",
+         )
+         lane_alts = flow.get("lane_alt") or []
+-        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
++        lane_alt = (
++            lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
++        )
+         _svg_title(lane_shape, lane_alt)
+         _shape(
+             doc,
+@@ -1388,10 +1378,7 @@ def visio(op, a, data):
+             return flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+         if op == "flow_validate":
+             if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
+-                results = [
+-                    {"page": index, **_validate_flow(page)}
+-                    for index, page in enumerate(flow["pages"], 1)
+-                ]
++                results = [{"page": index, **_validate_flow(page)} for index, page in enumerate(flow["pages"], 1)]
+                 return {"valid": all(item["valid"] for item in results), "pages": results}
+             return _validate_flow(flow if isinstance(flow, dict) else _flow_from_records(records, cols))
+         if op == "check_overlap":
+@@ -1419,10 +1406,7 @@ def visio(op, a, data):
+             effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
+             page_number = a.get("page", 1)
+             if isinstance(effective, dict) and isinstance(effective.get("pages"), list):
+-                if (
+-                    not isinstance(page_number, int)
+-                    or not 1 <= page_number <= len(effective["pages"])
+-                ):
++                if not isinstance(page_number, int) or not 1 <= page_number <= len(effective["pages"]):
+                     raise ValueError
+                 effective = effective["pages"][page_number - 1]
+             elif page_number != 1:
+diff --git a/packages/prism-tools/src/prism_tools/engines/pro/pro_local.py b/packages/prism-tools/src/prism_tools/engines/pro/pro_local.py
+index a11986b7..9312f71e 100644
+--- a/packages/prism-tools/src/prism_tools/engines/pro/pro_local.py
++++ b/packages/prism-tools/src/prism_tools/engines/pro/pro_local.py
+@@ -3,6 +3,7 @@
+ import hashlib
+ import io
+ import json
++from functools import partial
+ from pathlib import Path, PurePosixPath
+ from zipfile import ZipFile
+ 
+@@ -105,7 +106,8 @@ _TYPES = {
+ }
+ 
+ 
+-def process(kind, op, a, grant):
++def process(kind, op, a, grant, *, detect=None):
++    """`detect` 是宿主要注的 OCR 块识别入口（宿主有自己的 OCR 配置时才用）。"""
+     paths = a.get("files", a.get("paths", [a["path"]] if "path" in a else []))
+     data = []
+     budget = 32 * 1024**2
+@@ -129,7 +131,7 @@ def process(kind, op, a, grant):
+         "excel": pro_excel.excel,
+         "pdf": pro_visual.pdf,
+         "image": pro_visual.image,
+-        "ocr": pro_visual.recognize,
++        "ocr": partial(pro_visual.recognize, detect=detect),
+         "convert": pro_formats.convert,
+         "diagram": pro_graph.diagram,
+         "visio": pro_graph.visio,
+diff --git a/packages/prism-tools/src/prism_tools/engines/pro/pro_visual.py b/packages/prism-tools/src/prism_tools/engines/pro/pro_visual.py
+index e8e2dd0e..599e5369 100644
+--- a/packages/prism-tools/src/prism_tools/engines/pro/pro_visual.py
++++ b/packages/prism-tools/src/prism_tools/engines/pro/pro_visual.py
+@@ -90,17 +90,24 @@ def image(op, a, data):
+     return "png", _save(p)
+ 
+ 
+-def blocks(pic):
++def blocks(pic, *, detect=None):
++    """识别一张图，返回 OCR 块列表。
++
++    `detect` 是宿主要注的识别入口：宿主有自己的 OCR 配置（引擎可换、可被
++    显式关闭）时由宿主决定。没注入时用包内的 rapidocr。
++    """
++    if detect is not None:
++        return detect(_save(pic.convert("RGB")))
+     return recognition_blocks(_save(pic.convert("RGB")))
+ 
+ 
+-def recognize(op, a, data):
++def recognize(op, a, data, *, detect=None):
+     pics, _ = local_visual._pictures(data)
+-    rows = blocks(pics[0])
++    rows = blocks(pics[0], detect=detect)
+     lines = recognition_lines(rows)
+     text = "\n".join(" ".join(line) for line in lines)
+     if op == "batch":
+-        texts = [text, *["\n".join(r["text"] for r in blocks(pic)) for pic in pics[1:]]]
++        texts = [text, *["\n".join(r["text"] for r in blocks(pic, detect=detect)) for pic in pics[1:]]]
+         return "txt", "\n\n".join(f"## {i}\n{v}" for i, v in enumerate(texts, 1)).encode()
+     if op == "table":
+         return local_office._save(pro_excel._write(recognition_table(rows)), "xlsx")
+diff --git a/packages/prism-tools/src/prism_tools/engines/shared/recognition.py b/packages/prism-tools/src/prism_tools/engines/shared/recognition.py
+index 1b56e0c4..2af702c6 100644
+--- a/packages/prism-tools/src/prism_tools/engines/shared/recognition.py
++++ b/packages/prism-tools/src/prism_tools/engines/shared/recognition.py
+@@ -25,10 +25,14 @@ def text_from_image(data):
+ _lock = threading.Lock()
+ 
+ 
+-def blocks(data):
+-    """Return bounded OCR blocks with stable text, confidence and pixel bounds."""
++def blocks(data, engine=None):
++    """Return bounded OCR blocks with stable text, confidence and pixel bounds.
++
++    `engine` 是宿主要注的 OCR 引擎：宿主自己已经有一个引擎实例时传进来，
++    免得同一台机器上再加载一份 ONNX 模型。没注入时用包内缓存的那份。
++    """
+     with _lock:
+-        result = engine(data)
++        result = (engine or _provider())(data)
+     if result.txts is None:
+         return []
+     if len(result.txts) > 1000:
+diff --git a/packages/prism-tools/src/prism_tools/execution.py b/packages/prism-tools/src/prism_tools/execution.py
+index e99e3e15..a9ae3245 100644
+--- a/packages/prism-tools/src/prism_tools/execution.py
++++ b/packages/prism-tools/src/prism_tools/execution.py
+@@ -37,7 +37,7 @@ def portable(name):
+         name in extensions.TOOLS
+         or name in local_catalog.BASE_TOOLS
+         or name in advanced_catalog.TOOLS
+-        or name in pro_catalog.TOOLS
++        or (name in pro_catalog.TOOLS and name not in pro_catalog.HOST_TOOLS)
+         or name in quality_catalog.TOOLS
+         or name in developer_catalog.LOCAL
+         or name in developer_catalog.BROWSER
+@@ -57,7 +57,7 @@ def _check_files(name, a):
+         raise ValueError("Comparison requires two paths")
+ 
+ 
+-def dispatch(name, a, reader, repository, secret, embed=None):
++def dispatch(name, a, reader, repository, secret, embed=None, embedding_name=None, knowledge_index=None):
+     kind, op = name.split(".", 1)
+     if name in extensions.TOOLS:
+         if set(a) != set(extensions.TOOLS[name][1].split()):
+@@ -65,7 +65,7 @@ def dispatch(name, a, reader, repository, secret, embed=None):
+         if kind in {"pdf", "word", "excel", "ppt", "ocr"}:
+             reader(a["path"])  # Check input access before optional imports. The reader caches bytes.
+             return _load("inspection", "office").inspect_document(name, a, reader)
+-        return insights.analyze(name, a, reader, embed)
++        return insights.analyze(name, a, reader, embed, embedding_name, knowledge_index)
+     if kind == "git":
+         if repository is None:
+             raise PermissionError("Select a trusted repository when creating the registry")
+@@ -106,7 +106,16 @@ def dispatch(name, a, reader, repository, secret, embed=None):
+     return _load("base", "office").process(name, a, reader)
+ 
+ 
+-def execute(name, arguments, read_bytes, repository, secret, embed=None):
++def execute(
++    name,
++    arguments,
++    read_bytes,
++    repository,
++    secret,
++    embed=None,
++    embedding_name=None,
++    knowledge_index=None,
++):
+     if not portable(name):
+         raise NotImplementedError(f"{name} requires a host executor")
+     if not isinstance(arguments, dict):
+@@ -133,6 +142,15 @@ def execute(name, arguments, read_bytes, repository, secret, embed=None):
+         return cache[path]
+ 
+     try:
+-        return dispatch(name, arguments, reader, repository, secret, embed)
++        return dispatch(
++            name,
++            arguments,
++            reader,
++            repository,
++            secret,
++            embed,
++            embedding_name,
++            knowledge_index,
++        )
+     except KeyError as exc:
+         raise ValueError(f"Missing input or argument: {exc}") from exc
+diff --git a/packages/prism-tools/src/prism_tools/pro_catalog.py b/packages/prism-tools/src/prism_tools/pro_catalog.py
+index c9ae4d55..6f0873d0 100644
+--- a/packages/prism-tools/src/prism_tools/pro_catalog.py
++++ b/packages/prism-tools/src/prism_tools/pro_catalog.py
+@@ -51,7 +51,12 @@ TOOLS = {
+     "excel.print": ("设置横向单页宽打印", "path sheet", False),
+     "ppt.masters": ("列出母版和布局", "path", True),
+     "ppt.review": ("按页分析类型、内容、视觉重心、组内重叠、低清图和可视化建议", "path", True),
+-    "ppt.redesign": ("另存优化版。data 可选 pages 页码数组、layout、split、summarize、charts 布尔值、images 形状键到授权图片路径、diagram 图形方案、preview 对比页码。默认保留母版和配色", "path data", False),
++    "ppt.redesign": (
++        "另存优化版。data 可选 pages 页码数组、layout、split、summarize、charts 布尔值、"
++        "images 形状键到授权图片路径、diagram 图形方案、preview 对比页码。默认保留母版和配色",
++        "path data",
++        False,
++    ),
+     "ppt.versions": ("按时间顺序将多版 PPTX 和校验清单归档为 ZIP", "paths", False),
+     "ppt.rollback": ("从历史 PPTX 或版本 ZIP 恢复新副本。data.version 从 1 开始，默认首版", "path data", False),
+     "ppt.palette": ("统一标题和正文配色", "path color", False),
+@@ -84,7 +89,11 @@ TOOLS = {
+     "visio.connector_glue": ("确保连接线粘附到节点", "path", False),
+     "visio.page_fit": ("按内容自动调整页面尺寸", "path", False),
+     "visio.apply_theme": ("应用原生主题配色和字体", "path theme family points", False),
+-    "visio.set_page": ("设置页面纸张、方向、边距、页眉页脚和背景", "path paper orientation page_margin page_width page_height header footer background", False),
++    "visio.set_page": (
++        "设置页面纸张、方向、边距、页眉页脚和背景",
++        "path paper orientation page_margin page_width page_height header footer background",
++        False,
++    ),
+     "visio.add_legend": ("按泳道或节点类型生成图例", "path page legend_mode", False),
+     "visio.add_title": ("添加页面标题", "path page text points", False),
+     "visio.lane_add": ("追加泳道", "path lane_name", False),
+@@ -185,3 +194,35 @@ TOOLS = {
+     "image.icon": ("输出多尺寸ICO", "path", False),
+     "image.print_sheet": ("A4多图打印排版PDF", "paths column", False),
+ }
++
++#: 只靠纯图引擎（`engines.pro.pro_graph`）就能独立执行的 visio 操作。
++#: 其余 visio 工具是**原生 Visio 家族**：实现在宿主侧（要 Windows 上的
++#: Visio COM），prism-tools 自己跑不了。
++PORTABLE_VISIO = frozenset(
++    {
++        "visio.create",
++        "visio.create_flow",
++        "visio.add_shape",
++        "visio.connect",
++        "visio.layout",
++        "visio.read",
++        "visio.flow_read",
++        "visio.flow_validate",
++        "visio.inspect",
++        "visio.check_contrast",
++        "visio.check_reading_order",
++        "visio.check_flow",
++        "visio.check_lanes",
++        "visio.check_links",
++        "visio.check_overlap",
++        "visio.export",
++        "visio.export_json",
++        "visio.export_mermaid",
++        "visio.export_svg",
++    }
++)
++
++#: 目录里声明了、但 prism-tools 自己执行不了的工具：需要宿主执行器。
++#: 声明保留（宿主要用它们），只是 `portable` 为假——独立形态调用它们会
++#: 明确报「需要宿主执行器」，而不是在分发层里摔一个看不懂的错。
++HOST_TOOLS = frozenset(name for name in TOOLS if name.startswith("visio.") and name not in PORTABLE_VISIO)
+diff --git a/packages/prism-tools/src/prism_tools/registry.py b/packages/prism-tools/src/prism_tools/registry.py
+index d8cea1e6..ed62b09f 100644
+--- a/packages/prism-tools/src/prism_tools/registry.py
++++ b/packages/prism-tools/src/prism_tools/registry.py
+@@ -2,15 +2,26 @@
+ 
+ from __future__ import annotations
+ 
+-from collections.abc import Callable, Iterable
++import os
++from collections.abc import Callable, Iterable, Mapping
+ from dataclasses import dataclass
+ from types import MappingProxyType
+ 
+ from . import developer_catalog, execution, extensions, host_catalog
++from .embeddings import EmbeddingConfig, RemoteEmbedding
+ from .metadata import CATALOGS, FAMILY_BY_NAME, KITS_BY_NAME, SEARCH_ALIASES
+ from .search import score
+ 
+ 
++def _embedding_identity(embed):
++    owner = getattr(embed, "__self__", None)
++    name = getattr(owner, "name", None)
++    if name:
++        return str(name)
++    name = getattr(embed, "__name__", None)
++    return str(name) if name else type(embed).__name__
++
++
+ @dataclass(frozen=True, slots=True)
+ class ToolDefinition:
+     name: str
+@@ -80,14 +91,48 @@ _INDEX = MappingProxyType({item.name: item for item in _definitions()})
+ class ToolRegistry:
+     """A read-only catalog. Hosts may supply an allowlist to restrict visibility."""
+ 
+-    def __init__(self, *, allowed: Iterable[str] | None = None, repository=None, resolve_secret=None, embed=None):
++    def __init__(
++        self,
++        *,
++        allowed: Iterable[str] | None = None,
++        repository=None,
++        resolve_secret=None,
++        embed=None,
++        embedding=None,
++        embedding_name=None,
++        knowledge_index=None,
++    ):
++        if embed is not None and embedding is not None:
++            raise ValueError("Pass either embed or embedding, not both")
++        if embedding is not None:
++            if isinstance(embedding, Mapping):
++                embedding = EmbeddingConfig(**embedding)
++            if not isinstance(embedding, EmbeddingConfig):
++                raise TypeError("embedding must be an EmbeddingConfig or mapping")
++            remote = RemoteEmbedding(embedding)
++            embed = remote.embed
++            embedding_name = embedding_name or remote.name
+         if embed is not None and not callable(embed):
+             raise TypeError("embed must be callable")
+         self._repository = repository
+         self._resolve_secret = resolve_secret
+         self._embed = embed
++        self._embedding_name = (embedding_name or _embedding_identity(embed)) if embed is not None else None
++        self._knowledge_index = knowledge_index
+         self._allowed = frozenset(allowed) if allowed is not None else _INDEX.keys()
+ 
++    @classmethod
++    def from_env(cls, **kwargs):
++        if "embed" not in kwargs and "embedding" not in kwargs:
++            config = EmbeddingConfig.from_env()
++            if config is not None:
++                kwargs["embedding"] = config
++        if "knowledge_index" not in kwargs:
++            index = os.environ.get("PRISM_TOOLS_KNOWLEDGE_INDEX", "").strip()
++            if index:
++                kwargs["knowledge_index"] = index
++        return cls(**kwargs)
++
+     def describe(self, name: str) -> ToolDefinition:
+         if name not in self._allowed:
+             raise KeyError(name)
+@@ -112,4 +157,13 @@ class ToolRegistry:
+     def execute(self, name: str, arguments: dict, *, read_bytes: Callable[[str], bytes] | None = None):
+         """Return structured data, (extension, bytes), or a list of named artifacts."""
+         self.describe(name)
+-        return execution.execute(name, arguments, read_bytes, self._repository, self._resolve_secret, self._embed)
++        return execution.execute(
++            name,
++            arguments,
++            read_bytes,
++            self._repository,
++            self._resolve_secret,
++            self._embed,
++            self._embedding_name,
++            self._knowledge_index,
++        )
+diff --git a/packages/prism-tools/tests/test_extensions.py b/packages/prism-tools/tests/test_extensions.py
+index 5aafad31..5b75ef30 100644
+--- a/packages/prism-tools/tests/test_extensions.py
++++ b/packages/prism-tools/tests/test_extensions.py
+@@ -207,9 +207,7 @@ class ExtensionTests(unittest.TestCase):
+                     </definedNames></workbook>"""
+             }
+         )
+-        ranges = self.registry.execute(
+-            "excel.named_ranges", {"path": "names"}, read_bytes=self.files.__getitem__
+-        )
++        ranges = self.registry.execute("excel.named_ranges", {"path": "names"}, read_bytes=self.files.__getitem__)
+         self.assertTrue(ranges[0]["hidden"])
+         self.assertEqual(ranges[0]["local_sheet_id"], "0")
+ 
+@@ -234,6 +232,13 @@ class ExtensionTests(unittest.TestCase):
+         self.assertGreater(hits[0]["bm25"], hits[1]["bm25"])
+         self.assertIsNone(hits[0]["page"])
+         self.assertEqual(hits[0]["start_line"], 1)
++        self.assertEqual(hits[0]["matched_lines"][0]["line"], 1)
++
++        self.files["lines"] = b"first line\nsecond beta line\n"
++        line_hits = self.registry.execute(
++            "knowledge.search", {"paths": ["lines"], "query": "beta"}, read_bytes=self.files.__getitem__
++        )
++        self.assertEqual(line_hits[0]["matched_lines"], [{"line": 2, "text": "second beta line"}])
+ 
+         self.files["cn"] = "项目预算超支了".encode()
+         chinese = self.registry.execute(
+@@ -241,9 +246,7 @@ class ExtensionTests(unittest.TestCase):
+         )
+         self.assertEqual(chinese[0]["path"], "cn")
+ 
+-        chunks = self.registry.execute(
+-            "knowledge.chunk", {"path": "dense"}, read_bytes=self.files.__getitem__
+-        )
++        chunks = self.registry.execute("knowledge.chunk", {"path": "dense"}, read_bytes=self.files.__getitem__)
+         self.assertEqual(chunks[0]["text"], "alpha alpha alpha")
+         index = self.registry.execute(
+             "knowledge.index", {"paths": ["dense", "sparse"]}, read_bytes=self.files.__getitem__
+@@ -261,10 +264,7 @@ class ExtensionTests(unittest.TestCase):
+ 
+     def test_knowledge_vector(self):
+         def embed(texts):
+-            return [
+-                [0.0, 1.0] if ("fruit" in text or "banana" in text) else [1.0, 0.0]
+-                for text in texts
+-            ]
++            return [[0.0, 1.0] if ("fruit" in text or "banana" in text) else [1.0, 0.0] for text in texts]
+ 
+         registry = ToolRegistry(embed=embed)
+         files = {"a": b"apple pie", "b": b"banana bread"}

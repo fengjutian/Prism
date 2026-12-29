@@ -30,8 +30,7 @@ class CapabilityPlan:
         self.calls += 1
         result = outcome.result if isinstance(outcome.result, dict) else {}
         denied = outcome.error_code == "policy_denied" or (
-            outcome.status in {"denied", "rejected"}
-            and not outcome.error_code
+            outcome.status in {"denied", "rejected"} and not outcome.error_code
         )
         self.recovery_code = outcome.error_code or ""
         if name == ACCESS and result.get("available") is False:

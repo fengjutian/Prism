@@ -17,7 +17,7 @@
 ## 前端组件迁移：移除 Ant Design
 
 目标是移除前端对 Ant Design 的直接依赖。采用 shadcn/ui 的源码自持方式，在
-`frontend/src/shared/ui/` 管理可复用组件和样式。弹窗、菜单、选择器等交互使用
+`frontend/packages/ui/src/` 管理可复用组件和样式。弹窗、菜单、选择器等交互使用
 Base UI 原语，视觉沿用项目主题变量、20px 页面内边距和 Lucide 图标。对话输入继续使用
 Chatscope，JSON 编辑继续使用 Monaco。
 
@@ -226,7 +226,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 2026-12-11 首次实测（非严格模式 + `ignore_missing_imports`）有 **487 条存量错误、散在 127 个文件**，
 主要是 `responses=` 的 arg-type（285 条）与 `attr-defined`（38 条）。
 主应用已清零，`app` 基线同步收紧至 **0 条**。
-`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前 **28 条 / 10 个文件**。
+`tests/` 另有一条基线，起步 **84 条 / 39 个文件**，当前同样是 **0 条**（两条基线都已清零）。
 
 所以用棘轮而不是一刀切：
 
@@ -284,8 +284,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] `tests/` 纳入棘轮（`--scope tests`，基线 `mypy-ratchet-baseline-tests.json`，
       起步 84 条 / 39 个文件）。单独一条基线而不是并进 app：否则「产品代码越来越干净」
       这个数字会把「测试代码一直没人管」盖住
-- [ ] `tests/` 的 28 条降到 0：主要集中在夹具与 `client` 返回值的类型（`TestClient`
-      的 `response.json()` 是 `Any`，大量断言依赖它）
+- [x] `tests/` 的 28 条降到 0：原先主要集中在夹具与 `client` 返回值的类型（`TestClient`
+      的 `response.json()` 是 `Any`，大量断言依赖它），已补类型标注
 
 ### 测试覆盖率
 

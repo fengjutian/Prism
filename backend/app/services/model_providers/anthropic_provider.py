@@ -263,7 +263,9 @@ class AnthropicProvider(ModelProvider):
         开了扩展思考时它必须**大于** budget_tokens，否则上游直接拒。
         """
         capabilities = (
-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+            self._capability_for(model)
+            if self._capability_for is not None
+            else settings.model_capabilities.get(model)
         )
         if capabilities is None:
             return DEFAULT_MAX_TOKENS
@@ -288,7 +290,9 @@ class AnthropicProvider(ModelProvider):
         payload = self._build_payload(model=model, messages=messages, tools=tools)
 
         capabilities = (
-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+            self._capability_for(model)
+            if self._capability_for is not None
+            else settings.model_capabilities.get(model)
         )
         if capabilities is not None:
             if not capabilities.chat_eligible:

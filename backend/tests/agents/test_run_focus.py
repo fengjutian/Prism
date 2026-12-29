@@ -56,8 +56,7 @@ def test_binary_and_stalled_review():
 
 def test_no_delivery_removes_observation_tools_then_stops():
     tools = [
-        {"function": {"name": name}}
-        for name in ("local_directory.read", "local_directory.create", "visio.create")
+        {"function": {"name": name}} for name in ("local_directory.read", "local_directory.create", "visio.create")
     ]
     messages = [{"role": "system", "content": "base"}]
     data = {"last_output_turn": 1}

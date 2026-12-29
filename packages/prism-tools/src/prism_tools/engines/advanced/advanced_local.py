@@ -1,3 +1,4 @@
+from functools import partial
 from pathlib import Path
 
 from prism_tools.engines.advanced import advanced_media, advanced_office, advanced_personal
@@ -20,7 +21,8 @@ _TYPES = {
 }
 
 
-def process(kind, op, args, grant):
+def process(kind, op, args, grant, *, recognize=None):
+    """`recognize` 是宿主要注的 OCR 入口（宿主有自己的 OCR 配置时才用）。"""
     paths = list(args.get("files", args.get("paths", [args["path"]] if "path" in args else [])))
     inputs = []
     remaining = 32 * 1024**2
@@ -40,14 +42,15 @@ def process(kind, op, args, grant):
         return advanced_office.files(op, args, paths, inputs)
     if kind in ("audio", "video"):
         return advanced_media.av(kind, op, args, paths, inputs)
-    return {
+    handlers = {
         "word": advanced_office.word,
         "ppt": advanced_office.ppt,
         "excel": advanced_office.excel,
         "convert": advanced_office.convert,
-        "pdf": advanced_media.pdf,
+        "pdf": partial(advanced_media.pdf, recognize=recognize),
         "image": advanced_media.image,
         "diagram": advanced_personal.diagram,
         "mail": advanced_personal.mail,
         "calendar": advanced_personal.calendar,
-    }[kind](op, args, inputs)
+    }
+    return handlers[kind](op, args, inputs)

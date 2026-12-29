@@ -110,19 +110,13 @@ def test_native_visio_layers_and_native_annotations(monkeypatch):
     assert read["links"][0]["url"] == "https://example.com"
     inspected = pro_graph.visio("inspect", {}, [linked])
     hyperlinks = [
-        hyperlink
-        for shape in inspected["pages"][0]["shapes"]
-        for hyperlink in shape.get("hyperlinks", [])
+        hyperlink for shape in inspected["pages"][0]["shapes"] for hyperlink in shape.get("hyperlinks", [])
     ]
     assert any(hyperlink["cells"].get("Address") == "https://example.com" for hyperlink in hyperlinks)
     bodies["c.vsdx"] = linked
-    _, layered = pro_local.process(
-        "visio", "layer_add", {"path": "c.vsdx", "name": "测试层"}, "grant"
-    )
+    _, layered = pro_local.process("visio", "layer_add", {"path": "c.vsdx", "name": "测试层"}, "grant")
     assert "测试层" in native_visio.list_layers(layered)["pages"][0]["layers"]
-    _, assigned = native_visio.assign_layer(
-        layered, "测试层", [{"target": "node", "id": "start"}]
-    )
+    _, assigned = native_visio.assign_layer(layered, "测试层", [{"target": "node", "id": "start"}])
     assert "测试层" in native_visio.list_layers(assigned)["pages"][0]["layers"]
 
 
@@ -131,9 +125,7 @@ def test_native_visio_cross_page_link():
     _, linked = native_visio.add_page_link(body, 1, "start", 2, "转到第二页")
     inspected = pro_graph.visio("inspect", {}, [linked])
     hyperlinks = [
-        hyperlink
-        for shape in inspected["pages"][0]["shapes"]
-        for hyperlink in shape.get("hyperlinks", [])
+        hyperlink for shape in inspected["pages"][0]["shapes"] for hyperlink in shape.get("hyperlinks", [])
     ]
     assert any(hyperlink["cells"].get("SubAddress") for hyperlink in hyperlinks)
 
@@ -174,9 +166,7 @@ def test_native_visio_route_theme_page_and_legend():
     _, fitted = native_visio.fit_page(themed)
     fitted_page = pro_graph.visio("inspect", {}, [fitted])["pages"][0]
     assert fitted_page["width"] < 12
-    _, configured = native_visio.set_page(
-        fitted, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
-    )
+    _, configured = native_visio.set_page(fitted, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF")
     configured_page = pro_graph.visio("inspect", {}, [configured])["pages"][0]
     assert round(configured_page["width"], 2) == 16.54
     assert round(configured_page["height"], 2) == 11.69
@@ -184,8 +174,7 @@ def test_native_visio_route_theme_page_and_legend():
     _, titled = native_visio.add_title(configured, 1, "测试标题", 16)
     titled_page = pro_graph.visio("inspect", {}, [titled])["pages"][0]
     assert any(
-        shape["name"] == "PrismTitle" and shape["text"].strip() == "测试标题"
-        for shape in titled_page["shapes"]
+        shape["name"] == "PrismTitle" and shape["text"].strip() == "测试标题" for shape in titled_page["shapes"]
     )
     _, legended = native_visio.add_legend(titled, 1, "all")
     legend_page = pro_graph.visio("inspect", {}, [legended])["pages"][0]
@@ -225,9 +214,7 @@ def test_native_visio_manual_waypoints(monkeypatch):
         "connector_waypoints",
         {
             "path": "a.vsdx",
-            "waypoints": [
-                {"from": "start", "to": "submit", "points": [{"x": 1.5, "y": 7.2}]}
-            ],
+            "waypoints": [{"from": "start", "to": "submit", "points": [{"x": 1.5, "y": 7.2}]}],
         },
         "grant",
     )
@@ -258,9 +245,7 @@ def test_native_visio_manual_waypoints(monkeypatch):
 def test_native_visio_preserves_page_presentation(monkeypatch):
     flow = _flow("保留页面")
     _, source = native_visio.create_flow(flow)
-    _, source = native_visio.set_page(
-        source, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF"
-    )
+    _, source = native_visio.set_page(source, "A3", "landscape", 12, 0, 0, "页眉", "页脚", "#FFFFFF")
     _, source = native_visio.add_title(source, 1, "保留标题", 16)
     _, source = native_visio.add_legend(source, 1, "all")
     monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: source)
@@ -277,9 +262,10 @@ def test_native_visio_preserves_page_presentation(monkeypatch):
     assert "PrismTitle" in names
     assert "PrismLegendTitle" in names
     assert "PrismBackground" in names
-    assert native_visio._read_document(
-        updated, lambda doc: (doc.HeaderCenter, doc.FooterCenter)
-    ) == ("页眉", "页脚")
+    assert native_visio._read_document(updated, lambda doc: (doc.HeaderCenter, doc.FooterCenter)) == (
+        "页眉",
+        "页脚",
+    )
 
 
 def test_native_visio_preserves_theme_route_layers(monkeypatch):
@@ -288,9 +274,7 @@ def test_native_visio_preserves_theme_route_layers(monkeypatch):
     _, source = native_visio.apply_theme(source, "dark", "Arial", 12)
     _, source = native_visio.set_connector_route(source, "curved")
     _, source = native_visio.add_layer(source, "测试层")
-    _, source = native_visio.assign_layer(
-        source, "测试层", [{"target": "node", "id": "start"}]
-    )
+    _, source = native_visio.assign_layer(source, "测试层", [{"target": "node", "id": "start"}])
     _, source = native_visio.add_annotations(
         source,
         "links",

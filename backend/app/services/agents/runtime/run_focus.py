@@ -234,9 +234,11 @@ def review_focus(data, kind, turn, messages, tools, recorder):
                 "已提供 Visio 原生工具：优先用 visio.create_native_flow（多页用 visio.create_native_flow_pages）"
                 "生成原生泳道容器、动态连接线和自动布线。需要增量修改时用 visio.flow_patch，"
                 "单节点/连线/泳道修改用 visio.node_delete / visio.edge_delete / visio.node_rename / visio.lane_*；"
-                "多页增删改排序用 visio.page_add / visio.page_delete / visio.page_rename / visio.page_reorder / visio.page_duplicate，"
+                "多页增删改排序用 visio.page_add / visio.page_delete / visio.page_rename / "
+                "visio.page_reorder / visio.page_duplicate，"
                 "需要 PDF/PNG 时用 visio.export_pdf / visio.export_png；"
-                "生成后用 visio.flow_read 回读、visio.flow_validate 校验、visio.check_overlap 检查重叠；不要手写 Open XML。"
+                "生成后用 visio.flow_read 回读、visio.flow_validate 校验、"
+                "visio.check_overlap 检查重叠；不要手写 Open XML。"
             )
         elif "visio.create_flow" in names:
             hints.append(

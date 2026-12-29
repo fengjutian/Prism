@@ -1,15 +1,12 @@
 """Grant-bound input collection and non-destructive file operations."""
 
-import csv
 import hashlib
 import io
 import json
 import logging
-import re
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
-from defusedxml.ElementTree import fromstring
 from prism_tools.engines.pro import pro_documents, pro_excel, pro_formats, pro_graph
 
 from app.core.errors import AppError, ErrorCode
@@ -423,7 +420,11 @@ def _read_flow(body):
     if not isinstance(flow, dict):
         raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取流程图结构", status_code=422)
     if "pages" in flow:
-        raise AppError(ErrorCode.VALIDATION_ERROR, "多页 flow 暂不支持结构化编辑，请使用 page_* 工具", status_code=422)
+        raise AppError(
+            ErrorCode.VALIDATION_ERROR,
+            "多页 flow 暂不支持结构化编辑，请使用 page_* 工具",
+            status_code=422,
+        )
     return flow
 
 
@@ -494,14 +495,10 @@ def _flow_diff(first, second):
     left_nodes = {node.get("id"): node for node in left.get("nodes") or [] if isinstance(node, dict)}
     right_nodes = {node.get("id"): node for node in right.get("nodes") or [] if isinstance(node, dict)}
     left_edges = {
-        (edge.get("from"), edge.get("to")): edge
-        for edge in left.get("edges") or []
-        if isinstance(edge, dict)
+        (edge.get("from"), edge.get("to")): edge for edge in left.get("edges") or [] if isinstance(edge, dict)
     }
     right_edges = {
-        (edge.get("from"), edge.get("to")): edge
-        for edge in right.get("edges") or []
-        if isinstance(edge, dict)
+        (edge.get("from"), edge.get("to")): edge for edge in right.get("edges") or [] if isinstance(edge, dict)
     }
     node_changes = {
         "added": [node_id for node_id in right_nodes if node_id not in left_nodes],
@@ -564,11 +561,7 @@ def _find_node(flow, node_id):
 
 def _find_edge(flow, source, target):
     edge = next(
-        (
-            edge
-            for edge in flow.get("edges") or []
-            if edge.get("from") == source and edge.get("to") == target
-        ),
+        (edge for edge in flow.get("edges") or [] if edge.get("from") == source and edge.get("to") == target),
         None,
     )
     if edge is None:
@@ -874,16 +867,10 @@ def _flow_extract(op, a, body):
         if not isinstance(index, int) or not 1 <= index <= len(lanes):
             raise AppError(ErrorCode.VALIDATION_ERROR, "泳道序号超出范围", status_code=422)
         lane_name = lanes[index - 1]
-        nodes = [
-            {**node, "lane": 1}
-            for node in flow.get("nodes") or []
-            if node.get("lane") == index
-        ]
+        nodes = [{**node, "lane": 1} for node in flow.get("nodes") or [] if node.get("lane") == index]
         node_ids = {node.get("id") for node in nodes}
         edges = [
-            edge
-            for edge in flow.get("edges") or []
-            if edge.get("from") in node_ids and edge.get("to") in node_ids
+            edge for edge in flow.get("edges") or [] if edge.get("from") in node_ids and edge.get("to") in node_ids
         ]
         extracted = {
             "title": f"{flow.get('title') or '流程'} - {lane_name}",
@@ -982,8 +969,7 @@ def _flow_edit(op, a, body):
     if op == "edge_delete":
         edge = a["edge"]
         if not any(
-            item.get("from") == edge["from"] and item.get("to") == edge["to"]
-            for item in flow.get("edges", [])
+            item.get("from") == edge["from"] and item.get("to") == edge["to"] for item in flow.get("edges", [])
         ):
             raise AppError(ErrorCode.VALIDATION_ERROR, "连线不存在", status_code=422)
         return _apply_flow(flow, {"edges_remove": [edge]}, body)
@@ -1013,11 +999,7 @@ def _flow_edit(op, a, body):
         if any(node.get("lane") == index for node in nodes):
             raise AppError(ErrorCode.VALIDATION_ERROR, "该泳道仍有节点，请先移动或删除节点", status_code=422)
         new_lanes = [*lanes[: index - 1], *lanes[index:]]
-        updates = [
-            {"id": node["id"], "lane": node["lane"] - 1}
-            for node in nodes
-            if node.get("lane", 0) > index
-        ]
+        updates = [{"id": node["id"], "lane": node["lane"] - 1} for node in nodes if node.get("lane", 0) > index]
         return _apply_flow(flow, {"lanes": new_lanes, "nodes_update": updates}, body)
     if op == "lane_rename":
         new_lanes = [*lanes]

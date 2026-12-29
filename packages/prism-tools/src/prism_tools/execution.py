@@ -37,7 +37,7 @@ def portable(name):
         name in extensions.TOOLS
         or name in local_catalog.BASE_TOOLS
         or name in advanced_catalog.TOOLS
-        or name in pro_catalog.TOOLS
+        or (name in pro_catalog.TOOLS and name not in pro_catalog.HOST_TOOLS)
         or name in quality_catalog.TOOLS
         or name in developer_catalog.LOCAL
         or name in developer_catalog.BROWSER
@@ -57,7 +57,7 @@ def _check_files(name, a):
         raise ValueError("Comparison requires two paths")
 
 
-def dispatch(name, a, reader, repository, secret, embed=None):
+def dispatch(name, a, reader, repository, secret, embed=None, embedding_name=None, knowledge_index=None):
     kind, op = name.split(".", 1)
     if name in extensions.TOOLS:
         if set(a) != set(extensions.TOOLS[name][1].split()):
@@ -65,7 +65,7 @@ def dispatch(name, a, reader, repository, secret, embed=None):
         if kind in {"pdf", "word", "excel", "ppt", "ocr"}:
             reader(a["path"])  # Check input access before optional imports. The reader caches bytes.
             return _load("inspection", "office").inspect_document(name, a, reader)
-        return insights.analyze(name, a, reader, embed)
+        return insights.analyze(name, a, reader, embed, embedding_name, knowledge_index)
     if kind == "git":
         if repository is None:
             raise PermissionError("Select a trusted repository when creating the registry")
@@ -106,7 +106,16 @@ def dispatch(name, a, reader, repository, secret, embed=None):
     return _load("base", "office").process(name, a, reader)
 
 
-def execute(name, arguments, read_bytes, repository, secret, embed=None):
+def execute(
+    name,
+    arguments,
+    read_bytes,
+    repository,
+    secret,
+    embed=None,
+    embedding_name=None,
+    knowledge_index=None,
+):
     if not portable(name):
         raise NotImplementedError(f"{name} requires a host executor")
     if not isinstance(arguments, dict):
@@ -133,6 +142,15 @@ def execute(name, arguments, read_bytes, repository, secret, embed=None):
         return cache[path]
 
     try:
-        return dispatch(name, arguments, reader, repository, secret, embed)
+        return dispatch(
+            name,
+            arguments,
+            reader,
+            repository,
+            secret,
+            embed,
+            embedding_name,
+            knowledge_index,
+        )
     except KeyError as exc:
         raise ValueError(f"Missing input or argument: {exc}") from exc

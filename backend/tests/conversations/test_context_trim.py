@@ -369,7 +369,9 @@ def test_periodic_compaction_uses_soft_budget(monkeypatch):
         run_id="periodic",
     )
     trim_context(state, turn=8)
-    periodic = [payload for name, payload in events if name == "context.trimmed" and payload.get("stage") == "periodic"]
+    periodic = [
+        payload for name, payload in events if name == "context.trimmed" and payload.get("stage") == "periodic"
+    ]
     assert periodic
     assert periodic[0]["dropped_tool_groups"] == 1
     _assert_legal(state.messages)

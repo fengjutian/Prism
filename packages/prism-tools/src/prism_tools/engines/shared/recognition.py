@@ -25,10 +25,14 @@ def text_from_image(data):
 _lock = threading.Lock()
 
 
-def blocks(data):
-    """Return bounded OCR blocks with stable text, confidence and pixel bounds."""
+def blocks(data, engine=None):
+    """Return bounded OCR blocks with stable text, confidence and pixel bounds.
+
+    `engine` 是宿主要注的 OCR 引擎：宿主自己已经有一个引擎实例时传进来，
+    免得同一台机器上再加载一份 ONNX 模型。没注入时用包内缓存的那份。
+    """
     with _lock:
-        result = engine(data)
+        result = (engine or _provider())(data)
     if result.txts is None:
         return []
     if len(result.txts) > 1000:

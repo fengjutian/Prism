@@ -2,6 +2,9 @@
 
 本机没有 PG 服务时，用 Alembic 的离线模式（--sql）渲染 SQL 来验证方言兼容性：
 不连接数据库，但会走真实的迁移脚本与 PG 方言编译器。
+
+真正的服务端语义（默认值、索引、事务）由 `TEST_POSTGRES_DSN` 指向的实例验证；
+没有配置时那条用例跳过——跳过不等于通过，CI 的 postgres job 会带实例跑它。
 """
 
 import os
@@ -10,8 +13,13 @@ import sys
 from pathlib import Path
 
 import pytest
+from sqlalchemy import JSON, Text, create_engine, inspect, select
+from sqlalchemy.orm import Session
 
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
 from app.core.config import settings
+from app.models.entities import Agent, Base
 
 pytest.importorskip("psycopg", reason="需要 psycopg 才能渲染 PostgreSQL 方言")
 
@@ -66,3 +74,75 @@ def test_postgres_url_does_not_use_sqlite_batch_mode(monkeypatch):
 
     monkeypatch.setattr(settings, "database_url", "sqlite:///./x.db")
     assert settings.is_sqlite is True
+
+
+TEST_POSTGRES_DSN = os.environ.get("TEST_POSTGRES_DSN", "").strip()
+
+#: 反射出来的差异里，这几类算「结构漂移」，必须为空。
+#: 索引/约束的命名与存在形式是方言相关的（PG 与 SQLite 的反射结果本来就不一样），
+#: 拿它们做断言只会制造假红；列级别的增删改才是真漂移。
+_COLUMN_DRIFT = {"add_column", "remove_column", "modify_column", "modify_type", "modify_nullable"}
+
+
+@pytest.mark.skipif(
+    not TEST_POSTGRES_DSN,
+    reason="需要 TEST_POSTGRES_DSN 指向一个可写的 PostgreSQL 空库",
+)
+def test_migrations_apply_and_match_models_on_postgres():
+    """真实 PostgreSQL：升级到 head，确认表结构与 ORM 模型没有列级漂移。"""
+    env = {**os.environ, "DATABASE_URL": TEST_POSTGRES_DSN, "LOG_LEVEL": "WARNING"}
+    result = subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=BACKEND_ROOT,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=300,
+    )
+    assert result.returncode == 0, result.stderr[-3000:]
+
+    engine = create_engine(TEST_POSTGRES_DSN)
+    try:
+        tables = set(inspect(engine).get_table_names())
+        assert set(TABLES) <= tables, f"迁移后缺表: {sorted(set(TABLES) - tables)}"
+
+        with engine.connect() as connection:
+            diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+        relevant = [item for item in diff if "alembic_version" not in str(item)]
+        drift = [item for item in relevant if item[0] in _COLUMN_DRIFT]
+        assert drift == [], f"迁移与模型存在列级漂移: {drift}"
+
+        # JSON 列真的能写能读回来（PostgreSQL 的 JSON 类型不是 SQLite 的 TEXT）
+        with Session(engine) as db:
+            agent = Agent(name="postgres-dialect-test")
+            db.add(agent)
+            db.commit()
+            loaded = db.scalars(
+                select(Agent).where(Agent.name == "postgres-dialect-test", Agent.tenant_id == "default")
+            ).one()
+            assert loaded.tool_names == []
+            assert loaded.labels == {}
+            loaded.labels = {"env": "postgres"}
+            db.commit()
+            assert db.get(Agent, agent.id).labels == {"env": "postgres"}
+            db.delete(loaded)
+            db.commit()
+    finally:
+        engine.dispose()
+
+
+def test_model_text_and_json_defaults_are_portable():
+    """ORM 模型里 TEXT/JSON 的 server_default 必须是括号表达式。
+
+    迁移与模型是两份手写 schema；只改一边的话，PostgreSQL 上 `create_all` /
+    测试库与迁移出来的库会不一致。
+    """
+    offenders = []
+    for table in Base.metadata.sorted_tables:
+        for column in table.columns:
+            default = column.server_default
+            if default is None or not isinstance(column.type, JSON | Text):
+                continue
+            if not str(default.arg).startswith("("):
+                offenders.append(f"{table.name}.{column.name}={default.arg}")
+    assert offenders == [], f"这些 TEXT/JSON 默认值在 PostgreSQL 上会失败: {offenders}"

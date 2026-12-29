@@ -304,7 +304,9 @@ def test_failed_mkdir_receipt_is_released_for_retry(client, agent, folder):
     with SessionLocal() as db:
         local_directory.ensure_local_directory_tool(db)
         db.commit()
-    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    assert (
+        client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    )
     grant = local_directory_grant_key()
     with SessionLocal() as db:
         owner = db.get(Agent, agent["id"])
@@ -350,7 +352,9 @@ def test_failed_create_receipt_is_released_for_retry(client, agent, folder):
     with SessionLocal() as db:
         local_directory.ensure_local_directory_tool(db)
         db.commit()
-    assert client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    assert (
+        client.patch(f"/api/v1/agents/{agent['id']}", json={"local_directory_access": "edit"}).status_code == 200
+    )
     with SessionLocal() as db:
         owner = db.get(Agent, agent["id"])
         owner.local_directory_grant_key = local_directory_grant_key()

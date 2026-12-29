@@ -30,4 +30,3 @@ def test_ppt_template_upgrade_preserves_existing_agent(client):
     assert result["system_prompt"] == template["content"]
     for key in ("id", "model", "name", "quick_prompts", "skill_names"):
         assert result[key] == agent[key]
-

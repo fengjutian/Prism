@@ -460,7 +460,9 @@ def _vsdx_flow(flow):
         )
         geometry(background, [(0, 0), (lane_width, 0), (lane_width, height), (0, height), (0, 0)])
         lane_alts = flow.get("lane_alt") or []
-        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        lane_alt = (
+            lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        )
         alt_text(background, lane_alt)
         header_width, header_height = lane_width - 0.4, 0.45
         header = new_shape("PrismLaneLabel")
@@ -596,11 +598,7 @@ def _section_rows(shape, name):
         return []
     rows = []
     for row in section.findall("./{*}Row"):
-        cells = {
-            cell.get("N"): cell.get("V")
-            for cell in row.findall("./{*}Cell")
-            if cell.get("N")
-        }
+        cells = {cell.get("N"): cell.get("V") for cell in row.findall("./{*}Cell") if cell.get("N")}
         rows.append({"name": row.get("N"), "cells": cells})
     return rows
 
@@ -613,9 +611,7 @@ def _inspect(body):
         page_elements = []
         if "visio/pages/pages.xml" in z.namelist():
             page_elements = fromstring(z.read("visio/pages/pages.xml")).findall("./{*}Page")
-        files = sorted(
-            name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name)
-        )
+        files = sorted(name for name in z.namelist() if re.fullmatch(r"visio/pages/page\d+\.xml", name))
         for index, filename in enumerate(files):
             root = fromstring(z.read(filename))
             shapes = []
@@ -665,9 +661,10 @@ def _inspect(body):
 
 
 def _flow_from_records(records, cols):
-    labels = [s["text"] or f"泳道{index}" for index, s in enumerate(
-        (s for s in records if s["name"] == "PrismLaneLabel"), 1
-    )]
+    labels = [
+        s["text"] or f"泳道{index}"
+        for index, s in enumerate((s for s in records if s["name"] == "PrismLaneLabel"), 1)
+    ]
     lanes = labels or [f"泳道{index}" for index in range(1, max(1, cols) + 1)]
     nodes = [
         {"id": f"n{index}", "text": s["text"], "lane": 1, "kind": "task"}
@@ -761,7 +758,9 @@ def _validate_flow(flow):
     if starts:
         reachable = set(starts)
         while True:
-            expanded = {edge.get("to") for edge in edges if edge.get("from") in reachable and edge.get("to") in ids}
+            expanded = {
+                edge.get("to") for edge in edges if edge.get("from") in reachable and edge.get("to") in ids
+            }
             if expanded <= reachable:
                 break
             reachable |= expanded
@@ -818,9 +817,7 @@ def patch_flow(flow, patch):
                 edge[key] = change[key]
     for change in patch.get("edges_remove") or []:
         edges = [
-            edge
-            for edge in edges
-            if not (edge.get("from") == change["from"] and edge.get("to") == change["to"])
+            edge for edge in edges if not (edge.get("from") == change["from"] and edge.get("to") == change["to"])
         ]
     updated["lanes"] = lanes
     updated["nodes"] = nodes
@@ -852,7 +849,7 @@ def _check_lanes(flow):
     lanes = flow.get("lanes") or []
     nodes = flow.get("nodes") or []
     node_by_id = {node.get("id"): node for node in nodes if isinstance(node, dict)}
-    lane_names = {index: name for index, name in enumerate(lanes, 1)}
+    lane_names = dict(enumerate(lanes, 1))
     cross_lane_edges = []
     for edge in flow.get("edges", []):
         if not isinstance(edge, dict):
@@ -948,18 +945,11 @@ def _is_node_shape(shape):
         name, master = shape, None
     else:
         name, master = shape.get("NameU", ""), shape.get("Master")
-    return (
-        name == "PrismBox"
-        or name.startswith(("Process", "Decision", "Start/End"))
-        or master in _NODE_MASTERS
-    )
+    return name == "PrismBox" or name.startswith(("Process", "Decision", "Start/End")) or master in _NODE_MASTERS
 
 
 def _is_connector_shape(shape):
-    return (
-        shape.get("NameU", "").startswith("Dynamic connector")
-        or shape.get("Master") in _CONNECTOR_MASTERS
-    )
+    return shape.get("NameU", "").startswith("Dynamic connector") or shape.get("Master") in _CONNECTOR_MASTERS
 
 
 def _check_overlap(flow, shapes, pages):
@@ -1114,9 +1104,7 @@ def _check_reading_order(flow, shapes):
     if len(node_shapes) != len(flow_nodes):
         warnings.append("VSDX 节点数与结构化 flow 不一致")
     flow_order = [
-        {"id": node.get("id"), "text": node.get("text")}
-        for node in flow_nodes
-        if isinstance(node, dict)
+        {"id": node.get("id"), "text": node.get("text")} for node in flow_nodes if isinstance(node, dict)
     ]
     indices = sorted(
         range(len(node_shapes)),
@@ -1130,9 +1118,9 @@ def _check_reading_order(flow, shapes):
             spatial_order.append(
                 {
                     "id": None,
-                    "text": "".join(
-                        "".join(item.itertext()) for item in node_shapes[index].findall("./{*}Text")
-                    )[:80],
+                    "text": "".join("".join(item.itertext()) for item in node_shapes[index].findall("./{*}Text"))[
+                        :80
+                    ],
                 }
             )
     return {
@@ -1251,7 +1239,9 @@ def _svg_flow(flow):
             stroke="#D6E0EC",
         )
         lane_alts = flow.get("lane_alt") or []
-        lane_alt = lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        lane_alt = (
+            lane_alts[lane_index] if lane_index < len(lane_alts) and lane_alts[lane_index] else f"泳道：{lane}"
+        )
         _svg_title(lane_shape, lane_alt)
         _shape(
             doc,
@@ -1388,10 +1378,7 @@ def visio(op, a, data):
             return flow if isinstance(flow, dict) else _flow_from_records(records, cols)
         if op == "flow_validate":
             if isinstance(flow, dict) and isinstance(flow.get("pages"), list):
-                results = [
-                    {"page": index, **_validate_flow(page)}
-                    for index, page in enumerate(flow["pages"], 1)
-                ]
+                results = [{"page": index, **_validate_flow(page)} for index, page in enumerate(flow["pages"], 1)]
                 return {"valid": all(item["valid"] for item in results), "pages": results}
             return _validate_flow(flow if isinstance(flow, dict) else _flow_from_records(records, cols))
         if op == "check_overlap":
@@ -1419,10 +1406,7 @@ def visio(op, a, data):
             effective = flow if isinstance(flow, dict) else _flow_from_records(records, cols)
             page_number = a.get("page", 1)
             if isinstance(effective, dict) and isinstance(effective.get("pages"), list):
-                if (
-                    not isinstance(page_number, int)
-                    or not 1 <= page_number <= len(effective["pages"])
-                ):
+                if not isinstance(page_number, int) or not 1 <= page_number <= len(effective["pages"]):
                     raise ValueError
                 effective = effective["pages"][page_number - 1]
             elif page_number != 1:

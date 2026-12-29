@@ -3,6 +3,7 @@
 import hashlib
 import io
 import json
+from functools import partial
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
@@ -105,7 +106,8 @@ _TYPES = {
 }
 
 
-def process(kind, op, a, grant):
+def process(kind, op, a, grant, *, detect=None):
+    """`detect` 是宿主要注的 OCR 块识别入口（宿主有自己的 OCR 配置时才用）。"""
     paths = a.get("files", a.get("paths", [a["path"]] if "path" in a else []))
     data = []
     budget = 32 * 1024**2
@@ -129,7 +131,7 @@ def process(kind, op, a, grant):
         "excel": pro_excel.excel,
         "pdf": pro_visual.pdf,
         "image": pro_visual.image,
-        "ocr": pro_visual.recognize,
+        "ocr": partial(pro_visual.recognize, detect=detect),
         "convert": pro_formats.convert,
         "diagram": pro_graph.diagram,
         "visio": pro_graph.visio,

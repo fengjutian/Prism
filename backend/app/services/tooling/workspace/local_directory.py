@@ -12,7 +12,7 @@ import re
 import stat
 import zipfile
 from collections.abc import Callable
-from contextlib import ExitStack
+from contextlib import ExitStack, suppress
 from ctypes import wintypes
 from functools import partial
 from hashlib import sha256
@@ -226,7 +226,8 @@ def ensure_local_directory_tool(db: Session) -> None:
             ToolDefinition(
                 name=MKDIR_TOOL_NAME,
                 description=(
-                    "Create a directory inside the authorized local directory, creating missing parent directories as needed."
+                    "Create a directory inside the authorized local directory, "
+                    "creating missing parent directories as needed."
                 ),
                 execution_type="builtin",
                 input_schema={
@@ -272,7 +273,8 @@ def ensure_local_directory_tool(db: Session) -> None:
         ),
         (
             CREATE_TOOL_NAME,
-            "Create a new UTF-8 text file inside the authorized local directory, creating missing parent directories as needed.",
+            "Create a new UTF-8 text file inside the authorized local directory, "
+            "creating missing parent directories as needed.",
             False,
         ),
     ):
@@ -378,10 +380,8 @@ def _open_parent(root: Path, parts: list[str], *, create: bool = False) -> int:
             except FileNotFoundError:
                 if not create:
                     raise
-                try:
+                with suppress(FileExistsError):
                     os.mkdir(part, 0o700, dir_fd=parent)
-                except FileExistsError:
-                    pass
                 child = os.open(part, flags, dir_fd=parent)
             os.close(parent)
             parent = child
@@ -484,13 +484,7 @@ def _access_local_file(
         # failure can release its receipt so a corrected path or file can retry.
         definitive = isinstance(
             exc,
-            (
-                ValueError,
-                FileNotFoundError,
-                FileExistsError,
-                NotADirectoryError,
-                IsADirectoryError,
-            ),
+            ValueError | FileNotFoundError | FileExistsError | NotADirectoryError | IsADirectoryError,
         )
         raise AppError(
             ErrorCode.VALIDATION_ERROR if definitive else ErrorCode.TOOL_EXECUTION_FAILED,

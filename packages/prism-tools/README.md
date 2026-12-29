@@ -37,6 +37,23 @@ print(tools.execute("file.checksum", {"path": "doc"}, read_bytes=files.__getitem
 - browser 在禁用页面脚本和外部请求的 Chromium 中分析提供的 HTML。工作流支持静态检查和比较，YAML 需 workflow 扩展。不会启动工作流。
 - all 包含全部 Python 扩展，外部程序仍需单独安装。
 
+## Embedding 与持久化索引
+
+`knowledge.*` 支持 OpenAI 兼容的 embedding 接口，可通过环境变量配置：
+
+- `PRISM_TOOLS_EMBEDDING_BASE_URL`
+- `PRISM_TOOLS_EMBEDDING_API_KEY`
+- `PRISM_TOOLS_EMBEDDING_MODEL`
+- `PRISM_TOOLS_EMBEDDING_DIMENSION`
+- `PRISM_TOOLS_EMBEDDING_BATCH_SIZE`（默认 16）
+- `PRISM_TOOLS_EMBEDDING_TIMEOUT_SECONDS`（默认 20）
+- `PRISM_TOOLS_EMBEDDING_MAX_RETRIES`（默认 2）
+- `PRISM_TOOLS_EMBEDDING_RETRY_BACKOFF_SECONDS`（默认 0.5）
+
+也兼容 `KNOWLEDGE_REMOTE_EMBEDDING_*` 环境变量别名。可用 `ToolRegistry.from_env(knowledge_index=".prism-tools/knowledge.sqlite3")`，或在 Python 中直接传 `embedding=EmbeddingConfig(...)`。自定义 `embed` 回调建议同时传 `embedding_name`，用于隔离持久化向量。
+
+持久化索引用 SQLite 保存 chunk 与向量。`knowledge.index` 是唯一写入方，按文件 SHA-256 判断文档是否变化，并按 embedding 模型身份保存向量；`knowledge.search / chunk / similar` 优先读取未变化文档的缓存。`PRISM_TOOLS_KNOWLEDGE_INDEX` 可用于 `from_env()` 默认索引路径。
+
 ## MCP Server
 
 安装 mcp 扩展后运行 prism-tools-mcp，使用 stdio。默认只有 search_tools 和 describe_tool。客户端配置示例仅允许计算校验值。

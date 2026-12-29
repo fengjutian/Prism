@@ -490,6 +490,8 @@ describe("工具授权", () => {
     [500, "allow"],
     [501, "deny"],
     [558, "allow"],
+    // 558 行授权变更要走真实的分批提交 + 二次重试，渲染和断言都超过 vitest
+    // 默认的 5 秒；这条用例慢是预期的，不该按 flaky 处理，放宽超时即可。
   ] as const)("分批提交 %i 项授权变更 %s", async (total, effect) => {
     const rows = Array.from({length: total}, (_, i) => ({
       name: `misc.${i}`,
@@ -519,7 +521,7 @@ describe("工具授权", () => {
       await act(async () => submit());
       expect(calls[2]).toEqual(calls[1]);
     }
-  });
+  }, 30_000);
   it("可搜索所有工具，批量操作跳过停用、受限和无需变更的项目", async () => {
     const rows = Array.from({length: 13}, (_, i) => ({
       name: i < 9 ? `misc.${i}` : `browser.${i}`,

@@ -51,7 +51,12 @@ TOOLS = {
     "excel.print": ("设置横向单页宽打印", "path sheet", False),
     "ppt.masters": ("列出母版和布局", "path", True),
     "ppt.review": ("按页分析类型、内容、视觉重心、组内重叠、低清图和可视化建议", "path", True),
-    "ppt.redesign": ("另存优化版。data 可选 pages 页码数组、layout、split、summarize、charts 布尔值、images 形状键到授权图片路径、diagram 图形方案、preview 对比页码。默认保留母版和配色", "path data", False),
+    "ppt.redesign": (
+        "另存优化版。data 可选 pages 页码数组、layout、split、summarize、charts 布尔值、"
+        "images 形状键到授权图片路径、diagram 图形方案、preview 对比页码。默认保留母版和配色",
+        "path data",
+        False,
+    ),
     "ppt.versions": ("按时间顺序将多版 PPTX 和校验清单归档为 ZIP", "paths", False),
     "ppt.rollback": ("从历史 PPTX 或版本 ZIP 恢复新副本。data.version 从 1 开始，默认首版", "path data", False),
     "ppt.palette": ("统一标题和正文配色", "path color", False),
@@ -84,7 +89,11 @@ TOOLS = {
     "visio.connector_glue": ("确保连接线粘附到节点", "path", False),
     "visio.page_fit": ("按内容自动调整页面尺寸", "path", False),
     "visio.apply_theme": ("应用原生主题配色和字体", "path theme family points", False),
-    "visio.set_page": ("设置页面纸张、方向、边距、页眉页脚和背景", "path paper orientation page_margin page_width page_height header footer background", False),
+    "visio.set_page": (
+        "设置页面纸张、方向、边距、页眉页脚和背景",
+        "path paper orientation page_margin page_width page_height header footer background",
+        False,
+    ),
     "visio.add_legend": ("按泳道或节点类型生成图例", "path page legend_mode", False),
     "visio.add_title": ("添加页面标题", "path page text points", False),
     "visio.lane_add": ("追加泳道", "path lane_name", False),
@@ -185,3 +194,35 @@ TOOLS = {
     "image.icon": ("输出多尺寸ICO", "path", False),
     "image.print_sheet": ("A4多图打印排版PDF", "paths column", False),
 }
+
+#: 只靠纯图引擎（`engines.pro.pro_graph`）就能独立执行的 visio 操作。
+#: 其余 visio 工具是**原生 Visio 家族**：实现在宿主侧（要 Windows 上的
+#: Visio COM），prism-tools 自己跑不了。
+PORTABLE_VISIO = frozenset(
+    {
+        "visio.create",
+        "visio.create_flow",
+        "visio.add_shape",
+        "visio.connect",
+        "visio.layout",
+        "visio.read",
+        "visio.flow_read",
+        "visio.flow_validate",
+        "visio.inspect",
+        "visio.check_contrast",
+        "visio.check_reading_order",
+        "visio.check_flow",
+        "visio.check_lanes",
+        "visio.check_links",
+        "visio.check_overlap",
+        "visio.export",
+        "visio.export_json",
+        "visio.export_mermaid",
+        "visio.export_svg",
+    }
+)
+
+#: 目录里声明了、但 prism-tools 自己执行不了的工具：需要宿主执行器。
+#: 声明保留（宿主要用它们），只是 `portable` 为假——独立形态调用它们会
+#: 明确报「需要宿主执行器」，而不是在分发层里摔一个看不懂的错。
+HOST_TOOLS = frozenset(name for name in TOOLS if name.startswith("visio.") and name not in PORTABLE_VISIO)

@@ -133,7 +133,12 @@ def initialize(state, ctx, names):
 
 def environment_facts(available: set[str]) -> str:
     facts = []
-    if available & {"local_directory.read", "local_directory.list", "local_directory.glob", "local_directory.grep"}:
+    if available & {
+        "local_directory.read",
+        "local_directory.list",
+        "local_directory.glob",
+        "local_directory.grep",
+    }:
         facts.append("本地授权目录可读")
     if available & {
         "local_directory.create",

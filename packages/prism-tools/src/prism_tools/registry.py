@@ -2,13 +2,24 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+import os
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
 
 from . import developer_catalog, execution, extensions, host_catalog
+from .embeddings import EmbeddingConfig, RemoteEmbedding
 from .metadata import CATALOGS, FAMILY_BY_NAME, KITS_BY_NAME, SEARCH_ALIASES
 from .search import score
+
+
+def _embedding_identity(embed):
+    owner = getattr(embed, "__self__", None)
+    name = getattr(owner, "name", None)
+    if name:
+        return str(name)
+    name = getattr(embed, "__name__", None)
+    return str(name) if name else type(embed).__name__
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,13 +91,47 @@ _INDEX = MappingProxyType({item.name: item for item in _definitions()})
 class ToolRegistry:
     """A read-only catalog. Hosts may supply an allowlist to restrict visibility."""
 
-    def __init__(self, *, allowed: Iterable[str] | None = None, repository=None, resolve_secret=None, embed=None):
+    def __init__(
+        self,
+        *,
+        allowed: Iterable[str] | None = None,
+        repository=None,
+        resolve_secret=None,
+        embed=None,
+        embedding=None,
+        embedding_name=None,
+        knowledge_index=None,
+    ):
+        if embed is not None and embedding is not None:
+            raise ValueError("Pass either embed or embedding, not both")
+        if embedding is not None:
+            if isinstance(embedding, Mapping):
+                embedding = EmbeddingConfig(**embedding)
+            if not isinstance(embedding, EmbeddingConfig):
+                raise TypeError("embedding must be an EmbeddingConfig or mapping")
+            remote = RemoteEmbedding(embedding)
+            embed = remote.embed
+            embedding_name = embedding_name or remote.name
         if embed is not None and not callable(embed):
             raise TypeError("embed must be callable")
         self._repository = repository
         self._resolve_secret = resolve_secret
         self._embed = embed
+        self._embedding_name = (embedding_name or _embedding_identity(embed)) if embed is not None else None
+        self._knowledge_index = knowledge_index
         self._allowed = frozenset(allowed) if allowed is not None else _INDEX.keys()
+
+    @classmethod
+    def from_env(cls, **kwargs):
+        if "embed" not in kwargs and "embedding" not in kwargs:
+            config = EmbeddingConfig.from_env()
+            if config is not None:
+                kwargs["embedding"] = config
+        if "knowledge_index" not in kwargs:
+            index = os.environ.get("PRISM_TOOLS_KNOWLEDGE_INDEX", "").strip()
+            if index:
+                kwargs["knowledge_index"] = index
+        return cls(**kwargs)
 
     def describe(self, name: str) -> ToolDefinition:
         if name not in self._allowed:
@@ -112,4 +157,13 @@ class ToolRegistry:
     def execute(self, name: str, arguments: dict, *, read_bytes: Callable[[str], bytes] | None = None):
         """Return structured data, (extension, bytes), or a list of named artifacts."""
         self.describe(name)
-        return execution.execute(name, arguments, read_bytes, self._repository, self._resolve_secret, self._embed)
+        return execution.execute(
+            name,
+            arguments,
+            read_bytes,
+            self._repository,
+            self._resolve_secret,
+            self._embed,
+            self._embedding_name,
+            self._knowledge_index,
+        )

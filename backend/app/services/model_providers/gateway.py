@@ -277,7 +277,11 @@ class Gateway(ModelProvider):
                             ErrorCode.MODEL_TIMEOUT,
                             "模型请求超出总截止时间",
                             status_code=504,
-                            details={"provider_id": candidate.provider_id, "model": model, "turn_budget_exhausted": True},
+                            details={
+                                "provider_id": candidate.provider_id,
+                                "model": model,
+                                "turn_budget_exhausted": True,
+                            },
                         )
                     charge = None
                     if governance.policy:

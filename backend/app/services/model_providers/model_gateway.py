@@ -375,7 +375,9 @@ class OpenAICompatibleProvider(ModelProvider):
             "stream": True,
         }
         capabilities = (
-            self._capability_for(model) if self._capability_for is not None else settings.model_capabilities.get(model)
+            self._capability_for(model)
+            if self._capability_for is not None
+            else settings.model_capabilities.get(model)
         )
         if capabilities is not None:
             if not capabilities.chat_eligible:

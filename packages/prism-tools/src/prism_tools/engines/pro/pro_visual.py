@@ -90,17 +90,24 @@ def image(op, a, data):
     return "png", _save(p)
 
 
-def blocks(pic):
+def blocks(pic, *, detect=None):
+    """识别一张图，返回 OCR 块列表。
+
+    `detect` 是宿主要注的识别入口：宿主有自己的 OCR 配置（引擎可换、可被
+    显式关闭）时由宿主决定。没注入时用包内的 rapidocr。
+    """
+    if detect is not None:
+        return detect(_save(pic.convert("RGB")))
     return recognition_blocks(_save(pic.convert("RGB")))
 
 
-def recognize(op, a, data):
+def recognize(op, a, data, *, detect=None):
     pics, _ = local_visual._pictures(data)
-    rows = blocks(pics[0])
+    rows = blocks(pics[0], detect=detect)
     lines = recognition_lines(rows)
     text = "\n".join(" ".join(line) for line in lines)
     if op == "batch":
-        texts = [text, *["\n".join(r["text"] for r in blocks(pic)) for pic in pics[1:]]]
+        texts = [text, *["\n".join(r["text"] for r in blocks(pic, detect=detect)) for pic in pics[1:]]]
         return "txt", "\n\n".join(f"## {i}\n{v}" for i, v in enumerate(texts, 1)).encode()
     if op == "table":
         return local_office._save(pro_excel._write(recognition_table(rows)), "xlsx")

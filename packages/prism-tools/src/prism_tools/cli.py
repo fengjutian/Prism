@@ -23,7 +23,7 @@ def main():
     parser.add_argument("--input", action="append", default=[], metavar="NAME=FILE")
     parser.add_argument("--repository", type=Path, help="Trusted Git checkout, selected by the operator")
     args = parser.parse_args()
-    registry = ToolRegistry(repository=args.repository)
+    registry = ToolRegistry.from_env(repository=args.repository)
     if args.limit < 0:
         parser.error("limit must be non-negative")
     if args.install:

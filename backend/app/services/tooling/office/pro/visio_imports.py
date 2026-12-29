@@ -41,11 +41,7 @@ def import_csv(data: bytes) -> dict:
     edges: list[dict] = []
     title = ""
     for raw in reader:
-        row = {
-            str(key).strip().lower(): (value or "").strip()
-            for key, value in raw.items()
-            if key is not None
-        }
+        row = {str(key).strip().lower(): (value or "").strip() for key, value in raw.items() if key is not None}
         if not any(row.values()):
             continue
         title = title or row.get("title", "")
