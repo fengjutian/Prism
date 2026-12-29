@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import {NavLink, useLocation, useNavigate} from "react-router-dom";
-import {Tooltip, Button, Drawer, Grid, Menu, Spin, UnstyledButton} from "@prism/ui";
+import {Tooltip, Button, Drawer, Grid, Input, Menu, Spin, UnstyledButton} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {MenuItem} from "@prism/ui";
 import {
@@ -39,6 +39,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const compact = screens.lg === false;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [moreAgentsOpen, setMoreAgentsOpen] = useState(false);
+  const [agentSearch, setAgentSearch] = useState("");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [expandedGroups, setExpandedGroups] = useState<string[]>(["工作区"]);
   const [serverOpen, setServerOpen] = useState(false);
@@ -198,6 +199,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     folded[capacity - 1] = activeAgent;
   const visibleStripAgents = compact ? allAgents : folded;
   const allAgentsTitle = t("所有智能体 ({0})", allAgents.length);
+  const query = agentSearch.trim().toLowerCase();
+  const drawerAgents = query
+    ? allAgents.filter((agent) => `${agent.name} ${agent.model ?? ""}`.toLowerCase().includes(query))
+    : allAgents;
 
   /** 根据指针位置算出要插到哪个 Agent 的前面/后面；横向标签条用 X，侧栏用 Y。 */
   function agentDropAtPoint(x: number, y: number): {id: string; side: "before" | "after"} | null {
@@ -386,7 +391,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           aria-haspopup="dialog"
           aria-expanded={moreAgentsOpen}
           title={t("显示所有智能体")}
-          onClick={() => setMoreAgentsOpen(true)}
+          onClick={() => {
+            setAgentSearch("");
+            setMoreAgentsOpen(true);
+          }}
         >
           <Ellipsis size={22} aria-hidden="true" />
           <span>
@@ -552,13 +560,28 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
         className="agent-more-drawer"
         title={allAgentsTitle}
       >
+        <div className="agent-more-search">
+          <Input
+            allowClear
+            prefix={<Search size={16} aria-hidden="true" />}
+            aria-label={t("搜索智能体")}
+            placeholder={t("搜索智能体")}
+            value={agentSearch}
+            onChange={(event) => setAgentSearch(event.target.value)}
+          />
+        </div>
         <p className="agent-more-hint">{t("点击添加，将智能体固定到顶部 Dock。")}</p>
         {agentsLoading && (
           <div className="ui-card-loading">
             <Spin />
           </div>
         )}
-        <div className="agent-more-list">{allAgents.map(renderDrawerAgent)}</div>
+        {!agentsLoading && query && !drawerAgents.length && (
+          <p className="agent-more-hint" role="status">
+            {t("没有匹配的结果")}
+          </p>
+        )}
+        <div className="agent-more-list">{drawerAgents.map(renderDrawerAgent)}</div>
       </Drawer>
       <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen} />
     </div>

@@ -85,6 +85,17 @@
   overflow-x: hidden;
   padding: 14px 14px 18px;
 }
+.agent-more-search {
+  position: sticky;
+  top: -14px;
+  z-index: 1;
+  margin-top: -14px;
+  padding: 14px 0 10px;
+  background: var(--surface);
+}
+.agent-more-search .ui-input-wrap {
+  width: 100%;
+}
 .agent-more-hint {
   margin: 0 0 10px;
   color: var(--muted);
