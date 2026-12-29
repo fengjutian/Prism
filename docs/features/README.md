@@ -184,6 +184,11 @@
 | 网站复刻验收与工作流检查（页面比对 / 浏览器工作流） | 🚧 进行中 | [website-workflow.md](tools/website-workflow.md) | 本次改动 |
 | Prism 工具能力矩阵（110 项，离线重算快照） | 📚 只读快照 | [tool-matrix.md](tools/tool-matrix.md) | `b70faa6b` |
 | 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
+| Agent 执行前评估与故障处理（执行前模拟 + 故障处置接口） | ✅ 已实现 | [execution-safeguards.md](agents/execution-safeguards.md) | 本次改动 |
+| 记忆画布（工作区「记忆 → 记忆画布」可视化编辑） | ✅ 已实现 | [memory-atlas.md](knowledge/memory-atlas.md) | 本次改动 |
+| 安全中心（本地安全检查、依赖审计导入与复核记录） | 🚧 进行中（第一阶段已落地；第二至四阶段为设计草案） | [security-center.md](operations/security-center.md) | 本次改动 |
+| Agent 工具绑定与授权（绑定上限、模板差异比对） | ✅ 已实现 | [agent-tool-access.md](tools/agent-tool-access.md) | 本次改动 |
+| PPT 多元素排版（默认规划与渲染复核） | ✅ 已实现 | [ppt-composition.md](tools/ppt-composition.md) | 本次改动 |
 
 ## 已实现能力（本仓）
 

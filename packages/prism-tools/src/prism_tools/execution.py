@@ -57,7 +57,7 @@ def _check_files(name, a):
         raise ValueError("Comparison requires two paths")
 
 
-def dispatch(name, a, reader, repository, secret):
+def dispatch(name, a, reader, repository, secret, embed=None):
     kind, op = name.split(".", 1)
     if name in extensions.TOOLS:
         if set(a) != set(extensions.TOOLS[name][1].split()):
@@ -65,7 +65,7 @@ def dispatch(name, a, reader, repository, secret):
         if kind in {"pdf", "word", "excel", "ppt", "ocr"}:
             reader(a["path"])  # Check input access before optional imports. The reader caches bytes.
             return _load("inspection", "office").inspect_document(name, a, reader)
-        return insights.analyze(name, a, reader)
+        return insights.analyze(name, a, reader, embed)
     if kind == "git":
         if repository is None:
             raise PermissionError("Select a trusted repository when creating the registry")
@@ -106,7 +106,7 @@ def dispatch(name, a, reader, repository, secret):
     return _load("base", "office").process(name, a, reader)
 
 
-def execute(name, arguments, read_bytes, repository, secret):
+def execute(name, arguments, read_bytes, repository, secret, embed=None):
     if not portable(name):
         raise NotImplementedError(f"{name} requires a host executor")
     if not isinstance(arguments, dict):
@@ -133,6 +133,6 @@ def execute(name, arguments, read_bytes, repository, secret):
         return cache[path]
 
     try:
-        return dispatch(name, arguments, reader, repository, secret)
+        return dispatch(name, arguments, reader, repository, secret, embed)
     except KeyError as exc:
         raise ValueError(f"Missing input or argument: {exc}") from exc

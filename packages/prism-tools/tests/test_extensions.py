@@ -168,6 +168,11 @@ class ExtensionTests(unittest.TestCase):
         )
         self.assertTrue(text["has_text"])
         self.assertEqual(text["chars"], 5)
+        knowledge = self.registry.execute(
+            "knowledge.search", {"paths": ["text.pdf"], "query": "Hello"}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual((knowledge[0]["path"], knowledge[0]["page"]), ("text.pdf", 1))
+        self.assertEqual(knowledge[0]["start_line"], 1)
 
     @unittest.skipUnless(defusedxml, "Requires office")
     def test_office_structure_xml(self):
@@ -218,6 +223,57 @@ class ExtensionTests(unittest.TestCase):
         self.assertEqual(ocr_lines(rows), [["A", "B"], ["C", "D"]])
         self.assertEqual(ocr_table(rows), [["A", "B"], ["C", "D"]])
         self.assertEqual(ocr_table(rows[:2] + rows[2:3]), [["A", "B"], ["C", ""]])
+
+    def test_knowledge_search(self):
+        self.files["dense"] = b"alpha alpha alpha"
+        self.files["sparse"] = b"alpha"
+        hits = self.registry.execute(
+            "knowledge.search", {"paths": ["dense", "sparse"], "query": "alpha"}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual(hits[0]["path"], "dense")
+        self.assertGreater(hits[0]["bm25"], hits[1]["bm25"])
+        self.assertIsNone(hits[0]["page"])
+        self.assertEqual(hits[0]["start_line"], 1)
+
+        self.files["cn"] = "项目预算超支了".encode()
+        chinese = self.registry.execute(
+            "knowledge.search", {"paths": ["cn"], "query": "预算超支"}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual(chinese[0]["path"], "cn")
+
+        chunks = self.registry.execute(
+            "knowledge.chunk", {"path": "dense"}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual(chunks[0]["text"], "alpha alpha alpha")
+        index = self.registry.execute(
+            "knowledge.index", {"paths": ["dense", "sparse"]}, read_bytes=self.files.__getitem__
+        )
+        self.assertIn("alpha", index["postings"])
+        self.assertEqual(index["terms"], 1)
+
+        self.files["sim1"] = b"alpha beta"
+        self.files["sim2"] = b"alpha gamma"
+        similar = self.registry.execute(
+            "knowledge.similar", {"paths": ["sim1", "sim2"]}, read_bytes=self.files.__getitem__
+        )
+        self.assertEqual(similar["shared_terms"], 1)
+        self.assertGreater(similar["jaccard"], 0.0)
+
+    def test_knowledge_vector(self):
+        def embed(texts):
+            return [
+                [0.0, 1.0] if ("fruit" in text or "banana" in text) else [1.0, 0.0]
+                for text in texts
+            ]
+
+        registry = ToolRegistry(embed=embed)
+        files = {"a": b"apple pie", "b": b"banana bread"}
+        hits = registry.execute(
+            "knowledge.search", {"paths": ["a", "b"], "query": "fruit"}, read_bytes=files.__getitem__
+        )
+        self.assertEqual(hits[0]["path"], "b")
+        self.assertEqual(hits[0]["bm25"], 0.0)
+        self.assertGreater(hits[0]["vector"], 0.0)
 
     def test_limits(self):
         with self.assertRaises(ValueError):

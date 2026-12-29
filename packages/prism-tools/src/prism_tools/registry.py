@@ -80,9 +80,12 @@ _INDEX = MappingProxyType({item.name: item for item in _definitions()})
 class ToolRegistry:
     """A read-only catalog. Hosts may supply an allowlist to restrict visibility."""
 
-    def __init__(self, *, allowed: Iterable[str] | None = None, repository=None, resolve_secret=None):
+    def __init__(self, *, allowed: Iterable[str] | None = None, repository=None, resolve_secret=None, embed=None):
+        if embed is not None and not callable(embed):
+            raise TypeError("embed must be callable")
         self._repository = repository
         self._resolve_secret = resolve_secret
+        self._embed = embed
         self._allowed = frozenset(allowed) if allowed is not None else _INDEX.keys()
 
     def describe(self, name: str) -> ToolDefinition:
@@ -109,4 +112,4 @@ class ToolRegistry:
     def execute(self, name: str, arguments: dict, *, read_bytes: Callable[[str], bytes] | None = None):
         """Return structured data, (extension, bytes), or a list of named artifacts."""
         self.describe(name)
-        return execution.execute(name, arguments, read_bytes, self._repository, self._resolve_secret)
+        return execution.execute(name, arguments, read_bytes, self._repository, self._resolve_secret, self._embed)

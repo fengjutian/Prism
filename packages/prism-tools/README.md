@@ -8,7 +8,7 @@ Python 3.11+，可独立于 Prism 后端安装。769 项工具定义中，577 �
 
 ```powershell
 python -m pip install ./packages/prism-tools
-python -m pip install "./packages/prism-tools[office,developer,browser,workflow,mcp]"
+python -m pip install "./packages/prism-tools[office,developer,browser,workflow,knowledge,mcp]"
 python -m playwright install chromium
 prism-tools --describe file.checksum
 '{"path":"doc"}' | prism-tools --run file.checksum --args - --input doc=./README.md
@@ -33,6 +33,7 @@ print(tools.execute("file.checksum", {"path": "doc"}, read_bytes=files.__getitem
 - 文件、CSV、JSON 和普通 ZIP 可使用基础包。7z、RAR 读取和 AES ZIP 需完整 7z 或 7zz。加密操作使用 password_ref，由 ToolRegistry(resolve_secret=...) 注入凭据解析函数。
 - office 提供 PDF、Word、Excel、PPT、图片处理。ocr 增加文字识别。media 处理音视频需 FFmpeg 和 ffprobe，Office 转 PDF 需 LibreOffice 的 soffice。
 - developer 支持代码分析。Git 只读查询需 Git 和调用方指定的可信仓库，通过 --repository 或 ToolRegistry(repository=...) 设置。数据库分析使用 SQLite 单文件快照，先合并 WAL。
+- knowledge 默认使用 BM25 与中文二元组分词，安装 knowledge 扩展后改用 jieba 分词；PDF 文本抽取需要 office 扩展。检索命中返回文件路径、起止行号和页码，向量检索可通过 ToolRegistry(embed=...) 的可选批量向量回调启用。
 - browser 在禁用页面脚本和外部请求的 Chromium 中分析提供的 HTML。工作流支持静态检查和比较，YAML 需 workflow 扩展。不会启动工作流。
 - all 包含全部 Python 扩展，外部程序仍需单独安装。
 

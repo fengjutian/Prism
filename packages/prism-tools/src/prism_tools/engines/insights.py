@@ -1,6 +1,5 @@
 """Bounded analysis of caller-selected attachments."""
 
-import codecs
 import csv
 import hashlib
 import io
@@ -12,6 +11,9 @@ import unicodedata
 from collections import Counter, defaultdict
 from difflib import SequenceMatcher
 from pathlib import PurePath
+
+from prism_tools.engines import knowledge as knowledge_tools
+from prism_tools.engines.shared.text import encoding
 
 SIGNATURES = {
     b"%PDF-": "pdf",
@@ -25,46 +27,8 @@ SIGNATURES = {
 }
 
 
-def encoding(body):
-    for bom, codec in [
-        (codecs.BOM_UTF32_LE, "utf-32"),
-        (codecs.BOM_UTF32_BE, "utf-32"),
-        (codecs.BOM_UTF8, "utf-8-sig"),
-        (codecs.BOM_UTF16_LE, "utf-16"),
-        (codecs.BOM_UTF16_BE, "utf-16"),
-    ]:
-        if body.startswith(bom):
-            return codec
-    try:
-        body.decode()
-        return "utf-8"
-    except UnicodeDecodeError:
-        return None
-
-
 def tokens(text):
     return Counter(re.findall(r"[\u3400-\u9fff]|[^\W_\u3400-\u9fff]+", text.casefold()))
-
-
-def corpus(op, docs, args):
-    counts = {key: tokens(value) for key, value in docs.items()}
-    if op == "similar":
-        if len(counts) != 2:
-            raise ValueError("Expected two documents")
-        a, b = counts.values()
-        return {"jaccard": len(a.keys() & b.keys()) / max(1, len(a.keys() | b.keys()))}
-    index = defaultdict(dict)
-    for key, terms in counts.items():
-        for term, n in terms.items():
-            index[term][key] = n
-    if op == "index":
-        return dict(index)
-    scores = Counter()
-    for term in tokens(args["query"]):
-        matches = index.get(term, {})
-        for key, n in matches.items():
-            scores[key] += math.log1p(n) * (1 + math.log(len(docs) / len(matches)))
-    return [{"path": key, "score": value} for key, value in scores.most_common()]
 
 
 def table(text):
@@ -148,7 +112,7 @@ def openapi(op, obj):
     return result
 
 
-def analyze(name, a, reader):
+def analyze(name, a, reader, embed=None):
     kind, op = name.split(".")
     if op == "verify_manifest":
         manifest = a["manifest"]
@@ -163,6 +127,8 @@ def analyze(name, a, reader):
         or len(set(paths)) != len(paths)
     ):
         raise ValueError("Expected unique filenames")
+    if kind == "knowledge":
+        return knowledge_tools.analyze(op, a, paths, reader, embed)
     if op == "group_extensions":
         return dict(Counter(PurePath(p).suffix.lower() for p in paths))
     body = reader(paths[0])
@@ -181,8 +147,6 @@ def analyze(name, a, reader):
         return openapi(op, json.loads(text))
     if op == "chunk":
         return [{"offset": i, "text": text[i : i + 1000]} for i in range(0, len(text), 1000)]
-    if kind == "knowledge":
-        return corpus(op, docs, a)
     if op == "normalize":
         return "txt", unicodedata.normalize("NFKC", text).encode()
     if op == "frequencies":
