@@ -32,6 +32,22 @@ def _plan(args):
         if en
         else ["现状与问题", "事实与数据", "可选方案", "建议方案", "实施路径", "风险与应对", "效果衡量"]
     )
+    theme = args.get("theme")
+    if not theme:
+        theme = next(
+            (
+                key
+                for pattern, key in [
+                    (r"学术|论文|academic|research", "academic"),
+                    (r"技术|科技|技术分享|engineering|technical", "science"),
+                    (r"年会|发布会|launch|keynote", "indigo"),
+                    (r"培训|workshop|training", "forest"),
+                    (r"管理层|经营|board|executive", "navy"),
+                ]
+                if re.search(pattern, f"{occasion} {audience}", re.I)
+            ),
+            "business",
+        )
     points = args.get("points") or sections[: max(1, min(7, minutes - 1))]
     titles = [topic, *points, "Next steps" if en else "行动清单"]
     weights = [1, *([3] * len(points)), 2]
@@ -74,7 +90,8 @@ def _plan(args):
         elapsed = end
     return {
         "design_plan": {
-            "theme": "academic" if re.search(r"学术|论文|academic", occasion, re.I) else "business",
+            "theme": theme,
+            "palette": catalog.THEMES[theme].split(),
             "aspect_ratio": "16:9",
             "font": "Microsoft YaHei",
             "title_pt": 34,

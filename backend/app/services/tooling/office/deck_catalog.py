@@ -89,6 +89,7 @@ def configure(name, schema):
     required = schema["required"]
     if name in {"ppt.plan", "ppt.storyboard"}:
         props.update(
+            theme=THEME,
             topic=string(300),
             audience=string(),
             occasion=string(),
@@ -153,6 +154,17 @@ def configure(name, schema):
         props.update(
             title=string(300),
             text=string(3000),
+            replacements={
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 48,
+                "items": {
+                    "type": "object",
+                    "additionalProperties": False,
+                    "required": ["original", "replacement"],
+                    "properties": {"original": string(4000), "replacement": string(4000)},
+                },
+            },
             notes=string(4000),
             bilingual={"type": "boolean"},
             move_to=PAGE,
@@ -170,7 +182,17 @@ def configure(name, schema):
                 "required": ["page"],
                 "properties": {
                     k: props[k]
-                    for k in ("page", "title", "text", "notes", "bilingual", "layout", "transition", "build")
+                    for k in (
+                        "page",
+                        "title",
+                        "text",
+                        "replacements",
+                        "notes",
+                        "bilingual",
+                        "layout",
+                        "transition",
+                        "build",
+                    )
                 },
             },
         }

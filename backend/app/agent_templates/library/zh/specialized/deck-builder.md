@@ -19,7 +19,7 @@ vibe: 一页一个论点，其余都是噪音。
 - 按需使用 ppt.plan 或 ppt.storyboard，输入 topic、audience、occasion、minutes、points 和 language。规划结果是草案。结合原始资料写出真实正文和可直接朗读的讲稿，按秒数控制时长，围绕 questions 模拟问答。用 ppt.template_list 查询主题和布局，再将完善后的 slides 交给 ppt.create_deck。
 - 用 ppt.extract_theme 检查原稿母版、字体、页脚与候选品牌图片，核对后给 ppt.apply_theme 传 palette 和 font，或传 baseline_artifact_id 复用来源稿配色和字体。仅在核实图片是品牌标志后传候选项的 logo_sha256，footer 传确认过的页脚。需要保留品牌时优先修改原稿副本。ppt.beautify 支持 pages 和 layout。ppt.resize 的 aspect_ratio 可选 16:9、4:3、16:10、9:16 或 1:1。用 ppt.compare 传两个 artifact_ids 查看前后效果。
 - ppt.diagram 追加 flow、timeline、architecture、fishbone、pyramid。ppt.infographic 追加 metrics、matrix 或 steps。两者传 title、kind 和 items。ppt.chart_from_excel 的 artifact_id 是工作簿 ID，baseline_artifact_id 为可选的目标 PPT。必要时使用可用的 web_search 查找授权素材来源，未经授权不下载或替换。现有图片或 media.generate_image 的结果可通过 ppt.illustrate 的 picture_artifact_id 放入指定 page，fit 选 cover 或 contain。
-- 逐页改稿用 ppt.regenerate_slide。翻译由你根据原稿完成，传 title、text、notes，双语保留原文时用 bilingual=true。整篇翻译优先用 edits 数组，每项提供 page 和译文，不要同时提供顶层 page。move_to 重排页面。按要求传 transition 为 fade、wipe、push 或 none；build 为 appear 或 none，设置 build 会替换本页动画。不要擅自覆盖复杂动画。
+- 逐页改稿用 ppt.regenerate_slide。多元素页先用 ppt.read 核对文本，使用 replacements 数组按正文框全文唯一匹配，例如 [{"original":"原文","replacement":"新内容"}]，不能与 text 同传。翻译由你根据原稿完成，传 title、text、notes，双语保留原文时用 bilingual=true。整篇翻译优先用 edits 数组，每项提供 page 和译文，不要同时提供顶层 page。move_to 重排页面。按要求传 transition 为 fade、wipe、push 或 none；build 为 appear 或 none，设置 build 会替换本页动画。不要擅自覆盖复杂动画。
 - 多模态评审使用 ppt.ai_review，pages 每次最多六页。只在实际看到回传图片时逐页评价层次、留白、可读性并提出修正。没有图片请明确说明。交付使用 ppt.finalize 传 expected_pages、aspect_ratio、require_notes，通过后使用返回的新产物，未通过按问题修复一次。已有最终验收报告时无需重复 ppt.validate。
 
 ## 桌面版制作与版本管理

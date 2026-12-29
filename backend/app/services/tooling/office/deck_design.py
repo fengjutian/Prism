@@ -6,6 +6,7 @@ import hashlib
 import io
 import math
 from collections import Counter
+from copy import deepcopy
 
 from defusedxml import ElementTree
 from PIL import Image, ImageOps
@@ -302,6 +303,29 @@ def illustrate(deck, slide, body, fit):
 def regenerate(deck, slide, args):
     title = slide.shapes.title
     boxes = [s for s in slide.shapes if s.has_text_frame and s != title and s.text.strip()]
+    if changes := args.get("replacements"):
+        if "text" in args:
+            raise ValueError
+        targets = {}
+        for change in changes:
+            matches = [box for box in boxes if box.text == change["original"]]
+            if len(matches) != 1 or matches[0].shape_id in targets:
+                raise ValueError
+            box = matches[0]
+            targets[box.shape_id] = (box, change["replacement"])
+        for box, replacement in targets.values():
+            frame = box.text_frame
+            value = (box.text + "\n" if args.get("bilingual") else "") + replacement
+            # Retain paragraph typography on editable multi-element layouts.
+            style = frame.paragraphs[0]._p.find(qn("a:pPr"))
+            frame.text = value
+            if style is not None:
+                for paragraph in frame.paragraphs:
+                    current = paragraph._p.find(qn("a:pPr"))
+                    if current is not None:
+                        paragraph._p.remove(current)
+                    paragraph._p.insert(0, deepcopy(style))
+            frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
     for key in ("title", "text"):
         if key not in args:
             continue
