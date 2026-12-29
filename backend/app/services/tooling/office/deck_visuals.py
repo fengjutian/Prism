@@ -74,7 +74,7 @@ def chart_kind(categories):
     return "bar" if len(categories) > 6 or max(map(len, categories)) > 7 else "column"
 
 
-def _chart(deck, slide, visual, theme, *, box=(0.075,0.25,0.85,0.65)):
+def _chart(deck, slide, visual, theme, *, box=(0.075, 0.25, 0.85, 0.65)):
     categories = visual["categories"]
     kind = visual["kind"]
     if kind == "auto":

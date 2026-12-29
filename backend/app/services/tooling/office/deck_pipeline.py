@@ -20,11 +20,11 @@ from app.core.errors import AppError, ErrorCode
 from app.services.tooling.office import (
     deck_actions,
     deck_canvas,
-    deck_studio,
     deck_catalog,
     deck_composition,
     deck_design,
     deck_review,
+    deck_studio,
     deck_visuals,
 )
 from app.services.tooling.office.deck_preview import preview_copy
@@ -269,17 +269,17 @@ def run(name, args, read):
     if name in deck_catalog.TOOLS:
         return deck_actions.run_design(name, args, read, _RENDER_LOCK, _inspect)
     if name in {"ppt.create", "ppt.create_deck"}:
-        if name=="ppt.create_deck":
-            args=deck_studio.paginate(args)
+        if name == "ppt.create_deck":
+            args = deck_studio.paginate(args)
         _, body = local_office.ppt("create", args, None)
         deck = Presentation(local_office._source(body))
         if name == "ppt.create_deck":
             _style(deck, args.get("theme", "business"))
         for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
-            if name=="ppt.create_deck" and "elements" in spec:
-                notes=deck_canvas.canvas(deck,slide,spec,args,read)
+            if name == "ppt.create_deck" and "elements" in spec:
+                notes = deck_canvas.canvas(deck, slide, spec, args, read)
                 if notes:
-                    slide.notes_slide.notes_text_frame.text=notes
+                    slide.notes_slide.notes_text_frame.text = notes
                 continue
             if name == "ppt.create_deck" and "visual" in spec:
                 if "blocks" in spec:
@@ -289,9 +289,9 @@ def run(name, args, read):
                     slide.notes_slide.notes_text_frame.text = notes
                 continue
             if name == "ppt.create_deck" and ("layout" not in spec or "design" in spec or "blocks" in spec):
-                preferred=args.get("brand",{}).get("preferred_design")
-                if preferred and index and spec.get("design","auto")=="auto":
-                    spec={**spec,"design":preferred,"condense":False}
+                preferred = args.get("brand", {}).get("preferred_design")
+                if preferred and index and spec.get("design", "auto") == "auto":
+                    spec = {**spec, "design": preferred, "condense": False}
                 notes = deck_composition.compose(
                     deck, slide, spec, index, len(deck.slides), args.get("theme", "business")
                 )
@@ -302,8 +302,8 @@ def run(name, args, read):
                 deck_design.position(deck, slide, spec["layout"])
             if "notes" in spec:
                 slide.notes_slide.notes_text_frame.text = spec["notes"]
-        if name=="ppt.create_deck":
-            deck_canvas.apply_brand(deck,args,read)
+        if name == "ppt.create_deck":
+            deck_canvas.apply_brand(deck, args, read)
         return local_office._save(deck, "pptx")
     if Path(args["path"]).suffix.lower() != ".pptx":
         raise ValueError

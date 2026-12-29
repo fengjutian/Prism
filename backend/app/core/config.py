@@ -617,7 +617,7 @@ class Settings(BaseSettings):
     grounding_release_agents: dict[str, list[str]] = Field(default_factory=dict)
     grounding_minimum: dict[str, dict[str, int]] = Field(default_factory=dict)
     grounding_tools: dict[str, dict[str, list[str]]] = Field(default_factory=dict)
-    ppt_review_models: dict[str,str] = Field(default_factory=dict)
+    ppt_review_models: dict[str, str] = Field(default_factory=dict)
     knowledge_review_models: dict[str, dict[str, str]] = Field(default_factory=dict)
     grounding_policies: dict[str, dict[str, GroundingPolicy]] = Field(default_factory=dict)
     knowledge_workspaces: dict[str, dict[str, str]] = Field(default_factory=dict)

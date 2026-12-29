@@ -201,7 +201,7 @@ def register(db: Session) -> None:
                 execution_type="builtin",
                 enabled=True,
                 read_only=read,
-                requires_approval=native or name=="ppt.save_design",
+                requires_approval=native or name == "ppt.save_design",
                 input_schema=document_schema(name, schema),
                 timeout_seconds=90,
             )
