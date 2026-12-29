@@ -12,6 +12,7 @@ import copy
 import ctypes
 import io
 import json
+import math
 import os
 import shutil
 import sys
@@ -70,17 +71,17 @@ def is_native(body: bytes) -> bool:
         return False
 
 
-def create_flow(flow) -> tuple[str, bytes]:
+def create_flow(flow, with_waypoints: bool = True) -> tuple[str, bytes]:
     result = pro_graph._validate_flow(flow)
     if not result["valid"]:
         raise ValueError("；".join(result["errors"]))
     result = _create([flow])
-    if any(edge.get("waypoints") for edge in flow.get("edges") or []):
+    if with_waypoints and any(edge.get("waypoints") for edge in flow.get("edges") or []):
         return "vsdx", apply_waypoints(result[1], [flow])
     return result
 
 
-def create_flow_pages(pages) -> tuple[str, bytes]:
+def create_flow_pages(pages, with_waypoints: bool = True) -> tuple[str, bytes]:
     if not isinstance(pages, list) or not pages:
         raise ValueError("至少需要一页流程图")
     for page in pages:
@@ -88,7 +89,9 @@ def create_flow_pages(pages) -> tuple[str, bytes]:
         if not result["valid"]:
             raise ValueError("；".join(result["errors"]))
     result = _create(pages)
-    if any(edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])):
+    if with_waypoints and any(
+        edge.get("waypoints") for page in pages for edge in (page.get("edges") or [])
+    ):
         return "vsdx", apply_waypoints(result[1], pages)
     return result
 
@@ -662,25 +665,109 @@ def _apply_native_edge_style(connector, edge) -> None:
         connector.CellsU("EndArrow").FormulaU = str(end_arrow)
 
 
-def _apply_waypoints(connector, edge) -> None:
+def _polyline_midpoint(flat):
+    total = 0.0
+    segments = []
+    for index in range(0, len(flat) - 2, 2):
+        x1, y1 = flat[index], flat[index + 1]
+        x2, y2 = flat[index + 2], flat[index + 3]
+        length = math.hypot(x2 - x1, y2 - y1)
+        segments.append((x1, y1, x2, y2, length))
+        total += length
+    if total <= 0:
+        return flat[0], flat[1]
+    target = total / 2
+    for x1, y1, x2, y2, length in segments:
+        if target <= length:
+            ratio = target / length if length else 0
+            return x1 + (x2 - x1) * ratio, y1 + (y2 - y1) * ratio
+        target -= length
+    return flat[-2], flat[-1]
+
+
+def _apply_waypoints(page, connector, edge) -> None:
     points = edge.get("waypoints") or []
     if not points:
         return
-    connector.CellsU("ConFixedCode").FormulaU = "1"
-    connector.CellsU("ShapeRouteStyle").FormulaU = "0"
+    style = {}
+    for cell in (
+        "LineColor",
+        "LineWeight",
+        "LinePattern",
+        "BeginArrow",
+        "EndArrow",
+        "Char.Color",
+        "Char.Font",
+        "Char.Size",
+    ):
+        try:
+            if connector.CellExistsU(cell, 0):
+                style[cell] = connector.CellsU(cell).FormulaU
+        except Exception:
+            pass
+    begin_x = connector.CellsU("BeginX").ResultIU
+    begin_y = connector.CellsU("BeginY").ResultIU
+    end_x = connector.CellsU("EndX").ResultIU
+    end_y = connector.CellsU("EndY").ResultIU
+    flat = [begin_x, begin_y]
     for point in points:
-        local_x, local_y = connector.XYFromPage(float(point["x"]), float(point["y"]))
-        row = connector.RowCount(10)
-        connector.AddRow(10, row, 139)
-        connector.CellsSRC(10, row, 0).FormulaU = f"{local_x} in"
-        connector.CellsSRC(10, row, 1).FormulaU = f"{local_y} in"
+        flat.extend((float(point["x"]), float(point["y"])))
+    flat.extend((end_x, end_y))
+    shape = page.DrawPolyline(flat, 0)
+    shape.NameU = "PrismWaypointEdge"
+    shape.CellsU("FillPattern").FormulaU = "0"
+    for cell, formula in style.items():
+        if cell in {"BeginArrow", "EndArrow"}:
+            continue
+        try:
+            if shape.CellExistsU(cell, 0):
+                shape.CellsU(cell).FormulaU = formula
+        except Exception:
+            pass
+    for cell in ("BeginArrow", "EndArrow"):
+        try:
+            if shape.CellExistsU(cell, 0) and cell in style:
+                shape.CellsU(cell).FormulaU = style[cell]
+        except Exception:
+            pass
+    connector.CellsU("LinePattern").FormulaU = "0"
+    connector.CellsU("BeginArrow").FormulaU = "0"
+    connector.CellsU("EndArrow").FormulaU = "0"
+    connector.Text = ""
+    _copy_shape_layers(connector, page, shape)
+    label = edge.get("label") or ""
+    if label:
+        label_x, label_y = _polyline_midpoint(flat)
+        label_position = (edge.get("style") or {}).get("label_position", "middle")
+        if label_position == "above":
+            label_y += 0.2
+        elif label_position == "below":
+            label_y -= 0.2
+        text_shape = _draw_text_box(
+            page,
+            "PrismWaypointLabel",
+            label_x - 0.7,
+            label_y - 0.15,
+            label_x + 0.7,
+            label_y + 0.15,
+            label,
+            9,
+            False,
+        )
+        for cell in ("Char.Color", "Char.Font", "Char.Size"):
+            if cell in style:
+                try:
+                    text_shape.CellsU(cell).FormulaU = style[cell]
+                except Exception:
+                    pass
+        _copy_shape_layers(connector, page, text_shape)
 
 
 def _apply_page_waypoints(page, flow) -> None:
     connectors = _connector_shapes(page)
     for index, edge in enumerate(flow.get("edges") or []):
         if index < len(connectors):
-            _apply_waypoints(connectors[index], edge)
+            _apply_waypoints(page, connectors[index], edge)
 
 
 def _flat_fill(shape, color):

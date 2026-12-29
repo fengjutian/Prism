@@ -196,17 +196,26 @@ def test_native_visio_route_theme_page_and_legend():
 
 def test_native_visio_manual_waypoints(monkeypatch):
     flow = _flow("路径点")
+    flow["edges"][0]["label"] = "提交"
     flow["edges"][0]["waypoints"] = [{"x": 1.5, "y": 7.2}]
     _, body = native_visio.create_flow(flow)
 
-    def rows(doc):
-        connector = native_visio._connector_shapes(doc.Pages.Item(1))[0]
-        return connector.RowCount(10), connector.CellsU("ConFixedCode").FormulaU
+    def overlay_state(doc):
+        page = doc.Pages.Item(1)
+        names = [shape.NameU for shape in page.Shapes]
+        connector = native_visio._connector_shapes(page)[0]
+        return {
+            "edges": names.count("PrismWaypointEdge"),
+            "labels": names.count("PrismWaypointLabel"),
+            "line": connector.CellsU("LinePattern").FormulaU,
+        }
 
-    count, fixed = native_visio._read_document(body, rows)
-    assert count >= 5
-    assert fixed == "1"
+    state = native_visio._read_document(body, overlay_state)
+    assert state["edges"] == 1
+    assert state["labels"] == 1
+    assert state["line"] == "0"
     base_flow = _flow("路径点")
+    base_flow["edges"][0]["label"] = "提交"
     _, base = native_visio.create_flow(base_flow)
     monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: base)
     _, updated = pro_local.process(
@@ -222,9 +231,10 @@ def test_native_visio_manual_waypoints(monkeypatch):
     )
     read = pro_graph.visio("flow_read", {}, [updated])
     assert read["edges"][0]["waypoints"][0]["x"] == 1.5
-    count, fixed = native_visio._read_document(updated, rows)
-    assert count >= 5
-    assert fixed == "1"
+    state = native_visio._read_document(updated, overlay_state)
+    assert state["edges"] == 1
+    assert state["labels"] == 1
+    assert state["line"] == "0"
 
 
 def test_native_visio_preserves_page_presentation(monkeypatch):

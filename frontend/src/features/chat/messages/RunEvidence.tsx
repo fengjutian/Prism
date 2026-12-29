@@ -1,6 +1,6 @@
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal} from "@prism/ui";
 import {Fragment, lazy, Suspense, useEffect, useRef, useState} from "react";
-import {api, downloadArtifact} from "../../../api";
+import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
 
@@ -79,20 +79,22 @@ function SvgPreview({id, filename, close}: {id: string; filename: string; close:
   const [data, setData] = useState<{source: string; url: string}>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
-    const controller = new AbortController();
+    let closed = false;
     let url: string | undefined;
     async function load() {
-      const blob = await api.artifactContent(id, controller.signal);
+      // The inline content endpoint only accepts bitmaps. Keep SVG in an image context.
+      const blob = await fetchArtifactBlob(id);
+      if (closed) return;
       const source = await blob.text();
-      if (controller.signal.aborted) return;
+      if (closed) return;
       url = URL.createObjectURL(blob.slice(0, blob.size, "image/svg+xml"));
       setData({source, url});
     }
     void load().catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
+      if (!closed) setFailed(true);
     });
     return () => {
-      controller.abort();
+      closed = true;
       if (url) URL.revokeObjectURL(url);
     };
   }, [id]);

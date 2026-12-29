@@ -419,14 +419,20 @@ def _read_flow(body):
 def _generate_flow(flow, body):
     if native_visio.is_native(body) and native_visio.available():
         try:
-            result = native_visio.create_flow(flow)
+            result = native_visio.create_flow(flow, with_waypoints=False)
         except native_visio.VisioUnavailable:
             pass
         else:
             try:
-                return result[0], native_visio.preserve_native_state(body, result[1])
+                preserved = native_visio.preserve_native_state(body, result[1])
             except Exception:
-                return result
+                preserved = result[1]
+            if any(edge.get("waypoints") for edge in flow.get("edges") or []):
+                try:
+                    preserved = native_visio.apply_waypoints(preserved, [flow])
+                except Exception:
+                    pass
+            return result[0], preserved
     return pro_graph.visio("create_flow", {"flow": flow}, [])
 
 
