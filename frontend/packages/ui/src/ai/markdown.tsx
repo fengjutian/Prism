@@ -13,9 +13,37 @@
  * 块级解析结果是纯数据，可以脱离 React 单测。
  */
 import {Download} from "lucide-react";
-import {createContext, Fragment, memo, useContext} from "react";
+import {createContext, Fragment, memo, useContext, useState} from "react";
 import type {ReactNode} from "react";
 import {Button} from "../form/button";
+
+type ArtifactDownload = (id: string) => Promise<void>;
+const ArtifactDownloadContext = createContext<ArtifactDownload | undefined>(undefined);
+
+function ArtifactDownloadLink({id, children}: {id: string; children: ReactNode}) {
+  const download = useContext(ArtifactDownloadContext);
+  const [busy, setBusy] = useState(false);
+  if (!download) return <>{children}</>;
+  return (
+    <Button
+      type="link"
+      size="small"
+      loading={busy}
+      disabled={busy}
+      icon={<Download size={14} aria-hidden="true" />}
+      onClick={async () => {
+        setBusy(true);
+        try {
+          await download(id);
+        } finally {
+          setBusy(false);
+        }
+      }}
+    >
+      {children}
+    </Button>
+  );
+}
 
 const WordDownloadContext = createContext<((conversationId: string, messageId: string) => void) | undefined>(
   undefined,
@@ -408,7 +436,15 @@ export function renderInline(text: string, keyBase = "i"): ReactNode[] {
         const word = /^\/api\/v1\/conversations\/([0-9a-f-]{36})\/messages\/([0-9a-f-]{36})\/word$/i.exec(
           link.url,
         );
-        if (word) {
+        const artifact =
+          /^\/api\/v1\/artifacts\/([0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})\/download$/i.exec(link.url);
+        if (artifact) {
+          out.push(
+            <ArtifactDownloadLink key={key()} id={artifact[1]}>
+              {renderInline(link.label, key())}
+            </ArtifactDownloadLink>,
+          );
+        } else if (word) {
           out.push(
             <WordDownloadButton key={key()} conversationId={word[1]} messageId={word[2]}>
               {renderInline(link.label, key())}
@@ -598,8 +634,10 @@ function renderBlock(block: MarkdownBlock, keyBase: string): ReactNode {
 export const Markdown = memo(function Markdown({
   content,
   onWordDownload,
+  onArtifactDownload,
 }: {
   content: string;
+  onArtifactDownload?: ArtifactDownload;
   onWordDownload?: (conversationId: string, messageId: string) => void;
 }) {
   const text = content ?? "";
@@ -608,7 +646,9 @@ export const Markdown = memo(function Markdown({
   if (!blocks.length) return null;
   return (
     <WordDownloadContext.Provider value={onWordDownload}>
-      <div className="markdown">{blocks.map((block, index) => renderBlock(block, `m${index}`))}</div>
+      <ArtifactDownloadContext.Provider value={onArtifactDownload}>
+        <div className="markdown">{blocks.map((block, index) => renderBlock(block, `m${index}`))}</div>
+      </ArtifactDownloadContext.Provider>
     </WordDownloadContext.Provider>
   );
 });
