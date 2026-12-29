@@ -17,7 +17,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.services.tooling.office import deck_catalog as catalog
-from app.services.tooling.office import deck_composition
+from app.services.tooling.office import deck_composition, deck_visuals, deck_review
 from app.services.tooling.office import deck_design as design
 
 
@@ -84,7 +84,7 @@ def _plan(args):
                 "layout": layout,
                 "design": deck_composition.choose_design(title, i, len(titles)),
                 "seconds": end - elapsed,
-                "image_brief": f"{topic} / {title}",
+                "image_brief": (f"Editorial illustration of {title}, {theme} palette, centered subject, no lettering, portrait crop" if en else f"以{title}为主题的编辑插画，{theme}配色，主体居中，竖幅，无文字、商标或水印")[:900],
             }
         )
         elapsed = end
@@ -202,6 +202,7 @@ def run_design(name, args, read, lock, inspect):
             "themes": {k: v.split() for k, v in catalog.THEMES.items()},
             "layouts": catalog.LAYOUTS,
             "designs": deck_composition.DESIGNS,
+            "visuals":{"diagram":deck_visuals.DIAGRAMS,"chart":["auto",*deck_visuals.CHARTS],"icons":list(deck_visuals.ICONS)},
         }
     if name in {"ppt.plan", "ppt.storyboard"}:
         plan = _plan(args)
@@ -228,7 +229,7 @@ def run_design(name, args, read, lock, inspect):
     if any(n < 1 or n > count for n in pages) or args.get("page", 1) > count:
         raise ValueError
     if name == "ppt.ai_review":
-        return _sheet([(body, pages[:6])], lock)
+        return (*_sheet([(body, pages[:6])], lock),deck_review.review_request(body,pages[:6],count))
     if name == "ppt.finalize":
         report = inspect(name, deck, body, args)
         if not report["passed"]:

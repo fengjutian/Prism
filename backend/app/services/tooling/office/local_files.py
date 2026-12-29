@@ -145,7 +145,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "文件未能保存到产物中心", status_code=422)
     output = {"artifact_id": rows[0].id, "filename": filename, "size": len(body)}
     if metadata:
-        output["validation"] = metadata[0]
+        output["review_request" if name=="ppt.ai_review" else "validation"] = metadata[0]
     if name == "ppt.ai_review":
         output.update(artifacts=[{"artifact_id": rows[0].id, "path": filename}], review_status="awaiting_vision")
     source_ref = args.get("baseline" if name == "ppt.chart_from_excel" else "path", "")

@@ -199,8 +199,9 @@ def new_slide(deck, args):
     return slide
 
 
-def diagram(deck, args):
-    slide = new_slide(deck, args)
+def diagram(deck, args, *, slide=None):
+    if slide is None:
+        slide = new_slide(deck, args)
     bg, ink, accent = palette(args)
     items = args["items"]
     count = len(items)

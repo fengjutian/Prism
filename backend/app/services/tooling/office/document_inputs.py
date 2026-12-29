@@ -110,6 +110,15 @@ def resolve_documents(db, name, args, fields=("paths",)):
         value = normalized.pop(alias) if explicit else args[key]
         normalized[key] = [resolve(v, explicit) for v in value] if plural else resolve(value, explicit)
 
+    if name=="ppt.create_deck" and "slides" in args:
+        normalized["slides"]=deepcopy(args["slides"])
+        for spec in normalized["slides"]:
+            visual=spec.get("visual",{})
+            if visual.get("kind")=="image":
+                explicit="picture_artifact_id" in visual
+                if explicit and "picture" in visual:
+                    raise ValueError
+                visual["picture"]=resolve(visual.pop("picture_artifact_id") if explicit else visual["picture"],explicit)
     if name == "ppt.redesign" and "data" in args:
         data = normalized["data"] = deepcopy(args["data"])
         if "images" in data:
