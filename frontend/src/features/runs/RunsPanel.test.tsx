@@ -166,6 +166,13 @@ it("loads verification events for the overview tab", async () => {
     ]),
   );
   const container = await renderPanel();
+  expect(logs).not.toHaveBeenCalled();
+  const tabs = Array.from(container.querySelectorAll<HTMLElement>('[role="tab"]'));
+  expect(tabs[0].textContent).toContain("运行记录");
+  expect(tabs[0].getAttribute("aria-selected")).toBe("true");
+  expect(container.querySelector(".run-history-filters button.ui-button")?.textContent).toContain("刷新");
+  await act(async () => tabs.find((tab) => tab.textContent === "核验概览")!.click());
+  expect(container.querySelector(".run-history-table")?.closest("[hidden]")).toBeTruthy();
   expect(logs).toHaveBeenCalledWith(expect.objectContaining({eventType: "knowledge.verification"}));
   expect(container.textContent).toContain("纠正后通过 1");
   expect(container.textContent).toContain("纠正通过率 100.0%");

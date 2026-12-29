@@ -2,7 +2,6 @@ import type {TagColor} from "@prism/ui";
 import {useCallback, useEffect, useState} from "react";
 import {
   Button,
-  Card,
   Disclosure,
   DisclosureSummary,
   Drawer,
@@ -133,7 +132,7 @@ export function RunsPanel({
   const selectedIndex = runs.findIndex((run) => run.id === selected?.id);
   const [tick, setTick] = useState(0);
   const admin = useAuth((s) => s.me?.permissions.includes("write:policy"));
-  const [auditTab, setAuditTab] = useState("verify");
+  const [auditTab, setAuditTab] = useState("history");
 
   const latestContext = events
     .filter((event) => event.type === "model.request" && event.payload.context)
@@ -286,6 +285,86 @@ export function RunsPanel({
 
   const auditTabs: TabItem[] = [
     {
+      key: "history",
+      label: t("运行记录"),
+      children: (
+        <div className="run-history-panel">
+          {" "}
+          <div className="run-filters run-history-filters">
+            <Select
+              value={agentId || ALL}
+              aria-label={t("全部 Agent")}
+              onChange={(value) => changeAgent(value === ALL ? "" : String(value))}
+              options={[
+                {value: ALL, label: t("全部 Agent")},
+                ...agents.map((item) => ({value: item.id, label: item.name})),
+              ]}
+            />
+            <Select
+              value={status || ALL}
+              aria-label={t("全部状态")}
+              onChange={(value) => changeStatus(value === ALL ? "" : String(value))}
+              options={[
+                {value: ALL, label: t("全部状态")},
+                ...STATUSES.map((value) => ({value, label: value})),
+              ]}
+            />
+            <Input.Search
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder={t("搜索运行 ID 或会话 ID")}
+              aria-label={t("搜索运行 ID 或会话 ID")}
+              onSearch={submitSearch}
+            />
+            <Button
+              onClick={() => {
+                setTick((value) => value + 1);
+                void reload();
+              }}
+            >
+              {t("刷新")}
+            </Button>
+          </div>
+          <Table<Run>
+            className="run-history-table"
+            rowKey="id"
+            size="small"
+            aria-label={t("运行记录")}
+            columns={columns}
+            dataSource={runs}
+            loading={loading}
+            scroll={{x: 980}}
+            rowClassName={(run) => (selected?.id === run.id ? "run-row row-selected" : "run-row")}
+            onRow={(run) => ({onClick: () => open(run)})}
+            locale={{
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={
+                    filtered
+                      ? t("没有匹配的运行记录，换个筛选条件试试。")
+                      : t("还没有运行记录。发一条消息即可产生。")
+                  }
+                />
+              ),
+            }}
+          />
+          <Pagination
+            className="run-history-pagination"
+            total={total}
+            pageSize={limit}
+            current={Math.floor(offset / limit) + 1}
+            pageSizeOptions={RUN_PAGE_SIZES}
+            showTotal={(count) => t("共 {0} 条", count)}
+            onChange={(page, nextPageSize) => {
+              setLimit(nextPageSize);
+              setOffset((page - 1) * nextPageSize);
+            }}
+          />
+        </div>
+      ),
+    },
+    {
       key: "verify",
       label: t("核验概览"),
       children: <VerificationOverview onError={onError} />,
@@ -326,93 +405,13 @@ export function RunsPanel({
 
   return (
     <div className="workspace-page runs-page" aria-busy={loading || undefined}>
-      <Card
-        size="small"
-        title={t("运行记录")}
-        extra={
-          <Button
-            onClick={() => {
-              setTick((value) => value + 1);
-              void reload();
-            }}
-          >
-            {t("刷新")}
-          </Button>
-        }
-      >
-        <div className="run-audit-actions">
-          <Tabs
-            className="run-audit-tabs"
-            lazy
-            activeKey={auditTab}
-            onChange={setAuditTab}
-            items={auditTabs}
-          />
-        </div>
-        <div className="run-filters run-history-filters">
-          <Select
-            value={agentId || ALL}
-            aria-label={t("全部 Agent")}
-            onChange={(value) => changeAgent(value === ALL ? "" : String(value))}
-            options={[
-              {value: ALL, label: t("全部 Agent")},
-              ...agents.map((item) => ({value: item.id, label: item.name})),
-            ]}
-          />
-          <Select
-            value={status || ALL}
-            aria-label={t("全部状态")}
-            onChange={(value) => changeStatus(value === ALL ? "" : String(value))}
-            options={[
-              {value: ALL, label: t("全部状态")},
-              ...STATUSES.map((value) => ({value, label: value})),
-            ]}
-          />
-          <Input.Search
-            value={keyword}
-            onChange={(event) => setKeyword(event.target.value)}
-            placeholder={t("搜索运行 ID 或会话 ID")}
-            aria-label={t("搜索运行 ID 或会话 ID")}
-            onSearch={submitSearch}
-          />
-        </div>
-        <Table<Run>
-          className="run-history-table"
-          rowKey="id"
-          size="small"
-          aria-label={t("运行记录")}
-          columns={columns}
-          dataSource={runs}
-          loading={loading}
-          scroll={{x: 980}}
-          rowClassName={(run) => (selected?.id === run.id ? "run-row row-selected" : "run-row")}
-          onRow={(run) => ({onClick: () => open(run)})}
-          locale={{
-            emptyText: (
-              <Empty
-                image={Empty.PRESENTED_IMAGE_SIMPLE}
-                description={
-                  filtered
-                    ? t("没有匹配的运行记录，换个筛选条件试试。")
-                    : t("还没有运行记录。发一条消息即可产生。")
-                }
-              />
-            ),
-          }}
-        />
-        <Pagination
-          className="run-history-pagination"
-          total={total}
-          pageSize={limit}
-          current={Math.floor(offset / limit) + 1}
-          pageSizeOptions={RUN_PAGE_SIZES}
-          showTotal={(count) => t("共 {0} 条", count)}
-          onChange={(page, nextPageSize) => {
-            setLimit(nextPageSize);
-            setOffset((page - 1) * nextPageSize);
-          }}
-        />
-      </Card>
+      <Tabs
+        className="workspace-tabs run-audit-tabs"
+        lazy
+        activeKey={auditTabs.some((tab) => tab.key === auditTab) ? auditTab : "history"}
+        onChange={setAuditTab}
+        items={auditTabs}
+      />
 
       <Drawer
         open={!!selected}

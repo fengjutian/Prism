@@ -2054,16 +2054,16 @@ button.artifact-thumb:hover {
   height: 100%;
   overflow: auto;
 }
-.workspace-page.runs-page > .ui-card:first-child,
-.workspace-page.runs-page > .ui-card > .ui-card-body {
+.run-audit-tabs > .ui-tabs-content > .ui-tabs-pane {
+  height: 100%;
+  overflow: auto;
+  padding: var(--workspace-padding);
+}
+.run-history-panel {
   display: flex;
   flex-direction: column;
+  height: 100%;
   min-height: 0;
-}
-.workspace-page.runs-page > .ui-card > .ui-card-body {
-  flex: 1;
-  overflow: auto;
-  padding-bottom: 8px;
 }
 /* 运行记录底部分页条：收紧上下留白，别让页脚占掉一截列表高度。 */
 .runs-page .run-history-pagination {
@@ -2071,7 +2071,7 @@ button.artifact-thumb:hover {
   margin-top: 0;
   padding-top: 6px;
 }
-.runs-page > .ui-card > .ui-card-body > :not(.run-history-table) {
+.run-history-panel > :not(.run-history-table) {
   flex-shrink: 0;
 }
 .runs-page .run-history-table {
@@ -2225,25 +2225,6 @@ button.artifact-thumb:hover {
   margin-bottom: 12px;
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
 }
-.run-audit-actions,
-.run-audit-actions > .run-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-bottom: 0;
-}
-.run-audit-actions {
-  margin-bottom: 12px;
-}
-.run-audit-actions > .run-filters:empty {
-  display: none;
-}
-.workspace-page.runs-page .run-audit-actions > .ui-card {
-  flex: 1 0 100%;
-  min-width: 0;
-}
 /* 人工复核队列 / 版本质量历史：工具栏压成一行，空态并入工具栏，不再额外占一行。 */
 .run-review-card.ui-card > .ui-card-head {
   padding: 8px 14px;
@@ -2268,27 +2249,41 @@ button.artifact-thumb:hover {
 .run-review-card.ui-card > .ui-card-body > .run-filters > .ui-button {
   flex: none;
 }
-/* 运行记录上方：核验概览 / 幻觉事故处置 / 质量趋势用页签区分，不再挤成一行按钮。 */
-.run-audit-actions > .run-audit-tabs {
-  flex: 1 1 100%;
-  min-width: 0;
+.run-verification {
+  display: grid;
+  gap: 16px;
 }
-
-.run-audit-tabs > .ui-tabs-content {
-  margin-block-start: 12px;
+.run-verification-toolbar,
+.run-verification-rates {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
 }
-
-.run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters > .ui-select {
+.run-verification-toolbar > .ui-select {
   width: 170px;
   max-width: 100%;
 }
-
-.run-audit-tabs > .ui-tabs-content > .ui-tabs-pane > .run-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 0;
+.run-verification-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.run-verification-metrics > * {
+  justify-content: space-between;
+  padding: 10px 14px;
+  height: auto;
+  white-space: normal;
+}
+@media (max-width: 1100px) {
+  .run-verification-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 540px) {
+  .run-verification-metrics {
+    grid-template-columns: 1fr;
+  }
 }
 .run-history-filters .ui-input-search,
 .run-history-filters .ui-select-trigger {
@@ -2300,7 +2295,7 @@ button.artifact-thumb:hover {
 }
 @media (min-width: 901px) {
   .run-filters.run-history-filters {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.75fr) minmax(0, 2fr) auto;
   }
 }
 .run-row {
