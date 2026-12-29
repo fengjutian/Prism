@@ -40,6 +40,22 @@ def test_schemas(client):
         for name in deck_pipeline.TOOLS:
             tool = db.scalar(select(ToolDefinition).filter_by(name=name))
             args = {"artifact_id": "deck"}
+            if name in {"ppt.plan", "ppt.storyboard"}:
+                args = {"topic": "Release"}
+            if name == "ppt.template_list":
+                args = {}
+            if name in {"ppt.diagram", "ppt.infographic"}:
+                args.update(items=["A", "B"], title="Title", kind="flow" if name == "ppt.diagram" else "matrix")
+            if name == "ppt.resize":
+                args["aspect_ratio"] = "9:16"
+            if name == "ppt.compare":
+                args = {"artifact_ids": ["before", "after"]}
+            if name in {"ppt.illustrate", "ppt.regenerate_slide"}:
+                args["page"] = 1
+            if name == "ppt.illustrate":
+                args["picture_artifact_id"] = "img"
+            if name == "ppt.chart_from_excel":
+                args["baseline_artifact_id"] = "presentation"
             if name == "ppt.create_deck":
                 args = {"slides": SLIDES, "theme": "dark"}
             if name == "ppt.batch_notes":

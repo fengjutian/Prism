@@ -113,7 +113,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         result = await asyncio.wait_for(task, timeout=85)
         if isinstance(result, dict):
             return result
-        ext, body = result
+        ext, body, *metadata = result
         if not 0 < len(body) <= 16 * 1024**2:
             raise ValueError
     except document_inputs.InvalidArtifact as exc:
@@ -144,6 +144,11 @@ async def execute(db, invocation_id, run_id, name, args, grant):
     if not rows:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "文件未能保存到产物中心", status_code=422)
     output = {"artifact_id": rows[0].id, "filename": filename, "size": len(body)}
-    if ext == "pptx" and name.startswith("ppt.") and args.get("path", "").startswith("artifact:"):
-        output["source_artifact_id"] = args["path"].removeprefix("artifact:").partition(".")[0]
+    if metadata:
+        output["validation"] = metadata[0]
+    if name == "ppt.ai_review":
+        output.update(artifacts=[{"artifact_id": rows[0].id, "path": filename}], review_status="awaiting_vision")
+    source_ref = args.get("baseline" if name == "ppt.chart_from_excel" else "path", "")
+    if ext == "pptx" and name.startswith("ppt.") and source_ref.startswith("artifact:"):
+        output["source_artifact_id"] = source_ref.removeprefix("artifact:").partition(".")[0]
     return output

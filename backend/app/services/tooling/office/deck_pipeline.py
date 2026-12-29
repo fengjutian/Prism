@@ -17,8 +17,10 @@ from pptx.util import Pt
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.core.errors import AppError, ErrorCode
+from app.services.tooling.office import deck_actions, deck_catalog, deck_design
 
 TOOLS = {
+    **deck_catalog.TOOLS,
     "ppt.create_deck": ("批量生成可编辑 PPT，每页提供 title、text 和可选 notes，默认 16:9", "slides", False),
     "ppt.batch_notes": ("按页码批量写入讲稿，保留未指定页面", "path", False),
     "ppt.auto_layout": ("对齐并等距分布页面元素，可用 pages 指定页码", "path", False),
@@ -28,21 +30,25 @@ TOOLS = {
     "ppt.validate": ("交付验收，核对页数、比例、讲稿及渲染质量", "path", True),
 }
 _PAGE = {"type": "integer", "minimum": 1, "maximum": 100}
-_THEMES = {
-    "business": ("F7FAFC", "142D4A", "00776D"),
-    "dark": ("102139", "F1F6FF", "71E4D3"),
-    "academic": ("FFFDF6", "272522", "843A26"),
-}
+_THEMES = {key: value.split() for key, value in deck_catalog.THEMES.items()}
 _RENDER_LOCK = Lock()
 
 
 def schema_for(name, schema):
+    if name in deck_catalog.TOOLS:
+        return deck_catalog.configure(name, schema)
     schema = deepcopy(schema)
     props = schema["properties"]
     if name in {"ppt.create_deck", "ppt.create"}:
         props["slides"]["items"]["properties"]["notes"] = {"type": "string", "maxLength": 4000}
         if name == "ppt.create_deck":
-            props["theme"] = {"type": "string", "enum": list(_THEMES)}
+            props["theme"] = deck_catalog.THEME
+            props["slides"]["items"]["properties"].update(
+                layout=deck_catalog.LAYOUT,
+                page=_PAGE,
+                seconds={"type": "integer", "minimum": 0, "maximum": 10800},
+                image_brief=deck_catalog.string(900),
+            )
     elif name == "ppt.batch_notes":
         props["notes"] = {
             "type": "array",
@@ -227,12 +233,16 @@ def _inspect(name, deck, body, args):
 
 
 def run(name, args, read):
+    if name in deck_catalog.TOOLS:
+        return deck_actions.run_design(name, args, read, _RENDER_LOCK, _inspect)
     if name in {"ppt.create", "ppt.create_deck"}:
         _, body = local_office.ppt("create", args, None)
         deck = Presentation(local_office._source(body))
         if name == "ppt.create_deck":
             _style(deck, args.get("theme", "business"))
         for slide, spec in zip(deck.slides, args["slides"], strict=True):
+            if "layout" in spec:
+                deck_design.position(deck, slide, spec["layout"])
             if "notes" in spec:
                 slide.notes_slide.notes_text_frame.text = spec["notes"]
         return local_office._save(deck, "pptx")
