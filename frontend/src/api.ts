@@ -388,6 +388,7 @@ export const api = {
   updateAgent: (
     id: string,
     data: {
+      tool_names?: string[];
       name?: string;
       description?: string | null;
       system_prompt?: string;

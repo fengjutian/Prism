@@ -21,6 +21,7 @@ import {
 import {api} from "../../api";
 import {SkillPicker} from "../skills/SkillPicker";
 import {AgentMcpSettings} from "./AgentMcpSettings";
+import {PptCapabilityPanel} from "./PptCapabilityPanel";
 import type {
   Agent,
   AgentCapabilityReadiness,
@@ -36,6 +37,7 @@ import {useAuth} from "../../stores/auth";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
 interface Values {
+  tool_names?: string[];
   name: string;
   description?: string;
   model: string;
@@ -262,6 +264,7 @@ export function AgentEditor({
       };
       const saved = agent
         ? await api.updateAgent(agent.id, {
+            tool_names: values.tool_names,
             name: payload.name,
             description: payload.description,
             model: payload.model,
@@ -440,6 +443,18 @@ export function AgentEditor({
       }
     >
       <div className="ui-dialog-form">
+        {agent && ["PPT 专家", "演示文稿专家"].includes(agent.name) && (
+          <PptCapabilityPanel
+            key={agent.id}
+            agentId={agent.id}
+            bound={draft.tool_names ?? agent.tool_names ?? []}
+            prompt={draft.system_prompt}
+            disabled={saving}
+            onTools={(tool_names) => updateDraft({tool_names})}
+            onPrompt={(system_prompt) => updateDraft({system_prompt})}
+            onError={onError}
+          />
+        )}
         {readiness?.status === "degraded" && (
           <Alert
             type="warning"
