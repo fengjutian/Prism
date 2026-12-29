@@ -32,7 +32,8 @@ from app.services.tooling.office.deck_preview import preview_copy
 TOOLS = {
     **deck_catalog.TOOLS,
     "ppt.create_deck": (
-        "生成可编辑 PPT。每页用 title、text、notes，选 blocks 排版或 visual 插入图表、图形或配图。",
+        "生成可编辑 PPT。每页用 title、text、notes 和 design；用 blocks 或 visual 排版。"
+        "仅复刻旧版式时传 layout 和 preserve_layout=true。",
         "slides",
         False,
     ),
@@ -262,7 +263,40 @@ def _inspect(name, deck, body, args):
     critical = {"blank", "clipped", "outside", "missing_notes", "missing_text", "overlap"}
     score = round(sum(p["score"] for p in pages) / count, 1)
     passed = not errors and score >= 90 and not any(i[0] in critical for p in pages for i in p["issues"])
-    return {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": count}
+    report = {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": count}
+    plain = [
+        i
+        for i, s in enumerate(deck.slides, 1)
+        if len(s.shapes) == 2
+        and s.shapes.title is not None
+        and all(h.has_text_frame for h in s.shapes)
+        and any(len(h.text.splitlines()) >= 2 for h in s.shapes)
+    ]
+    if count >= 3 and len(plain) * 2 >= count:
+        report["design_warnings"] = [{"code": "repeated_title_body", "pages": plain}]
+    return report
+
+
+def structured_slides(args):
+    """Upgrade whole legacy outlines but keep explicit single-slide positioning."""
+    slides = args["slides"]
+    if args.get("preserve_layout") or len(slides) < 3:
+        return args
+    if not all(
+        "layout" in s and not any(k in s for k in ("design", "blocks", "visual", "elements")) for s in slides
+    ):
+        return args
+    if not any(len(s["text"].splitlines()) >= 2 for s in slides[1:]):
+        return args
+    upgraded = []
+    for i, s in enumerate(slides):
+        slide = dict(s)
+        slide.pop("layout")
+        slide.setdefault("condense", False)
+        if not i and len(s["text"].splitlines()) > 1:
+            slide["design"] = "rows"
+        upgraded.append(slide)
+    return {**args, "slides": upgraded}
 
 
 def run(name, args, read):
@@ -270,7 +304,7 @@ def run(name, args, read):
         return deck_actions.run_design(name, args, read, _RENDER_LOCK, _inspect)
     if name in {"ppt.create", "ppt.create_deck"}:
         if name == "ppt.create_deck":
-            args = deck_studio.paginate(args)
+            args = deck_studio.paginate(structured_slides(args))
         _, body = local_office.ppt("create", args, None)
         deck = Presentation(local_office._source(body))
         if name == "ppt.create_deck":

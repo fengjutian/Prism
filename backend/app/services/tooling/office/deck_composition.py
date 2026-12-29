@@ -9,6 +9,7 @@ from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.oxml.xmlchemy import OxmlElement
 from pptx.util import Pt
 
+from app.services.tooling.office import deck_canvas, deck_design
 from app.services.tooling.office.deck_catalog import THEMES
 
 DESIGNS = {
@@ -42,10 +43,10 @@ def choose_design(title, index, total, count=0):
     if index == 0 and total > 1:
         return "cover"
     for pattern, design in (
-        (r"对比|比较|区别|两条线|边界|安全|对照|compare|versus|security", "comparison"),
+        (r"对比|比较|区别|两条线|边界|安全|敏感信息|复核|对照|compare|versus|security", "comparison"),
         (r"案例|示例|纪要|周报|example|case study", "example"),
         (r"时间线|里程碑|历程|timeline|milestone", "timeline"),
-        (r"行动|步骤|件事|流程|实施|计划|steps|process|actions", "steps"),
+        (r"行动|步骤|件事|流程|实施|计划|任务开始|steps|process|actions", "steps"),
         (r"痛点|问题|挑战|三类|challenges", "columns"),
     ):
         if re.search(pattern, title, re.I):
@@ -102,12 +103,20 @@ def prepare_slide(spec, index, total):
         if design != "cover" and len(parts) == 2 and all(h for h, _ in parts) and design == "columns":
             design = "comparison"
     notes = spec.get("notes", "")
-    limit = {"cover": 1, "columns": 3, "focus": 3, "steps": 5, "timeline": 5}.get(design, 6)
+    if (
+        design == "columns"
+        and len(parts) == 4
+        and all(h for h, _ in parts)
+        and re.search("共同点|小结|总结|结论|takeaway|summary", parts[-1][0], re.I)
+    ):
+        limit = 4
+    else:
+        limit = {"cover": 1, "columns": 3, "focus": 3, "steps": 5, "timeline": 5}.get(design, 6)
+    if design == "columns" and len(parts) > limit:
+        design, limit = "rows", 6
     compact = spec.get("condense", not spec.get("blocks"))
     if design == "cover" and len(parts) == 2 and sum(_units(t) for _, t in parts) <= 55:
         limit = 2
-    if design == "steps" and len(parts) > 3 and parts[3][0].endswith(("提醒", "提示")) and compact:
-        limit = 3
     shown = parts
     if compact:
         shown = [(h, _extract(body, 28 if design == "cover" else 48)) for h, body in parts[:limit]]
@@ -128,7 +137,7 @@ def compose(deck, slide, spec, index, total, theme):
     design, parts, notes = prepare_slide(spec, index, total)
     bg, ink, accent = [RGBColor.from_string(s) for s in THEMES[theme].split()]
     cover = design == "cover"
-    if cover:
+    if cover or (design == "steps" and index == total - 1 and total > 1 and len(parts) > 1):
         bg, ink = ink, bg
         accent = ink
     slide.background.fill.solid()
@@ -188,10 +197,72 @@ def compose(deck, slide, spec, index, total, theme):
     def joined(items):
         return "\n".join("  ".join(filter(None, item)) for item in items)
 
-    title_box = (0.075, 0.20, 0.85, 0.30) if cover else (0.065, 0.055, 0.87, 0.16)
-    write(spec["title"], title_box, 48 if cover else 34, accent, bold=True, role="Title", title=True)
+    title_box = (0.075, 0.22, 0.85, 0.30) if cover else (0.065, 0.055, 0.87, 0.16)
+    write(
+        spec["title"],
+        title_box,
+        50 if cover else 34,
+        accent if single else ink,
+        bold=True,
+        role="Title",
+        title=True,
+    )
     n = len(parts)
     if not n:
+        return notes
+    if (
+        design in {"example", "comparison", "steps", "columns"}
+        and 3 <= n <= 4
+        and re.search(
+            "提示词|一句话|提醒|共同点|小结|总结|结论|takeaway|summary|prompt|reminder", parts[-1][0], re.I
+        )
+        and (n == 3 or design in {"columns", "steps"})
+        and all(h for h, _ in parts)
+    ):
+        main = parts[:-1]
+        label, detail = parts[-1]
+        if design == "steps":
+            for j, (key, value) in enumerate(main):
+                y = 0.25 + j * 0.15
+                write(key, (0.065, y, 0.28, 0.13), 23, accent, bold=True, role="Step")
+                write(value, (0.36, y, 0.575, 0.13), 20, ink)
+        else:
+            width = (0.87 - 0.05 * (len(main) - 1)) / len(main)
+            for j, (key, value) in enumerate(main):
+                x = 0.065 + j * (width + 0.05)
+                icon = next(
+                    (
+                        name
+                        for pattern, name in (
+                            ("会后整理|会议整理|会议记录|meeting", "messages-square"),
+                            ("进度|周报|report", "chart-no-axes-combined"),
+                            ("资料|文档|archive", "folder-open"),
+                            ("不要输入|禁止|private", "shield-ban"),
+                            ("复核|review", "list-checks"),
+                            ("原始|输入|input", "file-text"),
+                            ("输出|output", "file-check"),
+                        )
+                        if re.search(pattern, key, re.I)
+                    ),
+                    None,
+                )
+                offset = 0
+                if icon and icon in deck_canvas.icons():
+                    deck_canvas._place(
+                        slide,
+                        deck_design.rect(deck, (x, 0.267, 0.046, 0.08)),
+                        deck_canvas.glyph(icon, str(accent)),
+                        1,
+                    )
+                    offset = 0.058
+                write(
+                    key, (x + offset, 0.245, width - offset, 0.12), 23, accent, bold=True, role="Section heading"
+                )
+                if design == "example" and 1 <= value.count("；") <= 3 and "\n" not in value:
+                    value = value.replace("；", "；\n").rstrip()
+                write(value, (x, 0.375, width, 0.32), 22 if len(main) == 3 else 20, ink)
+        write(label, (0.065, 0.72, 0.20, 0.20), 18, accent, bold=True, role="Takeaway label")
+        write(detail, (0.285, 0.72, 0.65, 0.20), 19, ink, bold=len(detail) < 38, role="Takeaway")
         return notes
     if cover:
         write(joined(parts), (0.08, 0.55, 0.82, 0.28), 23, ink, role="Subtitle")

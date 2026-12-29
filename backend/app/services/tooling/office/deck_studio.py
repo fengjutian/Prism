@@ -79,6 +79,7 @@ ELEMENTS = {
     },
 }
 OPTIONS = {
+    "preserve_layout": {"type": "boolean"},
     "auto_split": {"type": "boolean"},
     "variants": {"type": "integer", "minimum": 1, "maximum": 3},
     "brand": PROFILE,

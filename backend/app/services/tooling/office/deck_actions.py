@@ -57,7 +57,6 @@ def _plan(args):
     for i, title in enumerate(titles):
         end = round(60 * minutes * sum(weights[: i + 1]) / sum(weights))
         if not i:
-            layout = "cover-standard"
             brief = f"{occasion} · {audience}"
             prompt = (
                 f"Explain why {topic} matters to {audience}."
@@ -65,11 +64,9 @@ def _plan(args):
                 else f"说明{topic}与{audience}的关系和本次目标。"
             )
         elif i == len(titles) - 1:
-            layout = "summary-standard"
             brief = "Action, owner and deadline" if en else "列出下一步、责任人和时间。"
             prompt = "Confirm decisions and open questions." if en else "确认需要听众决定的事项及待核实信息。"
         else:
-            layout = ("report-standard", "sidebar-inset", "feature-standard")[(i - 1) % 3]
             brief = f"{topic} · {title}"
             prompt = (
                 f"Explain {title} with one verified example for {audience}."
@@ -82,7 +79,6 @@ def _plan(args):
                 "title": title[:256],
                 "text": brief,
                 "notes": prompt,
-                "layout": layout,
                 "design": deck_composition.choose_design(title, i, len(titles)),
                 "seconds": end - elapsed,
                 "image_brief": (
