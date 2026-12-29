@@ -1,5 +1,6 @@
 """Read-only estimates from a declared plan. No model or tool invocation."""
 
+from app.core.tool_scope import permits
 from app.services.agents.collaboration.subagent_quality import classify_subagent_task_risk
 from app.services.agents.delivery.task_review import profile
 from app.services.agents.tools.risk_gate import risk_class
@@ -21,7 +22,7 @@ def simulate(agent, body):
     blockers = []
     steps = []
     for tool in body.tools:
-        bound = not agent.tool_names or tool in agent.tool_names
+        bound = permits(agent, tool)
         steps.append({"tool": tool, "risk": risk_class(tool) or "unclassified", "binding_excluded": not bound})
         if not bound and "tool_not_bound" not in blockers:
             blockers.append("tool_not_bound")

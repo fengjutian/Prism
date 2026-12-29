@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.tool_scope import permits
 from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
@@ -314,7 +315,7 @@ def team_readiness(
         access[agent.id] = [
             tool.name
             for tool in tools
-            if (not agent.tool_names or tool.name in agent.tool_names)
+            if permits(agent, tool.name)
             and policy.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=agent.id == host.id).allowed
         ]
     return {"access": access}

@@ -6,6 +6,7 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.core.tool_scope import permits
 from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
@@ -342,7 +343,7 @@ def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> AppErr
         return AppError(code, f"工具 {tools} 未注册，请检查工具注册配置。", status_code=409, details=details)
     if not tool.enabled:
         return AppError(code, f"工具 {tools} 已停用，请联系管理员启用。", status_code=409, details=details)
-    if agent.tool_names and tools not in agent.tool_names:
+    if not permits(agent, tools):
         return AppError(code, f"当前 Agent 未绑定 {tools}，请检查工具绑定。", status_code=409, details=details)
     if not workspace_tools(tools, workspace_access(db, run), run, agent):
         return AppError(

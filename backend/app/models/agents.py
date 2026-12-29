@@ -77,6 +77,17 @@ class Agent(TenantScoped):
     # 该 Agent 绑定的工具名列表（工具目录 catalog 应用后的结果）。
     # 与 skill_names 同构：按名称引用、缺失即跳过，**刻意不用外键**，
     # 避免删工具就把老 Agent 卡死。与 skill_names 一样不进版本快照。
+    _scope: Mapped[str | None] = mapped_column("tool_scope", String(16), nullable=True)
+    template_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+
+    @property
+    def tool_scope(self) -> str:
+        return self._scope or ("allowlist" if self.tool_names else "all_allowed")
+
+    @tool_scope.setter
+    def tool_scope(self, value: str) -> None:
+        self._scope = value
+
     tool_names: Mapped[list] = mapped_column(JSON, nullable=False, default=list, server_default=text("('[]')"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now_utc, onupdate=now_utc)

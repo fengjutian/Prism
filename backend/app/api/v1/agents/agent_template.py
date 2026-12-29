@@ -28,6 +28,7 @@ from app.schemas.dto import (
     ErrorEnvelope,
     QuickPromptRead,
 )
+from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.catalog import agent_templates, agent_versions
 from app.services.audit.service import AuditService
 
@@ -102,6 +103,7 @@ def get_agent_template(
     template = agent_templates.require_template(slug, locale=locale)
     expert = template.expert
     return AgentTemplateDetailRead(
+        version=snapshot(template)["version"],
         slug=template.slug,
         division=template.division,
         name=template.name,

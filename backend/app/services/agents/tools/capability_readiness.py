@@ -8,6 +8,8 @@ from typing import Literal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.services.tooling.office.dependencies import _dependencies
+from app.core.tool_scope import blockers, permits, scope_of
 from app.models.entities import Agent, Secret, Skill
 from app.services.governance.policy import PolicyEngine
 from app.services.tooling.core.registry import ToolRegistry
@@ -41,12 +43,14 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
     bound_tools = set(agent.tool_names or [])
     enabled_tool_names = {tool.name for tool in enabled_tools}
     unavailable_tools = tuple(sorted(bound_tools - enabled_tool_names))
-    candidates = [tool for tool in enabled_tools if not bound_tools or tool.name in bound_tools]
+    candidates = [tool for tool in enabled_tools if permits(agent, tool.name)]
     engine = PolicyEngine(db)
     available_tools: list[str] = []
     denied_tools: list[str] = []
+    missing = _dependencies(candidates)
     for tool in candidates:
-        target = available_tools if engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed else denied_tools
+        decision = engine.evaluate_tool(agent_id=agent.id, tool=tool)
+        target = denied_tools if blockers(agent, tool, decision, missing.get(tool.name)) else available_tools
         target.append(tool.name)
 
     secret_names = tuple(dict.fromkeys(agent.secret_names or []))
@@ -65,7 +69,7 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
         denied_tools=tuple(denied_tools),
         unavailable_tools=unavailable_tools,
         missing_secrets=missing_secrets,
-        tool_scope="bound" if bound_tools else "all_enabled",
+        tool_scope="bound" if scope_of(agent) != "all_allowed" else "all_enabled",
     )
 
 

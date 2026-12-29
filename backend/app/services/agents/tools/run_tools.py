@@ -6,6 +6,8 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.services.tooling.office.dependencies import _dependencies
+from app.core.tool_scope import blockers, permits
 from app.core.config import settings
 from app.core.logging import log_event
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
@@ -181,20 +183,19 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
     1. **策略**（`PolicyEngine`）——能不能调，是治理问题；
     2. **绑定**（`agents.tool_names`）——用哪些工具，是配置问题。
 
-    ⚠️ `tool_names` 为空 = **不额外限制**（不是「一个工具都不能用」）。
-    绝大多数老 Agent 没绑过任何工具，但它们照常能用全部已启用工具；
-    把空列表解释成「全禁」等于给老 Agent 加一列就把它们全打瞎了。
+    历史记录按原绑定推断范围。显式指定列表为空时不提供工具。
     """
     engine = PolicyEngine(db)
     session = managed.workspace_access(db, run)
-    bound = set(agent.tool_names or [])
     specs: list[dict[str, Any]] = []
-    for tool in ToolRegistry(db).list_enabled():
+    candidates = [tool for tool in ToolRegistry(db).list_enabled() if permits(agent, tool.name)]
+    missing = _dependencies(candidates)
+    for tool in candidates:
         if tool.name in ARTIFACT_TOOL_NAMES:
             # 平台能力，不跟着注册表一起暴露：
             # 只有真的存在旁路结果时才让模型看见它们（见 _expose_artifact_tools）
             continue
-        if bound and tool.name not in bound:
+        if not permits(agent, tool.name):
             # 这个 Agent 没绑这个工具 → 模型连看都看不到它。
             continue
         if not managed.workspace_tools(tool.name, session, run, agent):
@@ -210,7 +211,8 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
             # 目录隔离开了，但该工具的执行路径没有接入隔离（例如执行器未启用时的
             # shell.exec）：不提供给模型，避免它把整轮耗在「调用—被拒」上。
             continue
-        if not engine.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=dispatch).allowed:
+        decision = engine.evaluate_tool(agent_id=agent.id, tool=tool, team_dispatch=dispatch)
+        if blockers(agent, tool, decision, missing.get(tool.name)):
             continue
         description = tool.description or tool.name
         parameters = tool.input_schema or {"type": "object", "additionalProperties": False}

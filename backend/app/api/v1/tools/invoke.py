@@ -7,19 +7,18 @@ HTTP 请求翻译成一次调用，并把产物索引一起返回。
 
 from __future__ import annotations
 
-import shutil
-from importlib.util import find_spec
+import shutil as shutil
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.tool_scope import blockers, permits
 from app.api.contracts import CONFLICT_ERRORS, INVOKE_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
-from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import INVOKE_TOOLS, READ, Principal
@@ -36,19 +35,22 @@ from app.schemas.dto import (
 from app.services.execution.run_analysis import tool_snapshot
 from app.services.governance import abac
 from app.services.governance.policy import PolicyEngine
-from app.services.knowledge_base import ocr
 from app.services.tooling import metadata as tool_metadata
 from app.services.tooling.builtin import scoped
 from app.services.tooling.core.categories import tool_classification
 from app.services.tooling.core.gateway import ToolGateway
 from app.services.tooling.core.offload import ARTIFACT_TOOL_NAMES
-from app.services.tooling.office import local_catalog, secure_archive
+from app.services.tooling.office import local_catalog
+from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.workspace.shell import shell_config
 
 router = APIRouter()
 
 
 class ToolCenterItem(AgentToolRead):
+    bound: bool
+    available: bool
+    blocking_reasons: list[str]
     category: str
     access_kit: str | None = None
     access_kit_size: int = 0
@@ -58,67 +60,7 @@ class ToolCenterItem(AgentToolRead):
     missing_dependencies: list[str]
 
 
-def _dependencies(tools):
-    """Probe only host programs used by the corresponding registered builtins, once per page."""
-    missing = {}
-    checked = {}
-    for tool in tools:
-        if tool.execution_type != "builtin":
-            continue
-        name = tool.name
-        programs = ()
-        if name in local_catalog.quality_catalog.RENDER:
-            checked["Playwright"] = find_spec("playwright") is not None
-            checked["BROWSER_ENABLED"] = settings.browser_enabled
-            programs = ("Playwright", "BROWSER_ENABLED")
-        elif name in local_catalog.ARCHIVES:
-            if "7-Zip" not in checked:
-                try:
-                    secure_archive.binary()
-                    checked["7-Zip"] = True
-                except AppError:
-                    checked["7-Zip"] = False
-            programs = ("7-Zip",)
-        elif name in local_catalog.EXTENSIONS and name.split(".", 1)[0] in {
-            "pdf",
-            "word",
-            "excel",
-            "ppt",
-            "ocr",
-        }:
-            checked["pypdf"] = find_spec("pypdf") is not None
-            checked["Pillow"] = find_spec("PIL") is not None
-            checked["defusedxml"] = find_spec("defusedxml") is not None
-            programs = ("pypdf", "Pillow", "defusedxml")
-        elif name.startswith("video.") and name in local_catalog.TOOLS:
-            programs = ("ffprobe",) if name == "video.info" else ("ffprobe", "ffmpeg")
-        elif name.startswith("audio.") and name in local_catalog.TOOLS:
-            programs = ("ffprobe",) if name == "audio.info" else ("ffprobe", "ffmpeg")
-        elif name == "convert.office_pdf":
-            programs = ("soffice",)
-        elif (
-            name in local_catalog.advanced_catalog.TOOLS or name in local_catalog.pro_catalog.TOOLS
-        ) and name.startswith(("pdf.", "image.", "ocr.")):
-            if name.startswith("ocr.") or name == "pdf.searchable":
-                if "RapidOCR" not in checked:
-                    checked["RapidOCR"] = isinstance(ocr.get_ocr_provider(), ocr.LocalOcrProvider)
-                programs = ("RapidOCR",)
-            if name.startswith("pdf."):
-                checked["PyMuPDF"] = find_spec("pymupdf") is not None
-                programs += ("PyMuPDF",)
-            if name.endswith(".ocr"):
-                if "OCR" not in checked:
-                    checked["OCR"] = bool(ocr.ocr_status()["available"])
-                programs += ("OCR",)
-        elif name.startswith("shell.go."):
-            programs = ("go",)
-        elif name.startswith("shell.rust."):
-            programs = ("cargo",)
-        for executable in programs:
-            if executable not in checked:
-                checked[executable] = bool(shutil.which(executable))
-        missing[name] = [exe for exe in programs if not checked[exe]]
-    return missing
+
 
 
 @router.get("/agents/{agent_id}/replication-preflight")
@@ -164,7 +106,7 @@ def replication_preflight(
                 reason, stage = "工具已停用", "registration"
             elif not decision.allowed:
                 reason, stage = decision.reason, "policy"
-            elif agent.tool_names and name not in agent.tool_names:
+            elif not permits(agent, name):
                 reason, stage = "当前 Agent 未绑定该工具", "binding"
             elif mode in {"ask", "plan"} and not tool.read_only:
                 reason, stage = "当前模式仅允许只读工具", "mode"
@@ -196,7 +138,7 @@ def list_agent_tools(
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
 
     total = count_rows(db, ToolDefinition)
     tools = db.execute(
@@ -220,6 +162,9 @@ def list_agent_tools(
             "requires_approval": bool(tool.requires_approval or tool.approval_flow_id),
             "missing_dependencies": missing.get(tool.name, []),
         }
+        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool) if tool.enabled else None
+        reasons = blockers(agent, tool, decision, missing.get(tool.name, []))
+        metadata.update(bound=permits(agent, tool.name), available=not reasons, blocking_reasons=reasons)
         if not tool.enabled:
             items.append(
                 ToolCenterItem(
@@ -233,7 +178,6 @@ def list_agent_tools(
                 )
             )
             continue
-        decision = engine.evaluate_tool(agent_id=agent_id, tool=tool)
         if decision.approval_flow_id:
             metadata["requires_approval"] = True
         config = shell_config(db, agent_id) if tool.name == "shell.exec" else {}

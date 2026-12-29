@@ -26,6 +26,8 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
+from app.services.tooling.office.dependencies import _dependencies
+from app.core.tool_scope import permits
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
@@ -536,6 +538,14 @@ class ToolGateway:
                     if dispatch and session.workspace_grants is not None:
                         managed.workspace_driver(self._db, run_id, agent_id)
             decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool, team_dispatch=dispatch)
+            requester = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
+            if requester is not None and not permits(requester, tool.name):
+                raise AppError(
+                    ErrorCode.POLICY_DENIED, f"当前 Agent 未绑定 {tool.name}，请检查工具绑定。",
+                    status_code=403, details={"missing_tools": [tool.name]},
+                )
+            if decision.allowed and _dependencies([tool]).get(tool.name):
+                raise AppError(ErrorCode.TOOL_DISABLED, "工具缺少运行依赖。", status_code=409)
             if not decision.allowed:
                 raise AppError(
                     ErrorCode.POLICY_DENIED,
@@ -573,7 +583,7 @@ class ToolGateway:
                         or not access.allowed
                         or access.approval_flow_id
                         or required_tool.approval_flow_id
-                        or (actor.tool_names and required not in actor.tool_names)
+                        or not permits(actor, required)
                         or (offered_tools is not None and required not in offered_tools)
                     ):
                         raise AppError(

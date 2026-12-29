@@ -70,6 +70,12 @@ class QuickPromptRead(BaseModel):
     color: str = ""
 
 
+class TemplateSync(BaseModel):
+    slug: str = Field(max_length=150)
+    locale: Literal["zh", "en"]
+    version: str = Field(max_length=16)
+
+
 class AgentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
@@ -97,6 +103,8 @@ class AgentUpdate(BaseModel):
     # 该 Agent 绑定的工具名列表（工具目录 catalog 应用后的结果）。
     # **空列表 = 不额外限制**——不是「一个工具都不能用」：
     # 老 Agent 没绑过工具，但它们照常能用全部已启用工具。
+    template_sync: TemplateSync | None = None
+    tool_scope: Literal["all_allowed", "allowlist", "none"] | None = None
     tool_names: list[str] | None = Field(default=None, max_length=50)
 
     _check_prompt = field_validator("system_prompt")(_check_system_prompt)
@@ -118,6 +126,7 @@ class AgentUpdate(BaseModel):
             "quick_prompts",
             "semantic_cache_enabled",
             "tool_names",
+            "tool_scope",
             "directory_guard_enabled",
             "local_directory_access",
             "default_knowledge_base_ids",
@@ -151,6 +160,8 @@ class AgentRead(BaseModel):
     persona_code: str | None = None
     # 该 Agent 绑定的工具名列表。空 = 不额外限制。
     tool_names: list[str] = Field(default_factory=list)
+    template_state: dict[str, Any] | None = None
+    tool_scope: Literal["all_allowed", "allowlist", "none"] = "all_allowed"
     # 资源级授权属性：归属人与自由标签
     owner_id: str | None = None
     labels: dict[str, Any] = Field(default_factory=dict)
@@ -208,6 +219,7 @@ class AgentTemplateRead(BaseModel):
 
 
 class AgentTemplateDetailRead(AgentTemplateRead):
+    version: str = ""
     """模板详情，含正文（预览用）。"""
 
     content: str

@@ -43,6 +43,7 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Skill
+from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.catalog.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
 from app.services.governance.secrets import assert_secrets_exist
 from app.services.model_providers.local_catalog import effective_default_model
@@ -362,6 +363,7 @@ def _create_bundled_subagents(db, parent: Agent, bundled: tuple[BundledSubagent,
             skill_names=list(parent.skill_names),
             default_knowledge_base_ids=list(parent.default_knowledge_base_ids),
             secret_names=list(parent.secret_names),
+            tool_scope=parent.tool_scope,
             tool_names=list(parent.tool_names),
             sensitivity_cap=parent.sensitivity_cap,
             directory_guard_enabled=parent.directory_guard_enabled,
@@ -410,6 +412,8 @@ def instantiate_agent(
     final_name = agent_name[:120] if name else _unique_agent_name(db, agent_name)
     agent = Agent(
         name=final_name,
+        template_state=snapshot(template),
+        tool_scope="allowlist" if expert and expert.tools else "all_allowed",
         description=(description if description is not None else template.description)[:2000],
         system_prompt=prompt,
         model=model or effective_default_model(),

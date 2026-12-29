@@ -25,7 +25,7 @@ _DOCUMENTS = (
     ),
     (r"word|docx", ("word.create",)),
     (r"excel|xlsx", ("excel.create",)),
-    (r"powerpoint|pptx?", ("ppt.create",)),
+    (r"powerpoint|pptx?", ("ppt.create", "office.exec")),
 )
 _CREATE = re.compile(
     r"生成|制作|创建|交付|导出|保存为|绘制|输出|\b(?:create|generate|deliver|export|save as)\b", re.I

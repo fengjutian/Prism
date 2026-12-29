@@ -19,7 +19,8 @@ from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, KnowledgeBase
 from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
-from app.services.agents.catalog import agent_versions
+from app.services.agents.catalog import agent_templates, agent_versions
+from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.catalog.default_agent import ensure_default_agent
 from app.services.agents.tools.capability_readiness import inspect_capability_readiness
 from app.services.artifacts.deletion import delete_conversation_artifacts
@@ -244,6 +245,10 @@ def update_agent(
         assert_secrets_exist(db, payload.secret_names or [])
     if "tool_names" in payload.model_fields_set:
         assert_tools_exist(db, payload.tool_names)
+        if payload.tool_scope is None and item.tool_scope != "none":
+            payload.tool_scope = "allowlist" if payload.tool_names else item.tool_scope
+    if payload.tool_scope == "all_allowed":
+        payload.tool_names = []
     # 人设代号：写了就必须是**存在**的人设（否则 422），显式 null 表示清掉人设。
     # 校验在写入前做——不存在的代号不该先进库再报错。
     if "persona_code" in payload.model_fields_set and payload.persona_code is not None:
@@ -257,7 +262,15 @@ def update_agent(
         payload.default_knowledge_base_ids = _default_knowledge_ids(
             db, principal, payload.default_knowledge_base_ids or []
         )
-    for key, value in payload.model_dump(exclude_unset=True, exclude={"refresh_local_directory_grant"}).items():
+    if sync := payload.template_sync:
+        template = agent_templates.require_template(sync.slug, locale=sync.locale)
+        state = snapshot(template)
+        if state["version"] != sync.version:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "模板已更新，请重新检查后再保存。", status_code=409)
+        item.template_state = state
+    for key, value in payload.model_dump(
+        exclude_unset=True, exclude={"refresh_local_directory_grant", "template_sync"}
+    ).items():
         setattr(item, key, value)
     if item.local_directory_access in {"read", "edit"}:
         item.directory_guard_enabled = True
@@ -267,6 +280,7 @@ def update_agent(
     after = agent_versions.snapshot_of(item)
     changed = agent_versions.changed_fields(before, after)
     audit_changed = [*changed, "local_directory_access"] if access_changed else changed
+    audit_changed = [*audit_changed, *sorted(payload.model_fields_set & {"tool_names", "tool_scope", "template_sync"})]
     if grant_refresh:
         audit_changed = [*audit_changed, "local_directory_grant"]
     if knowledge_changed:

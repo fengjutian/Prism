@@ -178,6 +178,8 @@ def apply_catalog(
 
     before = list(agent.tool_names or [])
     agent.tool_names = names
+    if agent.tool_scope != "none":
+        agent.tool_scope = "allowlist"
     db.flush()
     AuditService(db).record(
         action="tool_catalog.apply",

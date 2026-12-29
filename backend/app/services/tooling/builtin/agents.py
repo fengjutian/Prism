@@ -15,6 +15,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.tool_scope import permits
 from app.models.entities import Agent, ToolDefinition
 from app.services.governance.policy import PolicyEngine
 
@@ -140,7 +141,7 @@ def explain_access(db: Session, name: str, agent_id: str | None, offered: list[s
     return {
         **result,
         "enabled": tool.enabled,
-        "binding_allows": not agent or not agent.tool_names or name in agent.tool_names,
+        "binding_allows": not agent or permits(agent, name),
         "directory_guard_enabled": engine.directory_guard_enabled(agent_id),
         "rule_id": rule.rule_id,
         "rule_effect": rule.effect,

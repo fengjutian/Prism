@@ -18,7 +18,9 @@ from app.api.contracts import CONFLICT_ERRORS
 from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
-from app.core.security import READ, WRITE_POLICY, Principal
+from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
+from app.core.errors import AppError, ErrorCode
+from app.services.governance import abac
 from app.db.session import get_db
 from app.models.entities import Agent, AgentToolConfig, PolicyRule, ToolDefinition
 from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead, as_read
@@ -36,6 +38,7 @@ class ToolAccessChange(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tools: list[str] = Field(min_length=1, max_length=500)
     effect: Literal["allow", "deny"]
+    bind: bool = True
 
 
 @router.put("/agents/{agent_id}/tool-access", responses=CONFLICT_ERRORS)
@@ -46,7 +49,7 @@ def change_tool_access(
     db: Session = Depends(get_db),
 ) -> list[str]:
     """Only replace rules owned by the authorization panel. Preserve independent policies."""
-    get_or_404(db, Agent, agent_id, "Agent")
+    agent = get_or_404(db, Agent, agent_id, "Agent")
     names = set(payload.tools) - {"*"}
     tools = db.scalars(
         select(ToolDefinition).where(ToolDefinition.enabled.is_(True), ToolDefinition.name.in_(names))
@@ -82,17 +85,28 @@ def change_tool_access(
             db.flush()
             continue
         changed.append(tool.name)
-    if changed:
+    bound = []
+    if payload.bind and payload.effect == "allow" and agent.tool_scope == "allowlist" and principal.can(WRITE_AGENTS):
+        abac.enforce(db, principal, action="write", resource_type="agent", resource=agent)
+        bound = sorted(
+            tool.name for tool in tools
+            if tool.name not in agent.tool_names and engine.evaluate_tool(agent_id=agent_id, tool=tool).allowed
+        )
+        if bound:
+            if len(agent.tool_names) + len(bound) > 50:
+                raise AppError(ErrorCode.VALIDATION_ERROR, "绑定工具不能超过 50 个，本次授权未保存。", status_code=422)
+            agent.tool_names = [*agent.tool_names, *bound]
+    if changed or bound:
         AuditService(db).record(
             action="policy.batch",
             actor=principal_actor(principal),
             resource=f"agent:{agent_id}",
             decision=payload.effect,
             reason="批量更新工具授权",
-            detail={"agent_id": agent_id, "tools": changed, "effect": payload.effect},
+            detail={"agent_id": agent_id, "tools": changed, "effect": payload.effect, "bound": bound},
         )
         db.commit()
-    return changed
+    return list(dict.fromkeys([*changed, *bound]))
 
 
 class ShellSettings(BaseModel):

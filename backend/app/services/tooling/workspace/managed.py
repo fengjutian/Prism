@@ -21,6 +21,7 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
+from app.core.tool_scope import permits
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
@@ -470,7 +471,7 @@ def check_output_access(db, run_id, offered):
         or tool.requires_approval
         or decision.approval_flow_id
         or tool.approval_flow_id
-        or (agent.tool_names and WRITE not in agent.tool_names)
+        or not permits(agent, WRITE)
         or (offered is not None and WRITE not in offered)
         or not workspace_tools(WRITE, workspace_access(db, run), run, agent)
     ):
