@@ -56,6 +56,8 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from app.services.agents.catalog.tool_packages import PACKAGES
+
 logger = logging.getLogger(__name__)
 
 EXPERTS_FILE_NAME = "experts.json"
@@ -103,6 +105,7 @@ class ExpertMeta:
     task_examples: tuple[str, ...] = ()
     skills: tuple[str, ...] = ()
     tools: tuple[str, ...] = ()
+    tool_packages: tuple[str, ...] = ()
     subagents: tuple[BundledSubagent, ...] = ()
     # 默认专家：会被「添加默认专家」一键装进工作区（见 agent_templates.install_defaults）。
     # 不是所有带元数据的模板都是默认专家——大多数只是「挑出来创建」的模板。
@@ -213,13 +216,18 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
     """解析一个专家的元数据。数据不合法返回 None（跳过这个专家）。"""
     if not isinstance(raw, dict):
         return None
+    packages = _parse_tools(raw.get("tool_packages"))
+    tools = list(_parse_tools(raw.get("tools")))
+    for package in packages:
+        tools.extend(PACKAGES.get(package, ()))
     meta = ExpertMeta(
         slug=slug,
         welcome_message=_as_text(raw.get("welcome_message"), MAX_WELCOME_MESSAGE),
         quick_prompts=_parse_quick_prompts(raw.get("quick_prompts")),
         task_examples=_parse_task_examples(raw.get("task_examples")),
         skills=_parse_skills(raw.get("skills")),
-        tools=_parse_tools(raw.get("tools")),
+        tools=tuple(dict.fromkeys(tools)),
+        tool_packages=packages,
         subagents=_parse_subagents(raw.get("subagents")),
         default_expert=raw.get("default_expert") is True,
     )
@@ -230,6 +238,7 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         or meta.task_examples
         or meta.skills
         or meta.tools
+        or meta.tool_packages
         or meta.subagents
     ):
         return None

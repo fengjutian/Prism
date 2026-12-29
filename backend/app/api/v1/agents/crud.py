@@ -18,8 +18,9 @@ from app.core.errors import AppError, ErrorCode
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, KnowledgeBase
+from app.schemas.agents import ToolSyncPlan
 from app.schemas.dto import AgentCapabilityReadinessRead, AgentCreate, AgentRead, AgentUpdate, Page, as_read
-from app.services.agents.catalog import agent_templates, agent_versions
+from app.services.agents.catalog import agent_templates, agent_versions, tool_sync
 from app.services.agents.catalog.default_agent import ensure_default_agent
 from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.tools.capability_readiness import inspect_capability_readiness
@@ -177,6 +178,18 @@ def get_agent_capability_readiness(
     )
 
 
+@router.post("/agents/{agent_id}/capability-plan", responses=NOT_FOUND_ERRORS)
+def preview_agent_capabilities(
+    agent_id: str,
+    payload: ToolSyncPlan,
+    principal: Principal = Depends(require_permission(READ)),
+    db: Session = Depends(get_db),
+):
+    item = get_or_404(db, Agent, agent_id, "Agent")
+    abac.enforce(db, principal, action="read", resource_type="agent", resource=item)
+    return tool_sync.preview(db, item, payload)
+
+
 @router.get("/agents/{agent_id}/directory-grant", responses=NOT_FOUND_ERRORS)
 def directory_grant_valid(
     agent_id: str,
@@ -265,14 +278,26 @@ def update_agent(
         payload.default_knowledge_base_ids = _default_knowledge_ids(
             db, principal, payload.default_knowledge_base_ids or []
         )
+    if payload.tool_sync:
+        if (payload.tool_scope or item.tool_scope) != "allowlist" or "tool_names" in payload.model_fields_set:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "同步工具包需要指定工具范围，且不能同时覆盖绑定列表。", status_code=422
+            )
+        assert_tools_exist(db, sorted(set(payload.tool_sync.tool_names or []) - set(item.tool_names or [])))
+        tool_sync.apply_sync(db, item, payload.tool_sync)
     if sync := payload.template_sync:
         template = agent_templates.require_template(sync.slug, locale=sync.locale)
         state = snapshot(template)
         if state["version"] != sync.version:
             raise AppError(ErrorCode.VALIDATION_ERROR, "模板已更新，请重新检查后再保存。", status_code=409)
+        previous = (item.template_state or {}).get("tool_sync")
+        if previous:
+            state["tool_sync"] = previous
+        else:
+            state["tool_sync"] = {"managed": (item.template_state or {}).get("baseline", {}).get("tool_names", [])}
         item.template_state = state
     for key, value in payload.model_dump(
-        exclude_unset=True, exclude={"refresh_local_directory_grant", "template_sync"}
+        exclude_unset=True, exclude={"refresh_local_directory_grant", "template_sync", "tool_sync"}
     ).items():
         setattr(item, key, value)
     if item.local_directory_access in {"read", "edit"}:
@@ -285,7 +310,7 @@ def update_agent(
     audit_changed = [*changed, "local_directory_access"] if access_changed else changed
     audit_changed = [
         *audit_changed,
-        *sorted(payload.model_fields_set & {"tool_names", "tool_scope", "template_sync"}),
+        *sorted(payload.model_fields_set & {"tool_names", "tool_scope", "template_sync", "tool_sync"}),
     ]
     if grant_refresh:
         audit_changed = [*audit_changed, "local_directory_grant"]

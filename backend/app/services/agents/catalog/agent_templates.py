@@ -46,6 +46,7 @@ from app.core.tool_bindings import check_binding_count
 from app.models.entities import Agent, Skill
 from app.services.agents.catalog.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
 from app.services.agents.catalog.template_state import snapshot
+from app.services.agents.catalog.tool_packages import PACKAGES
 from app.services.governance.secrets import assert_secrets_exist
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.skills_catalog.skills import assert_skills_exist
@@ -401,6 +402,8 @@ def instantiate_agent(
     """
     expert = template.expert
     if expert:
+        if any(key not in PACKAGES for key in expert.tool_packages):
+            raise AppError(ErrorCode.VALIDATION_ERROR, "模板引用的工具包不存在，请检查模板配置。", status_code=422)
         check_binding_count(expert.tools)
     skills, skipped_skills = _merge_bundled_skills(db, list(skill_names or []), expert.skills if expert else ())
     secrets = list(secret_names or [])

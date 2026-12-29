@@ -18,6 +18,8 @@ def snapshot(template):
             for item in (expert.quick_prompts if expert else [])
         ],
     }
+    if expert and expert.tool_packages:
+        fields["tool_packages"] = list(expert.tool_packages)
     encoded = json.dumps(fields, sort_keys=True).encode()
     return {
         "slug": template.slug,

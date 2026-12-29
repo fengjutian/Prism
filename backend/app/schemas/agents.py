@@ -76,6 +76,19 @@ class TemplateSync(BaseModel):
     version: str = Field(max_length=16)
 
 
+class ToolSyncPlan(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    packages: list[str] | None = Field(default=None, max_length=50)
+    mode: Literal["review", "auto", "pinned"] | None = None
+    excluded: list[str] | None = None
+    tool_names: list[str] | None = None
+    template: TemplateSync | None = None
+
+
+class ToolSync(ToolSyncPlan):
+    revision: str = Field(min_length=16, max_length=64)
+
+
 class AgentUpdate(BaseModel):
     name: str | None = Field(default=None, min_length=1, max_length=120)
     description: str | None = Field(default=None, max_length=2000)
@@ -104,6 +117,7 @@ class AgentUpdate(BaseModel):
     # **空列表 = 不额外限制**——不是「一个工具都不能用」：
     # 老 Agent 没绑过工具，但它们照常能用全部已启用工具。
     template_sync: TemplateSync | None = None
+    tool_sync: ToolSync | None = None
     tool_scope: Literal["all_allowed", "allowlist", "none"] | None = None
     tool_names: list[str] | None = None
 

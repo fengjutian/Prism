@@ -266,7 +266,8 @@ export function AgentEditor({
       };
       const saved = agent
         ? await api.updateAgent(agent.id, {
-            tool_names: values.tool_names,
+            tool_names: values.tool_sync ? undefined : values.tool_names,
+            tool_sync: values.tool_sync,
             tool_scope: values.tool_scope,
             template_sync: values.template_sync,
             welcome_message: values.welcome_message,

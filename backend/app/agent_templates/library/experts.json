@@ -1121,6 +1121,7 @@
         "chart-authoring",
         "office-documents"
       ],
+      "tool_packages": ["office.ppt"],
       "tools": [
         "media.generate_image",
         "ppt.create",

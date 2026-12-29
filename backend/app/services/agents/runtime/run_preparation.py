@@ -24,7 +24,7 @@ from app.models.entities import (
     User,
     now_utc,
 )
-from app.services.agents.catalog import agent_releases
+from app.services.agents.catalog import agent_releases, tool_sync
 from app.services.agents.collaboration.team_runtime import team_profile
 from app.services.agents.models import semantic_cache
 from app.services.agents.runtime.chat_limits import controls, private_turn, unavailable
@@ -424,6 +424,7 @@ async def prepare_run(
     agent = db.get(Agent, conversation.agent_id)
     if agent is None:
         raise AppError(ErrorCode.NOT_FOUND, "Agent not found", status_code=404)
+    tool_sync.refresh_automatic(db,agent)
     resolve_directory(db, agent)
     # 发布 / 灰度：这一轮跑哪一版由发布决定，不由「Agent 表当前值」决定。
     # 同一个 conversation_id always 落在同一条发布上（见 agent_releases.bucket_of）。

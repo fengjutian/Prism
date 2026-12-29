@@ -1,4 +1,9 @@
 {
+  "模板引用的工具包不存在，请检查模板配置。": "The template references an unknown tool package.",
+  "模板或工具包不可用，请重新选择。": "The template or package is unavailable. Choose another one.",
+  "能力配置已变化，请重新检查后再保存。": "Capability settings changed. Review them before saving.",
+  "按已配置的自动同步策略更新工具绑定": "Updated tool bindings according to the automatic sync policy",
+  "同步工具包需要指定工具范围，且不能同时覆盖绑定列表。": "Tool package sync requires allowlist scope and cannot overwrite bindings in the same request.",
   "工具缺少运行依赖。": "Required tool dependencies are missing.",
   "工具绑定数量 {count} 超过上限 {limit}，未保存更改。": "The selected tool count ({count}) exceeds the limit ({limit}). No changes were saved.",
   "模板已更新，请重新检查后再保存。": "The template changed. Check it again before saving.",
