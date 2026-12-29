@@ -21,7 +21,7 @@
 
 1. **注册表**：工具存在且 `enabled=true`；
 2. **策略**：`PolicyEngine` 放行（deny-by-default，命中 allow 规则或属于 `DEFAULT_ALLOWED_TOOLS`）；
-3. **绑定**：`agents.tool_names` 为空 = 不额外限制；非空则只暴露其中列出的；
+3. **绑定**：`tool_scope` 为 `all_allowed` 时不额外限制，`allowlist` 时仅允许列表中的工具，`none` 时禁用工具；
 4. **会话模式**：Ask / Plan 模式只保留 `read_only=true` 的工具。
 
 所以「自动注册」只解决第 1 道闸，**不等于模型看得见**。
