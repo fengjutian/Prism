@@ -27,6 +27,7 @@ from app.services.tooling.office import (
     advanced_local,
     deck_advisor,
     deck_canvas,
+    deck_direction,
     deck_pipeline,
     deck_studio,
     document_inputs,
@@ -130,6 +131,8 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         )
         if name == "ppt.content_reduce":
             return await deck_advisor.summarize(route, args)
+        if name == "ppt.create_deck":
+            args = deck_direction.assign_assets(args)
         fields = local_catalog.TOOLS[name][1].split()
         args, sources = document_inputs.resolve_documents(db, name, args, fields)
         automatic = name == "ppt.create_deck" and "variants" not in args and not args.get("independent")
@@ -173,7 +176,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
                     else ("page_limit" if len(args["slides"]) > 12 else "renderer_unavailable")
                 )
                 metadata.append({"review_status": status})
-            metadata[0]["visual_plan"] = args["visual_plan"]
+            metadata[0].setdefault("visual_plan", args["visual_plan"])
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:

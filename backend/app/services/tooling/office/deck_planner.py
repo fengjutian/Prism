@@ -2,7 +2,7 @@
 
 import re
 
-from app.services.tooling.office import deck_catalog, deck_composition
+from app.services.tooling.office import deck_catalog, deck_composition, deck_direction
 
 
 def theme_for(context):
@@ -77,6 +77,7 @@ def plan(args, *, outline=False):
     theme = args.get("theme") or (
         "business" if args.get("preserve_layout") else theme_for(args["slides"][0]["title"])
     )
+    theme, direction = deck_direction.guidance(args, theme)
     for index, raw in enumerate(args["slides"]):
         slide = dict(raw)
         fixed = next((key for key in ("elements", "visual", "layout") if key in slide), None)
@@ -109,7 +110,14 @@ def plan(args, *, outline=False):
                     and sequence[-2:] == ["columns", "columns"]
                 ):
                     design = "rows"
-            slide["design"] = design
+            if index not in locked and design in ("columns", "comparison", "example") and direction["avoid_cards"]:
+                design = "rows"
+            if not outline and index not in locked and design != "cover":
+                design = deck_direction.compose(slide, design, direction)
+                if "elements" in slide or "visual" in slide:
+                    locked.append(index)
+            if "elements" not in slide and "visual" not in slide:
+                slide["design"] = design
         sequence.append(design)
         slides.append(slide)
     visual = {
@@ -118,5 +126,16 @@ def plan(args, *, outline=False):
         "font": brand.get("font", "Microsoft YaHei"),
         "aspect_ratio": args.get("aspect_ratio", "16:9"),
         "sequence": sequence,
+        "direction": direction,
+        "assets": deck_direction.asset_plan(slides, direction),
     }
-    return {**args, "theme": theme, "slides": slides, "visual_plan": visual, "locked_pages": locked}
+    return {
+        **args,
+        "theme_locked": bool(
+            args.get("theme") or brand.get("palette") or brand.get("style") or brand.get("theme")
+        ),
+        "theme": theme,
+        "slides": slides,
+        "visual_plan": visual,
+        "locked_pages": locked,
+    }

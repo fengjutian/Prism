@@ -1678,30 +1678,41 @@ button.artifact-thumb:hover {
 .run-log-filters {
   display: grid;
   grid-template-columns: minmax(260px, 1.4fr) minmax(210px, 1fr) auto;
-  align-items: end;
-  gap: 12px;
-  padding: 18px 24px;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 24px;
   background: color-mix(in srgb, var(--surface-2) 55%, var(--surface));
   border-bottom: 1px solid var(--line);
 }
 .run-log-filter {
   display: grid;
-  gap: 7px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
   min-width: 0;
 }
-.run-log-filter > span {
+.run-log-filter > span:first-child {
   color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
+.run-log-filter > .ui-input-wrap {
+  height: 30px;
+  padding-inline: 9px;
+  border-radius: 7px;
+}
 .run-log-filter .ui-input {
-  width: 100%;
+  font-size: 13px;
+  font-weight: 400;
 }
 .run-log-filter-actions {
   display: flex;
   gap: 8px;
 }
 .run-log-filter-actions .ui-button {
+  height: 30px;
+  padding-inline: 10px;
+  font-size: 13px;
   gap: 6px;
 }
 .run-log-list-header,

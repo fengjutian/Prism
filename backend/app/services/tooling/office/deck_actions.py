@@ -219,7 +219,12 @@ def run_design(name, args, read, lock, inspect):
             return report
         return "pptx", body, report
     if name == "ppt.extract_theme":
-        return design.extract(deck)
+        extracted = design.extract(deck)
+        profile = {"palette": extracted["palette"]}
+        fonts = [font for font in extracted["fonts"] if 0 < len(font) <= 64 and not font.startswith("+")]
+        if fonts:
+            profile["font"] = fonts[0]
+        return {**extracted, "suggested_profile": profile}
     if name == "ppt.resize":
         design.resize(deck, args["aspect_ratio"])
     elif name in {"ppt.diagram", "ppt.infographic"}:

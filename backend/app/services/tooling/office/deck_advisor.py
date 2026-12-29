@@ -15,7 +15,7 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Preference, Run
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
-from app.services.tooling.office import deck_composition, deck_review, deck_studio
+from app.services.tooling.office import deck_composition, deck_quality, deck_review, deck_studio
 from app.services.usage_reporting.quota import QuotaScope
 
 PROFILE_KEY = "ppt.design.v1"
@@ -147,8 +147,15 @@ async def choose(args, generate, inspect, sheet, route):
     specs = args["slides"]
     if len(specs) > 12:
         raise ValueError
+    directions = []
+    if args.get("directions", 1) > 1:
+        args, directions = await deck_quality.compare(args, generate, inspect, sheet, route, ask)
+        specs = args["slides"]
     options = [deck_studio.candidates(s) if i or len(specs) == 1 else [] for i, s in enumerate(specs)]
     automatic = args.get("automatic", False)
+    if args.get("brand",{}).get("avoid_cards"):
+        options=[[v for v in choices if v["design"] not in ("columns","comparison","example")] for choices in options]
+        options=[choices if len(choices)>1 else [] for choices in options]
     if args.get("auto_redesign"):
         for index in args.get("locked_pages", []):
             options[index] = []
@@ -251,6 +258,14 @@ async def choose(args, generate, inspect, sheet, route):
         for i, winner in enumerate(selected):
             if winner:
                 sequence[i] = trials[winner][3][i]["design"]
+    if "visual_plan" in args:
+        rows = [trials[w][3][i] for i, w in enumerate(selected)]
+        body, report, repairs = await deck_quality.repair(
+            body, report, rows, args.get("locked_pages", []), inspect
+        )
+        report.update(visual_plan=args["visual_plan"], directions=directions, repairs=repairs)
+        if route:
+            report["deck_review"] = await deck_quality.overview(body, len(specs), sheet, ask, route)
     report.update(
         variants=[t[3] for t in trials],
         selected=selected,

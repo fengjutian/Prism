@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from app.services.tooling.office import deck_catalog, deck_composition, deck_planner, deck_visuals
+from app.services.tooling.office import deck_catalog, deck_composition, deck_direction, deck_planner, deck_visuals
 
 TOOLS = {
     "ppt.icon_library": ("按中文类别或英文图标名检索本地图标", "", True),
@@ -18,6 +18,7 @@ PROFILE = {
     "type": "object",
     "additionalProperties": False,
     "properties": {
+        **deck_direction.DIRECTION,
         "theme": deck_catalog.THEME,
         "font": deck_catalog.string(64),
         "footer": deck_catalog.string(100),
@@ -79,6 +80,7 @@ ELEMENTS = {
     },
 }
 OPTIONS = {
+    "directions": {"type": "integer", "minimum": 1, "maximum": 3},
     "preserve_layout": {"type": "boolean"},
     "auto_split": {"type": "boolean"},
     "variants": {"type": "integer", "minimum": 1, "maximum": 3},
