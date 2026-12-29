@@ -58,6 +58,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/{agent_id}/capability-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Preview Agent Capabilities */
+        post: operations["preview_agent_capabilities_api_v1_agents__agent_id__capability_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/agents/{agent_id}/directory-grant": {
         parameters: {
             query?: never;
@@ -9651,6 +9668,10 @@ export interface components {
             refresh_local_directory_grant: boolean;
             /** Persona Code */
             persona_code?: string | null;
+            template_sync?: components["schemas"]["TemplateSync"] | null;
+            tool_sync?: components["schemas"]["ToolSync"] | null;
+            /** Tool Scope */
+            tool_scope?: ("all_allowed" | "allowlist" | "none") | null;
             /** Tool Names */
             tool_names?: string[] | null;
         };
@@ -17870,6 +17891,32 @@ export interface components {
              */
             updated_at: string;
         };
+        /** ToolSync */
+        ToolSync: {
+            /** Packages */
+            packages?: string[] | null;
+            /** Mode */
+            mode?: ("review" | "auto" | "pinned") | null;
+            /** Excluded */
+            excluded?: string[] | null;
+            /** Tool Names */
+            tool_names?: string[] | null;
+            template?: components["schemas"]["TemplateSync"] | null;
+            /** Revision */
+            revision: string;
+        };
+        /** ToolSyncPlan */
+        ToolSyncPlan: {
+            /** Packages */
+            packages?: string[] | null;
+            /** Mode */
+            mode?: ("review" | "auto" | "pinned") | null;
+            /** Excluded */
+            excluded?: string[] | null;
+            /** Tool Names */
+            tool_names?: string[] | null;
+            template?: components["schemas"]["TemplateSync"] | null;
+        };
         /** ToolUpdate */
         ToolUpdate: {
             /** Description */
@@ -19076,6 +19123,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AgentCapabilityReadinessRead"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    preview_agent_capabilities_api_v1_agents__agent_id__capability_plan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                agent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolSyncPlan"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description 资源不存在 */

@@ -1,11 +1,16 @@
 import {useState} from "react";
 import {Alert, Button, FormItem, Inline, Select, Text} from "@prism/ui";
 import {api} from "../../api";
+import {ApiError} from "../../client/transport";
 import {tr} from "../../preferences/translator";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Agent, AgentTemplateDetail, AgentTool} from "../../types";
 
+import {ToolDiagnostics} from "./ToolDiagnostics";
+import {getPlan, type PlanInput, type SyncRequest, type ToolPlan} from "./toolPlan";
+
 export interface CapabilityPatch {
+  tool_sync?: SyncRequest;
   tool_scope?: Agent["tool_scope"];
   tool_names?: string[];
   template_sync?: {slug: string; locale: string; version: string};
@@ -35,7 +40,12 @@ async function inspect(agent: Agent): Promise<Check> {
   }
   const [page, template] = await Promise.all([
     api.agentTools(agent.id),
-    slug ? api.agentTemplate(slug, locale) : undefined,
+    slug
+      ? api.agentTemplate(slug, locale).catch((e: unknown) => {
+          if (e instanceof ApiError && e.status === 404) return undefined;
+          throw e;
+        })
+      : undefined,
   ]);
   if (page.items.length !== page.total) throw new Error(tr("工具列表不完整，请重试。"));
   const skills: string[] = [];
@@ -95,12 +105,43 @@ export function AgentCapabilities({
   disabled: boolean;
 }) {
   const {t} = usePreferences();
-  const [check, setCheck] = useState<Check>();
+  const [check, setCheck] = useState<Check & {saved: Agent; plan: ToolPlan; input: PlanInput}>();
+  const [generation, reset] = useState(0);
   const [loading, setLoading] = useState(false);
-  async function refresh() {
+  const [result, setResult] = useState("");
+  async function refresh(grants: string[] = []) {
+    setResult("");
     setLoading(true);
     try {
-      setCheck(await inspect(agent));
+      const saved = await api.agent(agent.id);
+      const data = await inspect(saved);
+      const item = data.template;
+      const input: PlanInput =
+        !saved.template_state?.slug && item?.version
+          ? {template: {slug: item.slug, locale: item.locale, version: item.version}}
+          : {};
+      const plan = await getPlan(agent.id, input);
+      setCheck({...data, saved, plan, input});
+      if (grants.length) {
+        const unresolved = grants.filter(
+          (name) =>
+            !data.tools.some(
+              (tool) =>
+                tool.name === name &&
+                tool.allowed &&
+                !tool.policy_blocked &&
+                (saved.tool_scope === "all_allowed" || saved.tool_names?.includes(name)),
+            ),
+        );
+        setResult(
+          t(
+            "授权并绑定成功 {0} 项，仍受限或未绑定：{1}",
+            String(grants.length - unresolved.length),
+            unresolved.join("、") || "—",
+          ),
+        );
+      }
+      reset((v) => v + 1);
     } catch (error) {
       setCheck(undefined);
       onError(error);
@@ -108,15 +149,15 @@ export function AgentCapabilities({
       setLoading(false);
     }
   }
-  const {scope, bound, add, missing, denied, unavailable, extras, inactive} = capabilityPlan(
-    agent,
+  const {scope, bound, missing, denied, unavailable, extras, inactive} = capabilityPlan(
+    check?.saved ?? agent,
     draft,
     check ?? {tools: [], skills: []},
   );
   const template = check?.template;
   const baseline = agent.template_state?.baseline;
   const updated = draft.template_sync?.version ?? agent.template_state?.version;
-  const next = bound.filter((name) => !missing.includes(name)).concat(add);
+
   const modified =
     draft.system_prompt !== baseline?.system_prompt && draft.system_prompt !== template?.content;
   function loadTemplate(item: AgentTemplateDetail) {
@@ -127,8 +168,11 @@ export function AgentCapabilities({
     if (!modified) patch.system_prompt = item.content;
     if (baseline) {
       if (draft.description === baseline.description) patch.description = item.description;
-      if (agent.welcome_message === baseline.welcome_message) patch.welcome_message = item.welcome_message;
-      if (JSON.stringify(agent.quick_prompts) === JSON.stringify(baseline.quick_prompts))
+      if ((draft.welcome_message ?? agent.welcome_message) === baseline.welcome_message)
+        patch.welcome_message = item.welcome_message;
+      if (
+        JSON.stringify(draft.quick_prompts ?? agent.quick_prompts) === JSON.stringify(baseline.quick_prompts)
+      )
         patch.quick_prompts = item.quick_prompts;
     }
     apply(patch);
@@ -136,7 +180,12 @@ export function AgentCapabilities({
   return (
     <section>
       <Inline wrap>
-        <Button size="small" loading={loading} disabled={disabled} onClick={() => void refresh()}>
+        <Button
+          size="small"
+          loading={loading}
+          disabled={disabled || !!draft.tool_sync}
+          onClick={() => void refresh()}
+        >
           {t("检查能力与模板")}
         </Button>
         <Text type="secondary">
@@ -155,8 +204,9 @@ export function AgentCapabilities({
               value={scope}
               onChange={(value) =>
                 apply({
+                  tool_sync: undefined,
                   tool_scope: value as Agent["tool_scope"],
-                  tool_names: value === "all_allowed" ? [] : draft.tool_names,
+                  tool_names: value === "all_allowed" ? [] : draft.tool_sync ? undefined : draft.tool_names,
                 })
               }
               options={[
@@ -171,7 +221,7 @@ export function AgentCapabilities({
               <Select
                 mode="multiple"
                 allowClear
-                disabled={disabled}
+                disabled={disabled || !!draft.tool_sync}
                 value={bound}
                 onChange={(value) => apply({tool_names: (value as string[]) ?? []})}
                 options={[...new Set([...bound, ...check.tools.map((tool) => tool.name)])].map((value) => ({
@@ -198,19 +248,22 @@ export function AgentCapabilities({
           {!!denied.length && <Text>{t("未授权或缺少依赖：{0}", denied.join("、"))}</Text>}
           {!!inactive.length && <Text>{t("技能未安装或已停用：{0}", inactive.join("、"))}</Text>}
           {!!missing.length && <Text>{t("绑定列表含未注册工具：{0}", missing.join("、"))}</Text>}
-          {!!add.length && <Text>{t("可补齐：{0}", add.join("、"))}</Text>}
+          {result && <Text>{result}</Text>}
+          <ToolDiagnostics
+            key={generation}
+            agent={check.saved}
+            tools={check.tools}
+            initial={check.plan}
+            input={check.input}
+            draft={draft}
+            apply={apply}
+            reload={refresh}
+            onError={onError}
+            disabled={disabled || loading}
+          />
           {!!extras.length && <Text>{t("可添加技能：{0}", extras.join("、"))}</Text>}
           {template && modified && <Text>{t("现有提示词与模板不同，更新时将保留。")}</Text>}
           <Inline wrap>
-            {!!add.length && (
-              <Button
-                size="small"
-                disabled={disabled || next.length > 50}
-                onClick={() => apply({tool_names: next})}
-              >
-                {missing.length ? t("移除未注册项并补齐工具") : t("补齐工具到草稿")}
-              </Button>
-            )}
             {!!extras.length && (
               <Button
                 size="small"
