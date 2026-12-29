@@ -12,6 +12,11 @@ depends_on = None
 
 def upgrade() -> None:
     op.add_column("agents", sa.Column("source", sa.String(16), nullable=False, server_default="standard"))
+    context = op.get_context()
+    if context.as_sql:
+        # 离线（`--sql`）模式没有可查询的连接：这里只该产出 DDL。
+        # 来源回填依赖 Python 侧比对，留给在线迁移执行。
+        return
     agents = sa.table("agents", sa.column("id"), sa.column("name"), sa.column("source"))
     db = op.get_bind()
     # Check case in Python because SQLite LIKE and some MySQL collations ignore case.
