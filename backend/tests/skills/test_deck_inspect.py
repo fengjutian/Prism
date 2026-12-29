@@ -48,3 +48,23 @@ def test_inspect_deck_reports_over_budget_pages(tmp_path: Path):
     assert result["slide_count"] == 1
     assert 1 in result["over_budget_pages"]
     assert result["pages"][0]["bullet_count"] == 7
+
+
+def test_inspect_deck_separates_missing_notes_from_table_limits(tmp_path: Path):
+    pptx = pytest.importorskip("pptx")
+    deck = pptx.Presentation()
+    for rows, cols, notes in [(8, 6, "  "), (9, 6, "关键结论"), (8, 7, None)]:
+        slide = deck.slides.add_slide(deck.slide_layouts[5])
+        slide.shapes.add_table(rows, cols, 0, 0, deck.slide_width, deck.slide_height)
+        if notes is not None:
+            slide.notes_slide.notes_text_frame.text = notes
+    path = tmp_path / "tables.pptx"
+    deck.save(path)
+
+    result = _load().inspect_deck(path)
+
+    assert result["missing_notes_pages"] == [1, 3]
+    assert result["over_budget_pages"] == [2, 3]
+    assert result["pages"][1]["notes_chars"] == 4
+    assert result["pages"][1]["problems"] == ["table_rows>8"]
+    assert result["pages"][2]["problems"] == ["table_columns>6"]

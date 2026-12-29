@@ -14,6 +14,8 @@ from pptx.enum.shapes import PP_PLACEHOLDER
 MAX_TITLE_CHARS = 20
 MAX_BULLETS = 5
 MAX_BULLET_CHARS = 25
+MAX_TABLE_ROWS = 8
+MAX_TABLE_COLUMNS = 6
 DEFAULT_MIN_SLIDES = 8
 DEFAULT_MAX_SLIDES = 12
 
@@ -24,12 +26,19 @@ def inspect_deck(path: Path) -> dict:
     for index, slide in enumerate(presentation.slides, start=1):
         title = ""
         bullets: list[str] = []
+        problems: list[str] = []
+        notes = slide.notes_slide.notes_text_frame if slide.has_notes_slide else None
+        notes_chars = len(notes.text.strip()) if notes is not None else 0
         has_chart = has_table = has_picture = False
         for shape in slide.shapes:
             if getattr(shape, "has_chart", False):
                 has_chart = True
             if getattr(shape, "has_table", False):
                 has_table = True
+                if len(shape.table.rows) > MAX_TABLE_ROWS:
+                    problems.append(f"table_rows>{MAX_TABLE_ROWS}")
+                if len(shape.table.columns) > MAX_TABLE_COLUMNS:
+                    problems.append(f"table_columns>{MAX_TABLE_COLUMNS}")
             if getattr(shape, "shape_type", None) == 13:
                 has_picture = True
             if not getattr(shape, "has_text_frame", False):
@@ -51,7 +60,6 @@ def inspect_deck(path: Path) -> dict:
                     title = text
                 else:
                     bullets.append(text)
-        problems: list[str] = []
         if len(title) > MAX_TITLE_CHARS:
             problems.append(f"title>{MAX_TITLE_CHARS}")
         if len(bullets) > MAX_BULLETS:
@@ -62,6 +70,7 @@ def inspect_deck(path: Path) -> dict:
             {
                 "index": index,
                 "title": title,
+                "notes_chars": notes_chars,
                 "bullet_count": len(bullets),
                 "has_chart": has_chart,
                 "has_table": has_table,
@@ -74,6 +83,7 @@ def inspect_deck(path: Path) -> dict:
         "slide_count": len(pages),
         "within_page_budget": DEFAULT_MIN_SLIDES <= len(pages) <= DEFAULT_MAX_SLIDES,
         "over_budget_pages": over_budget_pages,
+        "missing_notes_pages": [page["index"] for page in pages if not page["notes_chars"]],
         "pages": pages,
     }
     return result

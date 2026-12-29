@@ -10,13 +10,13 @@ description: Build a 16:9 PowerPoint deck from a corporate master — outline fi
 ## 一、先定大纲，再填页面
 
 ```text
-1. 问清三件事（一句话问完）：给谁看、讲多久、几页
-2. 输出大纲：每页一行「标题 + 这一页要说的那句话」
-3. 用户确认页数后一次性生成（PPT 文字量小，通常一次调用装得下）
-4. 渲染关键页 → 看图 → 修正 → 交付
+1. 先读材料，提取受众、目标、时长、页数和模板。只集中询问会改变结论或阻碍制作的缺失信息。
+2. 新建时先规划每页的结论、证据和画面。用户只要大纲或要求先审稿时，展示逐页计划并停在约定阶段。
+3. 用户要成品且材料足够时直接制作。修改已有文件时先检查原稿，只改指定范围，另存副本。
+4. 重开文件 → 检查内容 → 有条件时渲染关键页 → 修正并复查 → 交付
 ```
 
-页数默认 8–12。超过 15 页要说明为什么（否则一定是内容没收敛）。
+页数优先遵循用户要求。没有指定时按内容和时长安排，常规汇报参考 8–12 页。
 **大纲里每页只能有一个论点**——两个论点就是两页。
 
 ## 二、母版：只用占位符，不用绝对坐标
@@ -27,7 +27,7 @@ description: Build a 16:9 PowerPoint deck from a corporate master — outline fi
 {{PPTX_TEMPLATE_CORP_16X9_PATH}}     16:9、中文字体、企业配色、页脚
 ```
 
-版式索引（**只允许这四个**，其余索引在不同母版里不一致）：
+以下索引仅适用于内置母版。用户提供母版或原稿时，保留其尺寸和主题，先检查实际版式和占位符，再按用途选择。不要对原稿执行下方的尺寸重设。
 
 | 索引 | 版式名 | 用途 | 用法 |
 | --- | --- | --- | --- |
@@ -77,7 +77,9 @@ for i, slide in enumerate(deck.slides, 1):
         print(f"page {i}: title too long ({len(title)})")
 ```
 
-也可以直接跑平台自检脚本，输出 JSON（含 `over_budget_pages`）：
+生成后优先运行平台自检脚本。根据 `over_budget_pages` 和逐页 `problems` 检查标题、要点及表格。
+按 `missing_notes_pages` 补齐应有的讲稿，用 `notes_chars` 复核篇幅。旧版脚本缺字段时用 python-pptx 读取备注和表格行列数。
+默认页数提示 `within_page_budget` 仅供参考。局部编辑只修订授权范围内的问题。
 
 ```sh
 python3 {{DECK_INSPECTION_SCRIPT}} /workspace/output/deck.pptx
@@ -127,8 +129,7 @@ slide.notes_slide.notes_text_frame.text = "这一页回答'为什么现在做'�
 
 ## 七、交付
 
-- 交付 `pptx` 产物；**另外把封面页 PNG 也写进 `/workspace/output/`** 并交付，
-  用户不用下载就能看到成品长什么样。
+- 交付已校验的 `pptx`。渲染成功时附封面 PNG，渲染不可用时明确说明，仍交付通过文件校验的成品。
 - 用 `send_file_to_user` 交付，回复里给下载链接 + 一句话说明（页数、讲稿是否附上、
   核过哪几页）。
 - 回复里不要贴整份大纲正文，摘要即可。
