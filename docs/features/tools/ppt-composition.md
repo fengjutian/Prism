@@ -1,5 +1,29 @@
 # PPT 多元素排版
 
+## 第五至九阶段的调用方式
+
+- `ppt.content_reduce` 接收 text、max_points，返回原文摘句和完整 notes。数字、风险和限制可能使结果超出目标条数，检查 exceeds_target。设置 independent=true 可请求独立模型摘句。
+- `ppt.create_deck` 默认不拆页。auto_split=true 按文字长度和块数分页，保护指定的 cover、visual 和 elements 页。需要固定页数时先提炼内容。自由排版仍填 title 和 text，可将 text 设为空字符串。每个元素 box 依次为相对页面的左、上、宽、高，最多 20 个，不能重叠，纵向范围 0.20 到 0.94。
+- `ppt.icon_library` 支持 query、offset、limit。更新 Lucide 依赖后在仓库根运行 `node scripts/build_ppt_icons.mjs`。插图用授权的 `media.generate_image` 生成后引用，素材别名通过 brand.assets 映射到图片产物 ID。读取时重新校验权限。
+- `ppt.layout_candidates` 仅预估版式。create_deck 传 variants=2 或 3 会通过 LibreOffice 实际渲染，限拆页后 12 页以内。封面和固定图文布局不参与换版。validation.selected 按页返回从 0 起的方案编号，技术评分下降或出现新阻断问题时回退。
+- 以租户 ID 为键配置环境变量 `PPT_REVIEW_MODELS='{"default":"vision-route"}'`，值为有视觉能力且区别于执行模型的路由。independent=true 会将预览图或摘句原文提交给该模型，遵守租户的数据使用要求。未指定 variants 时尝试为低分、存在阻断或建议修改的页面重新选版。未配置时仅做技术和适配度评分。候选评审不替代最终文件验收。
+- `ppt.save_design` 写入当前用户的完整 profile，需审批。字段包括 theme、palette（背景、正文、强调色，六位十六进制，不带井号）、font、footer、logo_artifact_id、preferred_design、assets。用 `ppt.design_memory` 读取，传 forget=true 给保存工具可删除。create_deck 通过 use_memory=true 启用，brand 可单次覆盖。这是个人偏好，未设置全组织强制策略。
+
+示例
+
+```json
+{
+  "brand": {"palette":["F7F8FA","122241","146B63"]},
+  "slides": [{
+    "title":"核对会议纪要","text":"","notes":"先核对负责人和日期。",
+    "elements":[
+      {"kind":"icon","icon":"shield","box":[0.08,0.34,0.14,0.24]},
+      {"kind":"text","text":"逐项确认负责人和截止日期","size":26,"box":[0.26,0.35,0.66,0.22]}
+    ]
+  }]
+}
+```
+
 ## 创建与兼容
 
 先用 `ppt.storyboard` 传入 topic、points、audience、occasion 和 minutes。返回的 design_plan 包含建议主题、色板、比例、字号和逐页设计。可以用 theme 覆盖场景推荐。规划里的 text 和 notes 是草案，交付前需要根据材料写出实际内容。
