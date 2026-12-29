@@ -74,7 +74,7 @@ def chart_kind(categories):
     return "bar" if len(categories) > 6 or max(map(len, categories)) > 7 else "column"
 
 
-def _chart(deck, slide, visual, theme, *, box=(0.075, 0.25, 0.85, 0.65)):
+def _chart(deck, slide, visual, theme, *, brand=None, box=(0.075, 0.25, 0.85, 0.65)):
     categories = visual["categories"]
     kind = visual["kind"]
     if kind == "auto":
@@ -91,7 +91,7 @@ def _chart(deck, slide, visual, theme, *, box=(0.075, 0.25, 0.85, 0.65)):
             raise ValueError
         data.add_series(series["name"], values)
     chart = slide.shapes.add_chart(CHARTS[kind], *design.rect(deck, box), data).chart
-    _, ink, accent = design.palette({"theme": theme})
+    _, ink, accent = design.palette({"theme": theme, **(brand or {})})
     chart.font.color.rgb = ink
     chart.font.size = Pt(15)
     chart.font.name = "Microsoft YaHei"
@@ -149,7 +149,7 @@ def _picture(deck, slide, visual, read, spec, ink):
             pic.crop_top = pic.crop_bottom = (1 - ratio) / 2
 
 
-def visual_slide(deck, slide, spec, theme, read):
+def visual_slide(deck, slide, spec, theme, read, brand=None):
     visual = spec["visual"]
     kind = visual["kind"]
     _, ink, accent = design.palette({"theme": theme})
@@ -188,5 +188,5 @@ def visual_slide(deck, slide, spec, theme, read):
                 p.font.color.rgb = ink
                 p.alignment = PP_ALIGN.CENTER
     else:
-        _chart(deck, slide, visual, theme)
+        _chart(deck, slide, visual, theme, brand=brand)
     return "\n\n".join(filter(None, [spec.get("notes"), spec["text"] if kind != "image" else ""]))

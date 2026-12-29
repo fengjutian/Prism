@@ -171,13 +171,17 @@ def paginate(args):
             continue
         size = 2 if spec.get("design") in ("comparison", "example") else 3
         count = (len(groups) + size - 1) // size
+        width, extra = divmod(len(groups), count)
+        start = 0
         for i in range(count):
-            page = {**spec, "blocks": groups[i * size : (i + 1) * size], "condense": False}
+            end = start + width + int(i < extra)
+            page = {**spec, "blocks": groups[start:end], "condense": False}
             if count > 1:
                 page["title"] = f"{spec['title']} ({i + 1}/{count})"
                 page["design"] = "rows" if size == 3 else spec["design"]
                 if i:
                     page.pop("notes", None)
+            start = end
             out.append(page)
     if len(out) > 100:
         raise ValueError
@@ -188,7 +192,14 @@ def paginate(args):
 def candidates(spec):
     blocks = spec.get("blocks") or [{"body": s} for s in spec["text"].splitlines() if s.strip()]
     n = len(blocks)
-    if n < 2 or n > 6 or "visual" in spec or "elements" in spec or spec.get("design") == "cover":
+    if (
+        "layout" in spec
+        or n < 2
+        or n > 6
+        or "visual" in spec
+        or "elements" in spec
+        or spec.get("design") == "cover"
+    ):
         return []
     preferred = spec.get("design", "auto")
     if preferred == "auto":

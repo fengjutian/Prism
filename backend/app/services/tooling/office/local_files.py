@@ -133,7 +133,12 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         args, sources = document_inputs.resolve_documents(db, name, args, fields)
         if name == "ppt.create_deck" and (args.get("variants", 1) > 1 or args.get("independent")):
             args = deck_studio.paginate(args)
-            args = {**args, "auto_split": False, "variants": args.get("variants", 2)}
+            args = {
+                **args,
+                "auto_split": False,
+                "variants": args.get("variants", 2),
+                "auto_redesign": "variants" not in args,
+            }
 
             def generate(options):
                 return process(name, options, grant, sources=sources)
@@ -188,7 +193,8 @@ async def execute(db, invocation_id, run_id, name, args, grant):
     if metadata:
         output["review_request" if name == "ppt.ai_review" else "validation"] = metadata[0]
     if name == "ppt.ai_review":
-        output.update(artifacts=[{"artifact_id": rows[0].id, "path": filename}], review_status="awaiting_vision")
+        status = metadata[0].get("independent", {}).get("status", "awaiting_vision")
+        output.update(artifacts=[{"artifact_id": rows[0].id, "path": filename}], review_status=status)
     source_ref = args.get("baseline" if name == "ppt.chart_from_excel" else "path", "")
     if ext == "pptx" and name.startswith("ppt.") and source_ref.startswith("artifact:"):
         output["source_artifact_id"] = source_ref.removeprefix("artifact:").partition(".")[0]

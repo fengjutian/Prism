@@ -58,7 +58,11 @@ def lookup(args):
 def glyph(name, color):
     if name not in icons() or not re.fullmatch("[0-9a-fA-F]{6}", color):
         raise ValueError
-    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24" fill="none" stroke="#{color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">{icons()[name]}</svg>'
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 24 24" fill="none" '
+        f'stroke="#{color}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'
+        f"{icons()[name]}</svg>"
+    )
     with pymupdf.open(stream=svg.encode(), filetype="svg") as doc:
         return doc[0].get_pixmap(alpha=True).tobytes("png")
 
@@ -95,7 +99,7 @@ def canvas(deck, slide, spec, args, read):
     placeholder = slide.placeholders[1]._element
     placeholder.getparent().remove(placeholder)
     design.locate(deck, slide.shapes.title, (0.05, 0.06, 0.90, 0.13))
-    _, ink, accent = design.palette(args)
+    _, ink, accent = design.palette({**args, **args.get("brand", {})})
     boxes = []
     for e in spec["elements"]:
         x, y, w, h = e["box"]
@@ -125,7 +129,9 @@ def canvas(deck, slide, spec, args, read):
             if v["kind"] == "image":
                 _place(slide, bounds, *image_bytes(read(v["picture"])), v.get("fit") == "cover")
             else:
-                deck_visuals._chart(deck, slide, v, args.get("theme", "business"), box=e["box"])
+                deck_visuals._chart(
+                    deck, slide, v, args.get("theme", "business"), box=e["box"], brand=args.get("brand")
+                )
     return "\n\n".join(filter(None, [spec.get("notes"), spec["text"]]))
 
 

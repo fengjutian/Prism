@@ -14,7 +14,7 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Preference, Run
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
-from app.services.tooling.office import deck_review, deck_studio
+from app.services.tooling.office import deck_composition, deck_review, deck_studio
 from app.services.usage_reporting.quota import QuotaScope
 
 PROFILE_KEY = "ppt.design.v1"
@@ -47,7 +47,7 @@ def profile(db, args, *, write=False):
 def personal_settings(db, args):
     saved = profile(db, {})["profile"] if args.get("use_memory") else {}
     brand = {**saved, **args.get("brand", {})}
-    return {**args, "brand": brand, "theme": args.get("theme", brand.get("theme", "business"))}
+    return {**({"theme": brand["theme"]} if "theme" in brand else {}), **args, "brand": brand}
 
 
 def connection(db, run_id):
@@ -100,10 +100,11 @@ async def summarize(route, args):
         return {**fallback, "independent_status": "not_configured"}
     result = await ask(
         route,
-        'Select the most important complete source sentences verbatim, preserving qualifications. Return {"points":[...]} in the original language.',
+        "Select the most important complete source sentences verbatim, preserving qualifications. "
+        'Return {"points":[...]} in the original language.',
         {"source": text, "limit": limit},
     )
-    points = result["points"]
+    points = result.get("points") if isinstance(result, dict) else None
     if (
         not isinstance(points, list)
         or not 1 <= len(points) <= limit
@@ -125,7 +126,9 @@ async def grade(route, png, request):
         return {"status": "not_configured"}
     result = await ask(
         route,
-        'Evaluate only attached PAGE numbers using the given rubric maxima. Return {"reviews":[{"page":1,"scores":{...},"action":"none","reason":"..."}]}. Use an allowed action; use none only for satisfactory pages.',
+        "Evaluate only attached PAGE numbers using the given rubric maxima. "
+        'Return {"reviews":[{"page":1,"scores":{...},"action":"none","reason":"..."}]}. '
+        "Use an allowed action; use none only for satisfactory pages.",
         request,
         png,
     )
@@ -144,26 +147,38 @@ async def choose(args, generate, inspect, sheet, route):
     if len(specs) > 12:
         raise ValueError
     options = [deck_studio.candidates(s) if i or len(specs) == 1 else [] for i, s in enumerate(specs)]
+    initial = []
+    for i, spec in enumerate(specs):
+        base = {**spec, "condense": spec.get("condense", False)}
+        if i and base.get("design", "auto") == "auto":
+            base["design"] = args.get("brand", {}).get("preferred_design", "auto")
+        initial.append(
+            deck_composition.prepare_slide(base, i, len(specs))[0] if options[i] else spec.get("design", "auto")
+        )
     trials = []
     for k in range(count):
         attempt = deepcopy(args)
-        for s, choices in zip(attempt["slides"], options, strict=True):
+        for s, choices, first in zip(attempt["slides"], options, initial, strict=True):
+            if choices:
+                s.setdefault("condense", False)
             if choices and k:
-                alternatives = [v["design"] for v in choices if v["design"] != s.get("design")]
-                s.update(design=alternatives[(k - 1) % len(alternatives)], condense=False)
+                alternatives = [v["design"] for v in choices if v["design"] != first]
+                s.update(design=alternatives[(k - 1) % len(alternatives)])
         _, body = await asyncio.to_thread(generate, attempt)
         result = await asyncio.to_thread(inspect, body)
         scores = {}
+        actions = {}
         if route:
             for start in range(1, len(specs) + 1, 6):
                 pages = list(range(start, min(start + 6, len(specs) + 1)))
                 png = await asyncio.to_thread(sheet, body, pages)
                 response = await grade(route, png, deck_review.review_request(body, pages, len(specs)))
                 for r in response["reviews"]:
+                    actions[r["page"]] = r["action"]
                     scores[r["page"]] = sum(r["scores"].values())
         rows = []
         for i, (s, page) in enumerate(zip(attempt["slides"], result["pages"], strict=True)):
-            design = s.get("design", "auto")
+            design = s.get("design", "auto") if k else initial[i]
             fit = next((v["fit"] for v in options[i] if v["design"] == design), 85)
             value = scores.get(i + 1, fit)
             rows.append(
@@ -171,12 +186,17 @@ async def choose(args, generate, inspect, sheet, route):
                     "design": design,
                     "technical": page["score"],
                     "visual": scores.get(i + 1),
+                    "action": actions.get(i + 1),
                     "fit": fit,
                     "score": round(0.5 * page["score"] + 0.5 * value, 1),
                     "blocked": bool(deck_review._issues(page)),
                 }
             )
         trials.append((attempt, body, result, rows))
+        if route and not k and args.get("auto_redesign"):
+            for i, row in enumerate(rows):
+                if row["visual"] >= 85 and row["action"] == "none" and not row["blocked"]:
+                    options[i] = []
         if not any(options):
             break
     selected = []
@@ -200,6 +220,7 @@ async def choose(args, generate, inspect, sheet, route):
     report.update(
         variants=[t[3] for t in trials],
         selected=selected,
+        redesigned_pages=[n for n, idx in enumerate(selected, 1) if idx],
         output_sha256=hashlib.sha256(body).hexdigest(),
         review_status="independent_candidates" if route else "technical_only",
         needs_vision=list(range(1, len(specs) + 1)),

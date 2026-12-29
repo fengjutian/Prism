@@ -284,7 +284,9 @@ def run(name, args, read):
             if name == "ppt.create_deck" and "visual" in spec:
                 if "blocks" in spec:
                     raise ValueError
-                notes = deck_visuals.visual_slide(deck, slide, spec, args.get("theme", "business"), read)
+                notes = deck_visuals.visual_slide(
+                    deck, slide, spec, args.get("theme", "business"), read, args.get("brand")
+                )
                 if notes:
                     slide.notes_slide.notes_text_frame.text = notes
                 continue
