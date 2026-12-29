@@ -62,7 +62,7 @@ VISUAL = {
             _object(
                 ["kind", field], kind=choices("image"), fit=choices("cover", "contain"), **{field: string(512)}
             )
-            for field in ("picture", "picture_artifact_id")
+            for field in ("picture", "picture_artifact_id", "asset")
         ],
     ]
 }
@@ -74,7 +74,7 @@ def chart_kind(categories):
     return "bar" if len(categories) > 6 or max(map(len, categories)) > 7 else "column"
 
 
-def _chart(deck, slide, visual, theme):
+def _chart(deck, slide, visual, theme, *, box=(0.075,0.25,0.85,0.65)):
     categories = visual["categories"]
     kind = visual["kind"]
     if kind == "auto":
@@ -90,7 +90,7 @@ def _chart(deck, slide, visual, theme):
         if kind == "pie" and (min(values) < 0 or not any(values)):
             raise ValueError
         data.add_series(series["name"], values)
-    chart = slide.shapes.add_chart(CHARTS[kind], *design.rect(deck, (0.075, 0.25, 0.85, 0.65)), data).chart
+    chart = slide.shapes.add_chart(CHARTS[kind], *design.rect(deck, box), data).chart
     _, ink, accent = design.palette({"theme": theme})
     chart.font.color.rgb = ink
     chart.font.size = Pt(15)

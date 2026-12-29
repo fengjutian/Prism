@@ -25,6 +25,9 @@ from app.services.tooling.office import (
     advanced_catalog,
     advanced_local,
     deck_pipeline,
+    deck_advisor,
+    deck_studio,
+    deck_canvas,
     document_inputs,
     local_catalog,
     local_data,
@@ -107,13 +110,37 @@ async def execute(db, invocation_id, run_id, name, args, grant):
     if name.startswith(("zip.", "tar.", "gzip.", "archive7z.", "rar.", "zip_aes.")):
         return await local_zip.execute(db, invocation_id, run_id, name, args, grant)
     try:
+        if name=="ppt.icon_library":
+            return deck_canvas.lookup(args)
+        if name=="ppt.layout_candidates":
+            return {"pages":[{"page":n,"options":deck_studio.candidates(s)} for n,s in enumerate(args["slides"],1)]}
+        if name in {"ppt.design_memory","ppt.save_design"}:
+            return deck_advisor.profile(db,args,write=name=="ppt.save_design")
+        if name in {"ppt.plan","ppt.storyboard","ppt.create_deck"}:
+            args=deck_advisor.personal_settings(db,args)
+        route=deck_advisor.connection(db,run_id) if name in {"ppt.create_deck","ppt.content_reduce","ppt.ai_review"} and args.get("independent") else None
+        if name=="ppt.content_reduce":
+            return await deck_advisor.summarize(route,args)
         fields = local_catalog.TOOLS[name][1].split()
         args, sources = document_inputs.resolve_documents(db, name, args, fields)
-        task = asyncio.to_thread(process, name, args, grant, sources=sources)
+        if name=="ppt.create_deck" and (args.get("variants",1)>1 or args.get("independent")):
+            args=deck_studio.paginate(args)
+            args={**args,"auto_split":False,"variants":args.get("variants",2)}
+            def generate(options):
+                return process(name,options,grant,sources=sources)
+            def inspect(data):
+                return deck_pipeline.run("ppt.validate",{"path":"preview.pptx"},lambda _:data)
+            def sheet(data,pages):
+                return deck_pipeline.run("ppt.ai_review",{"path":"preview.pptx","pages":pages},lambda _:data)[1]
+            task=deck_advisor.choose(args,generate,inspect,sheet,route)
+        else:
+            task = asyncio.to_thread(process, name, args, grant, sources=sources)
         result = await asyncio.wait_for(task, timeout=85)
         if isinstance(result, dict):
             return result
         ext, body, *metadata = result
+        if name=="ppt.ai_review" and args.get("independent"):
+            metadata[0]["independent"]=await deck_advisor.grade(route,body,metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:
             raise ValueError
     except document_inputs.InvalidArtifact as exc:

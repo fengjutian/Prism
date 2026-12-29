@@ -3,7 +3,7 @@
 from copy import deepcopy
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office import deck_pipeline
+from app.services.tooling.office import deck_pipeline,deck_studio
 
 _FAMILIES = frozenset(
     [
@@ -41,8 +41,13 @@ class InvalidArtifact(ValueError):
 
 
 def document_schema(name, schema):
+    if name in deck_studio.TOOLS:
+        return deck_studio.contract(name,schema)
     if name.partition(".")[0] not in _FAMILIES:
         return schema
+    if name in {"ppt.ai_review","ppt.storyboard","ppt.plan"}:
+        schema=deepcopy(schema)
+        schema["properties"]["independent" if name=="ppt.ai_review" else "use_memory"]={"type":"boolean"}
     if (name in deck_pipeline.TOOLS or name == "ppt.create") and "artifact_id" not in schema.get("properties", {}):
         schema = deck_pipeline.schema_for(name, schema)
     if name in {"ppt.create", "ppt.create_deck"}:
@@ -112,9 +117,14 @@ def resolve_documents(db, name, args, fields=("paths",)):
 
     if name == "ppt.create_deck" and "slides" in args:
         normalized["slides"] = deepcopy(args["slides"])
-        for spec in normalized["slides"]:
-            visual = spec.get("visual", {})
+        brand=normalized["brand"]=deepcopy(args.get("brand",{}))
+        if "logo_artifact_id" in brand:
+            brand["logo"]=resolve(brand["logo_artifact_id"], True)
+        visuals=[item.get("visual",{}) for spec in normalized["slides"] for item in [spec,*spec.get("elements",[])]]
+        for visual in visuals:
             if visual.get("kind") == "image":
+                if "asset" in visual:
+                    visual["picture_artifact_id"]=brand["assets"][visual.pop("asset")]
                 explicit = "picture_artifact_id" in visual
                 if explicit and "picture" in visual:
                     raise ValueError
