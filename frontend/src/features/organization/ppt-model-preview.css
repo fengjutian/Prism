@@ -1,0 +1,48 @@
+.ppt-model-preview {
+  max-width: 850px;
+  color: var(--ink);
+  line-height: 1.6;
+}
+.ppt-model-preview header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ppt-model-preview header svg,
+.ppt-model-preview li::marker {
+  color: var(--accent);
+}
+.ppt-model-preview h3 {
+  margin: 0;
+  font-size: 18px;
+}
+.ppt-model-preview p {
+  margin: 8px 0;
+}
+.ppt-model-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 18px;
+  margin-top: 24px;
+}
+.ppt-model-fields > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.ppt-model-preview h4 {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+  margin: 26px 0 10px;
+}
+.ppt-model-preview ol {
+  margin: 0;
+  padding: 16px 16px 16px 38px;
+  background: var(--subtle);
+  border-radius: 10px;
+  line-height: 2;
+}
+.ppt-model-preview li::marker {
+  font-weight: 700;
+}

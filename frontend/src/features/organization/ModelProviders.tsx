@@ -14,6 +14,7 @@ import {
   presetCapabilityDraft,
 } from "./ModelCapabilitiesEditor";
 import type {CapabilityDraft} from "./ModelCapabilitiesEditor";
+import {PptModelPreview} from "./PptModelPreview";
 import "./model-providers.css";
 
 /**
@@ -567,6 +568,8 @@ export function ModelProviders({onError}: {onError: (error: unknown) => void}) {
               </section>
             ),
           },
+          {key: "image-generation", label: t("AI 生图服务"), children: <PptModelPreview kind="image" />},
+          {key: "visual-review", label: t("独立视觉评审模型"), children: <PptModelPreview kind="review" />},
         ]}
       />
       {draft && (
