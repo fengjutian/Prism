@@ -1,14 +1,15 @@
 import io
 import json
 import re
-import threading
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageOps
 
 from prism_tools.engines.advanced import advanced_media
 from prism_tools.engines.local import local_office, local_visual, local_zip
 from prism_tools.engines.pro import pro_excel
-from prism_tools.engines.shared.recognition import engine
+from prism_tools.engines.shared.recognition import blocks as recognition_blocks
+from prism_tools.engines.shared.recognition import lines as recognition_lines
+from prism_tools.engines.shared.recognition import table as recognition_table
 
 
 def _save(pic, fmt="PNG", **opts):
@@ -89,48 +90,20 @@ def image(op, a, data):
     return "png", _save(p)
 
 
-_lock = threading.Lock()
-
-
 def blocks(pic):
-    with _lock:
-        result = engine(_save(pic.convert("RGB")))
-        if result.txts is None:
-            return []
-        if len(result.txts) > 1000:
-            raise ValueError
-        rows = []
-        for box, text, score in zip(result.boxes, result.txts, result.scores, strict=True):
-            xs, ys = zip(*box, strict=True)
-            rows.append(
-                {
-                    "text": str(text)[:500],
-                    "score": float(score),
-                    "bounds": [int(min(xs)), int(min(ys)), int(max(xs)), int(max(ys))],
-                }
-            )
-        return rows
-
-
-def _lines(rows):
-    lines = []
-    for b in sorted(rows, key=lambda r: r["bounds"][1]):
-        if not lines or b["bounds"][1] >= lines[-1][0]["bounds"][3]:
-            lines.append([])
-        lines[-1].append(b)
-    return [[b["text"] for b in sorted(line, key=lambda r: r["bounds"][0])] for line in lines]
+    return recognition_blocks(_save(pic.convert("RGB")))
 
 
 def recognize(op, a, data):
     pics, _ = local_visual._pictures(data)
     rows = blocks(pics[0])
-    lines = _lines(rows)
+    lines = recognition_lines(rows)
     text = "\n".join(" ".join(line) for line in lines)
     if op == "batch":
         texts = [text, *["\n".join(r["text"] for r in blocks(pic)) for pic in pics[1:]]]
         return "txt", "\n\n".join(f"## {i}\n{v}" for i, v in enumerate(texts, 1)).encode()
     if op == "table":
-        return local_office._save(pro_excel._write(lines), "xlsx")
+        return local_office._save(pro_excel._write(recognition_table(rows)), "xlsx")
     if op == "markdown":
         return "md", text.replace("\n", "  \n").encode()
     if op == "overlay":
@@ -155,7 +128,14 @@ def recognize(op, a, data):
         rows = [r for r in rows if r["score"] < a["confidence"]]
     if op == "search":
         rows = [r for r in rows if a["old"] in r["text"]]
-    return {"blocks": rows[:100], "total": len(rows)}
+    return {
+        "blocks": rows[:100],
+        "total": len(rows),
+        "lines": recognition_lines(rows)[:100],
+        "width": pics[0].width,
+        "height": pics[0].height,
+        "average_score": round(sum(r["score"] for r in rows) / len(rows), 4) if rows else 0,
+    }
 
 
 def pdf(op, a, data):

@@ -75,12 +75,25 @@ def pdf(op, a, inputs):
         raise ValueError
     pages = readers[0].pages
     if op == "info":
+        metadata = readers[0].metadata or {}
         return {
             "pages": len(pages),
             "sizes_pt": [[float(p.mediabox.width), float(p.mediabox.height)] for p in pages],
+            "rotations": [int(p.rotation or 0) for p in pages],
+            "metadata": {
+                key: str(metadata.get(key, ""))[:256]
+                for key in ("/Title", "/Author", "/Subject", "/Creator", "/Producer", "/CreationDate", "/ModDate")
+                if metadata.get(key) not in (None, "")
+            },
         }
     if op == "text":
-        return {"text": pages[a["page"] - 1].extract_text()[:32000]}
+        text = pages[a["page"] - 1].extract_text()
+        return {
+            "text": text[:32000],
+            "chars": len(text),
+            "has_text": bool(text.strip()),
+            "truncated": len(text) > 32000,
+        }
     writer = PdfWriter()
     if op == "select":
         for n in a["pages"]:

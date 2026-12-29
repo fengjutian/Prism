@@ -52,7 +52,14 @@ def _replace(paragraphs, args):
 def word(op, a, data):
     doc = Document(_source(data)) if data is not None else Document()
     if op == "info":
-        return {"paragraphs": len(doc.paragraphs), "tables": len(doc.tables)}
+        return {
+            "paragraphs": len(doc.paragraphs),
+            "tables": len(doc.tables),
+            "sections": len(doc.sections),
+            "images": len(doc.inline_shapes),
+            "hyperlinks": sum(len(p.hyperlinks) for p in doc.paragraphs),
+            "comments": len(doc.comments),
+        }
     if op == "read":
         return {
             "paragraphs": [p.text[:2000] for p in doc.paragraphs[:100]],
@@ -93,7 +100,13 @@ def excel(op, a, data):
     if op == "sheets":
         return {
             "sheets": [
-                {"name": s.title, "rows": s.max_row, "columns": s.max_column} for s in book.worksheets[:100]
+                {
+                    "name": s.title,
+                    "rows": s.max_row,
+                    "columns": s.max_column,
+                    "state": s.sheet_state,
+                }
+                for s in book.worksheets[:100]
             ]
         }
     if op == "create":
@@ -160,7 +173,14 @@ def ppt(op, a, data):
         deck.slide_width = a.get("width_emu", widths[a.get("aspect_ratio", "16:9")])
         deck.slide_height = a.get("height_emu", 6858000)
     if op == "info":
-        return {"slides": len(deck.slides), "width_emu": deck.slide_width, "height_emu": deck.slide_height}
+        return {
+            "slides": len(deck.slides),
+            "width_emu": deck.slide_width,
+            "height_emu": deck.slide_height,
+            "layouts": len(deck.slide_layouts),
+            "notes": sum(bool(slide.has_notes_slide) for slide in deck.slides),
+            "hidden": sum(slide._element.get("show") in {"0", "false", "off"} for slide in deck.slides),
+        }
     if op in {"read", "notes"}:
         slide = deck.slides[a["page"] - 1]
         if op == "notes":

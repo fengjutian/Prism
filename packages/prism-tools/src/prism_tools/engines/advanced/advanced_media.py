@@ -7,7 +7,8 @@ from pathlib import Path
 from PIL import Image, ImageEnhance, ImageOps
 
 from prism_tools.engines.local import local_visual
-from prism_tools.engines.shared.recognition import text_from_image
+from prism_tools.engines.shared.recognition import blocks as recognition_blocks
+from prism_tools.engines.shared.recognition import lines as recognition_lines
 
 try:
     import pymupdf
@@ -18,7 +19,13 @@ _pdf_lock = threading.Lock()
 
 
 def _ocr(data):
-    return {"text": text_from_image(data)[:32000]}
+    rows = recognition_blocks(data)
+    text = "\n".join(" ".join(line) for line in recognition_lines(rows))
+    return {
+        "text": text[:32000],
+        "blocks": rows[:100],
+        "average_score": round(sum(r["score"] for r in rows) / len(rows), 4) if rows else 0,
+    }
 
 
 def pdf(op, a, inputs):

@@ -17,6 +17,16 @@ try:
 except ImportError:
     Image = None
 
+try:
+    from openpyxl import Workbook
+except ImportError:
+    Workbook = None
+
+try:
+    from pptx import Presentation
+except ImportError:
+    Presentation = None
+
 
 class EngineTests(unittest.TestCase):
     def setUp(self):
@@ -88,6 +98,37 @@ class EngineTests(unittest.TestCase):
         self.inputs["t.csv"] = b"a,b\n1,2\n"
         self.assertEqual(self.run_tool("data.inspect", path="t.csv")["rows"], 1)
         self.assertTrue(self.run_tool("file.inventory", files=["sample.txt"]))
+
+    @unittest.skipUnless(find_spec("docx") and Workbook and Presentation, "requires office")
+    def test_office_structure(self):
+        _, data = self.run_tool("word.create", title="Hi", text="Hello")
+        self.inputs["info.docx"] = data
+        info = self.run_tool("word.info", path="info.docx")
+        self.assertEqual(info["sections"], 1)
+        self.assertIn("comments", info)
+
+        book = Workbook()
+        book.active.title = "Data"
+        hidden = book.create_sheet("Hidden")
+        hidden.sheet_state = "hidden"
+        stream = io.BytesIO()
+        book.save(stream)
+        self.inputs["info.xlsx"] = stream.getvalue()
+        sheets = self.run_tool("excel.sheets", path="info.xlsx")["sheets"]
+        self.assertEqual(
+            {sheet["name"]: sheet["state"] for sheet in sheets},
+            {"Data": "visible", "Hidden": "hidden"},
+        )
+
+        deck = Presentation()
+        slide = deck.slides.add_slide(deck.slide_layouts[1])
+        slide._element.set("show", "0")
+        slide.notes_slide.notes_text_frame.text = "note"
+        stream = io.BytesIO()
+        deck.save(stream)
+        self.inputs["info.pptx"] = stream.getvalue()
+        info = self.run_tool("ppt.info", path="info.pptx")
+        self.assertEqual((info["hidden"], info["notes"]), (1, 1))
 
     @unittest.skipUnless(Image and find_spec("docx"), "requires office")
     def test_image_pdf(self):

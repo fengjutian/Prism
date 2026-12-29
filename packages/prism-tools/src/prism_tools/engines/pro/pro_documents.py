@@ -35,7 +35,18 @@ def word(op, a, data):
             "tables": len(doc.tables),
         }
     if op == "comments":
-        return {"comments": [{"author": c.author, "text": c.text[:500]} for c in list(doc.comments)[:100]]}
+        return {
+            "comments": [
+                {
+                    "author": comment.author,
+                    "initials": comment.initials,
+                    "comment_id": comment.comment_id,
+                    "timestamp": comment.timestamp.isoformat() if comment.timestamp else None,
+                    "text": comment.text[:500],
+                }
+                for comment in list(doc.comments)[:100]
+            ]
+        }
     if op == "links":
         return {"links": [link.url[:500] for p in paragraphs for link in p.hyperlinks][:100]}
     if op == "table_csv":
