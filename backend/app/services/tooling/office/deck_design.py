@@ -199,7 +199,7 @@ def new_slide(deck, args):
     return slide
 
 
-def diagram(deck, args, *, slide=None):
+def diagram(deck, args, *, slide=None, bounds=None):
     if slide is None:
         slide = new_slide(deck, args)
     bg, ink, accent = palette(args)
@@ -207,12 +207,21 @@ def diagram(deck, args, *, slide=None):
     count = len(items)
     kind = args["kind"]
 
+    def project(x, y):
+        if bounds is None:
+            return x, y
+        left, top, width, height = bounds
+        return left + x * width, top + (y - 0.2) * height / 0.74
+
     def line(x, y, u, v):
-        s = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *rect(deck, (x, y, u, v)))
+        s = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, *rect(deck, (*project(x, y), *project(u, v))))
         s.line.color.rgb = accent
         s.line.width = Pt(2)
 
     def node(box, text, shape=MSO_SHAPE.ROUNDED_RECTANGLE, primary=True):
+        if bounds is not None:
+            x, y, w, h = box
+            box = (*project(x, y), w * bounds[2], h * bounds[3] / 0.74)
         s = slide.shapes.add_shape(shape, *rect(deck, box))
         s.fill.solid()
         s.fill.fore_color.rgb = accent if primary else ink

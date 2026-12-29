@@ -126,7 +126,9 @@ def canvas(deck, slide, spec, args, read):
             _place(slide, bounds, glyph(e["icon"], e.get("color", str(accent))), 1)
         else:
             v = e["visual"]
-            if v["kind"] == "image":
+            if v["kind"] in deck_visuals.DIAGRAMS:
+                design.diagram(deck, {**v, "theme": args.get("theme", "business")}, slide=slide, bounds=e["box"])
+            elif v["kind"] == "image":
                 _place(slide, bounds, *image_bytes(read(v["picture"])), v.get("fit") == "cover")
             else:
                 deck_visuals._chart(

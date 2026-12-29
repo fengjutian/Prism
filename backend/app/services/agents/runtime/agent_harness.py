@@ -1097,7 +1097,11 @@ class _Hooks(Hooks):
         runtime_notice = notice_method() if callable(notice_method) else ""
         if runtime_notice:
             notices.append(runtime_notice)
-        elif failure and self._state.capability_notice:
+        elif (
+            failure
+            and self._state.capability_notice
+            and getattr(plan, "recovery_code", "") != "tool_arguments_invalid"
+        ):
             notices.append(self._state.capability_notice)
         if notices:
             quoted = "\n".join(f"> {notice}" for notice in notices)

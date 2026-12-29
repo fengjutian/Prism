@@ -72,7 +72,7 @@ ELEMENTS = {
                 "properties": {
                     "kind": {"const": "visual"},
                     "box": BOX,
-                    "visual": {"oneOf": [deck_visuals.VISUAL["oneOf"][1], *deck_visuals.VISUAL["oneOf"][3:]]},
+                    "visual": {"oneOf": [*deck_visuals.VISUAL["oneOf"][:2], *deck_visuals.VISUAL["oneOf"][3:]]},
                 },
             },
         ]
@@ -86,6 +86,25 @@ OPTIONS = {
     "use_memory": {"type": "boolean"},
     "independent": {"type": "boolean"},
 }
+
+
+def normalize_diagrams(args):
+    """Unwrap only the unambiguous XML-style array wrapper before schema validation."""
+    if not isinstance(args.get("slides"), list):
+        return args
+    result = deepcopy(args)
+    for slide in result["slides"]:
+        if not isinstance(slide, dict):
+            continue
+        elements = slide.get("elements")
+        for item in [slide, *(elements if isinstance(elements, list) else [])]:
+            visual = item.get("visual") if isinstance(item, dict) else None
+            if not isinstance(visual, dict) or visual.get("kind") not in deck_visuals.DIAGRAMS:
+                continue
+            items = visual.get("items")
+            if isinstance(items, dict) and items.keys() == {"item"} and isinstance(items["item"], list):
+                visual["items"] = items["item"]
+    return result
 
 
 def contract(name, schema):

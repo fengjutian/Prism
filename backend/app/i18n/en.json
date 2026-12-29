@@ -570,6 +570,8 @@
   "工具 {tool.name} 是 MCP 类型，但缺少 config.server": "Tool {tool.name} is of type MCP but config.server is missing",
   "工具 {tool.name} 是插件类型，但缺少 config.plugin": "Tool {tool.name} is of type plugin but config.plugin is missing",
   "工具 {tool.name} 没有可用的内置实现": "There is no built-in implementation available for tool {tool.name}",
+  "第 {page} 页 {path} 参数无效。items 需为 2 至 8 个非空字符串，例如 {example}。": "Invalid argument at {path} on slide {page}. Use 2–8 nonempty strings for items, for example {example}.",
+  "第 {page} 页 {path} 参数无效。请按工具定义检查字段类型、必填项和允许值。": "Invalid argument at {path} on slide {page}. Check field types, required fields and allowed values against the tool definition.",
   "工具参数不符合 input_schema: {error.message}": "Tool parameter does not conform to input_schema: {error.message}",
   "工具参数嵌套过深，无法解析 secret 占位符": "The tool parameters are nested too deeply to parse the secret placeholder.",
   "工具参数引用了 secret（只记名称，不记值）": "The tool parameter refers to secret (only the name is recorded, not the value)",

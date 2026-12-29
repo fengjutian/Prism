@@ -477,7 +477,7 @@ def test_plugin_tool_validates_arguments(client, agent, echo_plugin):
     )
 
     body = _invoke(client, agent, "demo", {"text": 123}).json()
-    assert body["status"] == "denied"
+    assert body["status"] == "failed"
     assert body["error_code"] == "tool_arguments_invalid"
 
 

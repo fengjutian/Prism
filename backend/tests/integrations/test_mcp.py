@@ -151,7 +151,7 @@ def test_mcp_tool_still_validates_arguments(client, agent, mcp_server):
         json={"arguments": {"text": 123}},
     ).json()
 
-    assert body["status"] == "denied"
+    assert body["status"] == "failed"
     assert body["error_code"] == "tool_arguments_invalid"
 
 

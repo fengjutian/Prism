@@ -70,6 +70,40 @@ class ToolRegistry:
 
         error = jsonschema.exceptions.best_match(validator.iter_errors(arguments))
         if error is not None:
+            path_parts = list(error.absolute_path)
+            if (
+                tool.name == "ppt.create_deck"
+                and len(path_parts) >= 2
+                and path_parts[0] == "slides"
+                and isinstance(path_parts[1], int)
+            ):
+                page = path_parts[1] + 1
+                path = error.json_path
+                item = error.instance
+                if isinstance(item, dict) and item.get("kind") == "visual":
+                    item = item.get("visual")
+                    if error.validator == "oneOf":
+                        path += ".visual"
+                if (
+                    isinstance(item, dict)
+                    and item.get("kind")
+                    in ("steps", "flow", "timeline", "architecture", "fishbone", "pyramid", "metrics", "matrix")
+                    and "items" not in path
+                ):
+                    example = '{"kind":"steps","items":["A","B"]}'
+                    path += ".items"
+                    raise AppError(
+                        ErrorCode.TOOL_ARGUMENTS_INVALID,
+                        f"第 {page} 页 {path} 参数无效。items 需为 2 至 8 个非空字符串，例如 {example}。",
+                        status_code=422,
+                        details={"path": path_parts, "validator": error.validator},
+                    )
+                raise AppError(
+                    ErrorCode.TOOL_ARGUMENTS_INVALID,
+                    f"第 {page} 页 {path} 参数无效。请按工具定义检查字段类型、必填项和允许值。",
+                    status_code=422,
+                    details={"path": path_parts, "validator": error.validator},
+                )
             raise AppError(
                 ErrorCode.TOOL_ARGUMENTS_INVALID,
                 f"工具参数不符合 input_schema: {error.message}",

@@ -78,6 +78,8 @@ def _denial_keys(call: ToolCall, outcome: ToolOutcome) -> set[str]:
     的诊断结论同样算——它报告相关工具未注册或策略不放行时，模型继续探测其他工具
     名也不会有新结果，应当直接收尾。
     """
+    if outcome.error_code == "tool_arguments_invalid":
+        return set()
     if outcome.status in {"denied", "rejected"} or outcome.error_code == "policy_denied":
         return {call.name}
     if call.name == _ACCESS_TOOL and isinstance(outcome.result, dict):

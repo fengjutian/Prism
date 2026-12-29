@@ -92,21 +92,21 @@ def test_disabled_tool_is_denied(client, agent, allow_echo, echo_tool):
 def test_arguments_must_match_schema(client, agent, allow_echo):
     body = _invoke(client, agent, "echo", {"text": 123}).json()
 
-    assert body["status"] == "denied"
+    assert body["status"] == "failed"
     assert body["error_code"] == "tool_arguments_invalid"
 
 
 def test_missing_required_argument_is_denied(client, agent, allow_echo):
     body = _invoke(client, agent, "echo", {}).json()
 
-    assert body["status"] == "denied"
+    assert body["status"] == "failed"
     assert body["error_code"] == "tool_arguments_invalid"
 
 
 def test_extra_argument_is_denied(client, agent, allow_echo):
     body = _invoke(client, agent, "echo", {"text": "hi", "extra": 1}).json()
 
-    assert body["status"] == "denied"
+    assert body["status"] == "failed"
     assert body["error_code"] == "tool_arguments_invalid"
 
 

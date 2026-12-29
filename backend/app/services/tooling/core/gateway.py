@@ -141,7 +141,7 @@ from app.services.tooling.core.offload import (
 )
 from app.services.tooling.core.receipts import finish_receipt, operation_field, reserve
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling.office import deck_studio, local_catalog, local_files
 from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
@@ -434,6 +434,8 @@ class ToolGateway:
         # 审批通过的重放会带上原 invocation id：复用那条记录，避免一次逻辑调用留两行
         if tool_name in {"ppt_notes", "ppt_set_notes", "ppt.set_notes"}:
             tool_name, arguments = local_catalog.normalize_notes(tool_name, arguments)
+        if tool_name == "ppt.create_deck":
+            arguments = deck_studio.normalize_diagrams(arguments)
         arguments = local_catalog.archive_arguments(tool_name, arguments)
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
         if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:
@@ -1387,7 +1389,8 @@ class ToolGateway:
         run_id: str,
         agent_id: str | None,
     ) -> ToolCallOutcome:
-        invocation.status = STATUS_DENIED
+        invalid = exc.code == ErrorCode.TOOL_ARGUMENTS_INVALID
+        invocation.status = STATUS_FAILED if invalid else STATUS_DENIED
         invocation.error_code = exc.code
         invocation.error_message = exc.message
         invocation.finished_at = now_utc()
@@ -1395,7 +1398,7 @@ class ToolGateway:
             action="tool.invoke",
             actor=agent_actor(agent_id),
             resource=f"tool:{invocation.tool_name}",
-            decision="deny",
+            decision=None if invalid else "deny",
             reason=exc.message,
             detail={
                 "run_id": run_id,
@@ -1407,7 +1410,7 @@ class ToolGateway:
         self._db.commit()
 
         logger.info(
-            "tool invocation denied",
+            "tool arguments invalid" if invalid else "tool invocation denied",
             extra={
                 "fields": {
                     "run_id": run_id,
@@ -1420,7 +1423,7 @@ class ToolGateway:
         return ToolCallOutcome(
             invocation_id=invocation.id,
             tool_name=invocation.tool_name,
-            status=STATUS_DENIED,
+            status=invocation.status,
             allowed=False,
             reason=exc.message,
             error_code=exc.code,

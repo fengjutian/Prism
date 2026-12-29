@@ -196,7 +196,7 @@ def test_invalid_arguments_from_model_are_denied(client, conversation, allow_ech
 
     body = _send(client, conversation).json()
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
-    assert invocations["items"][0]["status"] == "denied"
+    assert invocations["items"][0]["status"] == "failed"
     assert invocations["items"][0]["error_code"] == "tool_arguments_invalid"
 
 
