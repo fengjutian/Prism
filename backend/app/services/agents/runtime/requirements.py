@@ -65,13 +65,13 @@ def check_task_requirements(
         if action and not re.search(
             r"教程|代码|脚本|提示词|操作步骤|大纲|\b(?:tutorial|script|code|instructions|outline)\b", clause, re.I
         ):
-            for pattern, tools in _DOCUMENTS:
+            for pattern, doc_tools in _DOCUMENTS:
                 if not re.search(rf"(?<![a-z])(?:{pattern})(?![a-z])", clause[action.end() :], re.I):
                     continue
-                if not any(tool in names for tool in tools) and not names.intersection(
+                if not any(tool in names for tool in doc_tools) and not names.intersection(
                     {"workspace.managed_run", "shell.exec"}
                 ):
-                    missing.append(tools[0])
+                    missing.append(doc_tools[0])
         if re.search(r"运行测试|执行测试|跑测试|\brun (?:the )?tests\b", clause, re.I) and not TEST_TOOLS & names:
             missing.append("workspace.run_script")
         if re.search(r"联网搜索|上网搜索|\bsearch the web\b", clause, re.I) and not names.intersection(
@@ -82,11 +82,11 @@ def check_task_requirements(
         return
     required = list(dict.fromkeys(missing))
     details = {"missing_tools": required}
-    tool_names = ", ".join(required)
+    tools = ", ".join(required)
     if mode != "craft" and required != ["web_search"]:
         raise AppError(
             ErrorCode.TOOL_DISABLED,
-            f"当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tool_names} 后再执行。",
+            f"当前模式只读。请切换到 Craft 模式，并确认当前 Agent 可使用 {tools} 后再执行。",
             status_code=409,
             details=details,
         )
@@ -101,12 +101,12 @@ def check_task_requirements(
         diagnose
         and len(required) == 1
         and any(required[0] in names for _, names in _DOCUMENTS)
-        and (blocker := diagnose(tool_names))
+        and (blocker := diagnose(tools))
     ):
         raise blocker
     raise AppError(
         ErrorCode.TOOL_DISABLED,
-        f"任务尚未开始。本轮无法使用 {tool_names}，请检查会话限制和当前 Agent 的工具权限。",
+        f"任务尚未开始。本轮无法使用 {tools}，请检查会话限制和当前 Agent 的工具权限。",
         status_code=409,
         details=details,
     )

@@ -2,27 +2,12 @@
 
 from copy import deepcopy
 
-TOOLS = {
-    "ppt.plan": ("按主题、听众、场景和时长规划故事线、讲解节奏和答辩问题", "", True),
-    "ppt.storyboard": ("将要点编排为逐页标题、布局、讲稿与配图建议", "", True),
-    "ppt.template_list": ("列出可用主题、配色和页面布局", "", True),
-    "ppt.apply_theme": ("批量应用配色和字体，可传提取的 palette", "path", False),
-    "ppt.extract_theme": ("读取母版、字体、色板、页脚和品牌图片位置", "path", True),
-    "ppt.resize": ("调整画布并等比缩放内容，保留可编辑对象", "path", False),
-    "ppt.diagram": ("追加原生可编辑流程、架构、时间轴、鱼骨或金字塔图", "path", False),
-    "ppt.infographic": ("追加可编辑指标卡、矩阵或步骤信息图", "path", False),
-    "ppt.illustrate": (
-        "将生成或上传的图片裁切并适配至指定页面，picture 可用 picture_artifact_id",
-        "path picture",
-        False,
-    ),
-    "ppt.chart_from_excel": ("从 Excel 首列类别和数值列创建可编辑图表，baseline 可指定目标 PPT", "path", False),
-    "ppt.ai_review": ("渲染最多六页联系表供当前视觉模型评审，必须看到图片后才能评价", "path", False),
-    "ppt.beautify": ("批量美化并保留母版，支持指定页面和排版", "path", False),
-    "ppt.compare": ("对比两个版本的页面，按原稿和新版顺序传入", "paths", False),
-    "ppt.regenerate_slide": ("局部改稿、双语替换、讲稿、页面重排与切换效果", "path", False),
-    "ppt.finalize": ("渲染验收，通过后生成最终文件，未通过只返回问题", "path", False),
-}
+from prism_tools.deck_catalog import PLANNING
+from prism_tools.deck_catalog import TOOLS as CONTRACTS
+
+# 契约（描述 / 参数键 / 只读）只有一份，放在 prism-tools 里：目录、检索意图和
+# 宿主工具面板都要用同一份文案。后端只负责实现，不再自己抄一份。
+TOOLS = {name: CONTRACTS[name] for name in PLANNING}
 
 THEMES = {
     "business": "F7FAFC 142D4A 00776D",

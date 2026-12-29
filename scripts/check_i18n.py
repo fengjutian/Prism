@@ -19,7 +19,11 @@ def main() -> int:
         # 渠道网关已经从 gateway/src 迁到 packages/gateway/src；比较基线时
         # 兼容迁移前后的两个位置，只归档该 ref 里真实存在的那个。
         paths = ["frontend/src", "backend/app"]
-        for candidate in ("gateway/src", "packages/gateway/src"):
+        # 渠道网关已经从 gateway/src 迁到 packages/gateway/src；比较基线时
+        # 兼容迁移前后的两个位置，只归档该 ref 里真实存在的那个。
+        # prism-tools 也要归档：它的报错文案同样面向用户，基线得扫同一片源码，
+        # 否则「实现搬进 prism」会被误判成新增未翻译文案。
+        for candidate in ("gateway/src", "packages/gateway/src", "packages/prism-tools/src"):
             probe = subprocess.run(
                 ["git", "cat-file", "-e", f"{ref}:{candidate}"],
                 cwd=ROOT,

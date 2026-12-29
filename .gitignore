@@ -16,6 +16,10 @@ target/
 .ruff_cache/
 .mypy_cache/
 .coverage
+# coverage.py 并行模式的分片文件（.coverage.<host>.<pid>.<random>）：
+# 跑一次 --cov 就会在 cwd 留下一堆，原来只忽略了 .coverage 本体，
+# 这些分片会被仓库的自动提交机制扫进版本库。
+.coverage.*
 /frontend/coverage/
 htmlcov/
 *.egg-info/

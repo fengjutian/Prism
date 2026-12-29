@@ -3,6 +3,9 @@
 import re
 from copy import deepcopy
 
+from prism_tools.deck_catalog import STUDIO
+from prism_tools.deck_catalog import TOOLS as CONTRACTS
+
 from app.services.tooling.office.deck import (
     deck_catalog,
     deck_composition,
@@ -11,13 +14,7 @@ from app.services.tooling.office.deck import (
     deck_visuals,
 )
 
-TOOLS = {
-    "ppt.icon_library": ("按中文类别或英文图标名检索本地图标", "", True),
-    "ppt.content_reduce": ("从原文提取关键句并保留数字、风险与限制，返回原文讲稿", "text", True),
-    "ppt.design_memory": ("读取当前用户保存的 PPT 品牌、素材引用和设计偏好", "", True),
-    "ppt.save_design": ("按用户明确要求保存或删除个人 PPT 品牌、素材引用和设计偏好", "", False),
-    "ppt.layout_candidates": ("根据内容块生成多个版式候选并按适配度排序", "slides", True),
-}
+TOOLS = {name: CONTRACTS[name] for name in STUDIO}
 COLOR = {"type": "string", "pattern": "^[a-fA-F0-9]{6}$"}
 ASSET = {"type": "string", "pattern": "^[a-zA-Z0-9_-]{1,80}$"}
 PROFILE = {

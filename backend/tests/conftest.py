@@ -46,6 +46,17 @@ os.environ["CRON_ENABLED"] = "false"
 os.environ["KNOWLEDGE_INDEX_ENABLED"] = "false"
 # 图谱 worker 同理：图谱用例自己调用 drain_graph_jobs()，不让后台把任务先抢走。
 os.environ["KNOWLEDGE_GRAPH_ENABLED"] = "false"
+# 本机 .env 里打开的开关一律按代码默认值跑，否则「本地红、CI 绿」。
+# TOOL_SEARCH_ENABLED：开启后长尾工具不再直接提供给模型，模型调这种工具会被
+# 网关按「未提供」403 拒绝（gateway.py 的 offered_tools 检查），于是依赖
+# 「工具已在本轮提供」的用例就拿不到审批、检查点失败——例如 project_shell 的
+# 审批断言会变成 200 而不是 202。需要开启的用例自己 monkeypatch 成 True
+# （见 tests/agents/test_tool_loading.py、tests/tooling/test_tool_search.py）。
+os.environ["TOOL_SEARCH_ENABLED"] = "false"
+# 模型超时同理：默认 90 秒、请求总截止时间沿用超时。本机调大只会让挂住的用例
+# 多等 10 倍时间，看起来像「测试卡住」。
+os.environ["MODEL_TIMEOUT_SECONDS"] = "90"
+os.environ["MODEL_REQUEST_DEADLINE_SECONDS"] = "0"
 
 from uuid import uuid4  # noqa: E402
 

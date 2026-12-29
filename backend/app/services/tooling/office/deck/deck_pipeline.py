@@ -14,6 +14,8 @@ from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
+from prism_tools.deck_catalog import EXTRA_PIPELINE
+from prism_tools.deck_catalog import TOOLS as CONTRACTS
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.deck import slide_design
 from prism_tools.engines.local import local_office
@@ -34,22 +36,7 @@ from app.services.tooling.office.deck.deck_preview import preview_copy
 
 TOOLS = {
     **deck_catalog.TOOLS,
-    "ppt.create_deck": (
-        "生成可编辑 PPT。每页用 title、text、notes 和 design；用 blocks 或 visual 排版。"
-        "仅复刻旧版式时传 layout 和 preserve_layout=true。",
-        "slides",
-        False,
-    ),
-    "ppt.batch_notes": ("按页码批量写入讲稿，保留未指定页面", "path", False),
-    "ppt.auto_layout": ("对齐并等距分布页面元素，可用 pages 指定页码", "path", False),
-    "ppt.auto_fix": (
-        "修复排版。render_check=true 开启渲染复检，可传 reviews 和 source_sha256，最多三轮",
-        "path",
-        False,
-    ),
-    "ppt.render": ("逐页渲染 PNG，指定 page 返回单图，否则返回 ZIP", "path", False),
-    "ppt.visual_review": ("逐页渲染检查空白、裁切、文字可读性与布局", "path", True),
-    "ppt.validate": ("交付验收，核对页数、比例、讲稿及渲染质量", "path", True),
+    **{name: CONTRACTS[name] for name in EXTRA_PIPELINE},
 }
 _PAGE = {"type": "integer", "minimum": 1, "maximum": 100}
 _THEMES = {key: value.split() for key, value in deck_catalog.THEMES.items()}

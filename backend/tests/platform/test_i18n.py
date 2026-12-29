@@ -450,7 +450,15 @@ def _scan_backend_copy(root: Path = BACKEND_DIR.parent) -> set[str]:
         if candidate.is_dir()
     )
     gateway_files = [path for gateway_root in gateway_roots for path in gateway_root.rglob("*.py")]
-    for path in [*(root / "backend" / "app").rglob("*.py"), *gateway_files]:
+    # prism-tools 是引擎包：它的报错文案会经宿主透传给前端，所以同样要扫，
+    # 否则「实现搬进 prism、词表还在后端」会让词表出现孤儿 key。
+    # 但不像 gateway 那样把「所有中文常量」都算进来——prism 里绝大多数中文是
+    # 工具描述（给模型看的），不属于文案表要管的面向用户文案。
+    prism_roots = tuple(
+        candidate for candidate in (root / "packages" / "prism-tools" / "src",) if candidate.is_dir()
+    )
+    prism_files = [path for prism_root in prism_roots for path in prism_root.rglob("*.py")]
+    for path in [*(root / "backend" / "app").rglob("*.py"), *gateway_files, *prism_files]:
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         docs = _docstring_nodes(tree)
         in_gateway = any(gateway_root in path.parents for gateway_root in gateway_roots)

@@ -2,6 +2,8 @@
 
 # ruff: noqa: E501
 
+from . import deck_catalog
+
 # name: (description, argument keys, read_only, backend category)
 TOOLS = {
     "agent.explain_tool_access": (
@@ -383,3 +385,10 @@ TOOLS = {
         "agents",
     ),
 }
+
+# Deck / PPT studio tools are executed by the host as well, so they belong here
+# too: prism declares the contract, the host keeps the implementation. Merging
+# them in means the catalog, the search intents and the agent tool center all
+# know these tools exist — previously the 27 ppt.* tools were registered by the
+# backend but invisible to the catalog.
+TOOLS.update({name: (*contract, "office") for name, contract in deck_catalog.TOOLS.items()})
