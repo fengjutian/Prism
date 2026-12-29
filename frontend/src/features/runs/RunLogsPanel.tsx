@@ -1,11 +1,17 @@
 import {Button, Empty, Input, Modal, Pagination, Spin, Tag, UnstyledButton} from "@prism/ui";
 import {Activity, ChevronRight, RefreshCw, Search, TerminalSquare} from "lucide-react";
-import {useEffect, useState} from "react";
+import {lazy, Suspense, useEffect, useState} from "react";
 import {ApiError, api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {time} from "../../shared/format";
 import {useUi} from "../../stores/ui";
 import type {Page, RunEvent} from "../../types";
+
+const PayloadEditor = lazy(() =>
+  import("./RunLogPayloadEditor").catch(() => ({
+    default: ({value}: {value: string}) => <pre>{value}</pre>,
+  })),
+);
 
 const PAGE_SIZE = 50;
 
@@ -171,7 +177,7 @@ export function RunLogsPanel({initialId, heading = false}: {initialId: string; h
       <Modal
         open={!!selected}
         title={t("事件详情")}
-        width="min(760px, 94vw)"
+        width="min(980px, 94vw)"
         footer={null}
         onCancel={() => setSelected(null)}
       >
@@ -198,8 +204,9 @@ export function RunLogsPanel({initialId, heading = false}: {initialId: string; h
               </dd>
             </dl>
             <div className="run-log-payload">
-              <div>{t("事件载荷")}</div>
-              <pre>{JSON.stringify(selected.payload, null, 2)}</pre>
+              <Suspense fallback={<pre>{JSON.stringify(selected.payload, null, 2)}</pre>}>
+                <PayloadEditor key={selected.id} value={JSON.stringify(selected.payload, null, 2)} />
+              </Suspense>
             </div>
           </>
         )}

@@ -164,14 +164,58 @@
   flex-direction: column;
   min-height: 0;
 }
-.workspace-tabs-pane:has(> .policy-subtabs > .ui-tabs-content > .ui-tabs-pane:not([hidden]) > .access-panel) {
+.workspace-tabs .workspace-tabs-pane:has(> .policy-subtabs) {
   padding-block: 0 8px;
+}
+.workspace-tabs .policy-subtabs > .ui-tabs-nav {
+  padding-inline: 0;
+}
+.workspace-tabs .policy-subtabs > .ui-tabs-nav .ui-tabs-tab {
+  padding-block: 10px;
+}
+.policy-subtabs > .ui-tabs-content > .ui-tabs-pane:not([hidden]) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  padding-top: 12px;
+}
+.policy-subtabs > .ui-tabs-content > .ui-tabs-pane:has(> .tool-audit-filters):not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.tool-audit-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.tool-audit-filters > .ui-select {
+  width: min(100%, 240px);
+}
+.tool-audit-filters > .ui-input-wrap {
+  flex: 1 1 280px;
+  max-width: 480px;
+}
+.tool-audit-filters :is(.ui-select-trigger, .ui-input-wrap, .ui-button) {
+  height: 34px;
+}
+.tool-audit-list {
+  flex: 1 0 140px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+@media (max-width: 760px) {
+  .tool-audit-filters > :is(.ui-select, .ui-input-wrap) {
+    flex: 1 0 100%;
+    max-width: 100%;
+  }
 }
 .access-panel {
   display: grid;
   grid-template-columns: 182px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  padding-top: 10px;
   gap: 18px;
   flex: 1 1 auto;
   min-height: 0;

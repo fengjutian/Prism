@@ -122,12 +122,12 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
 
   return (
     <>
-      <Inline wrap style={{marginBottom: 10}}>
+      <div className="tool-audit-filters">
         <Select
           value={auditAction}
           onChange={(value) => setAuditAction(value as string | undefined)}
           allowClear
-          style={{minWidth: 200}}
+          aria-label={t("按动作前缀筛选")}
           placeholder={t("按动作前缀筛选")}
           options={auditActions.map((action) => ({value: action, label: action}))}
         />
@@ -135,7 +135,7 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
           value={auditResource}
           onChange={(event) => setAuditResource(event.target.value)}
           placeholder={t("按资源前缀筛选，例如 tool:echo")}
-          style={{width: 240}}
+          aria-label={t("按资源前缀筛选，例如 tool:echo")}
           allowClear
         />
         <Button loading={verifying} onClick={() => void verifyChain()}>
@@ -147,39 +147,41 @@ export function ToolAuditPanel({active, onError}: {active: boolean; onError: (er
           ) : (
             <Tag color="error">{t("链在第 {0} 条断裂：{1}", chain.broken_at ?? "?", chain.reason ?? "")}</Tag>
           ))}
-      </Inline>
-      <List
-        size="small"
-        loading={loading}
-        dataSource={audits}
-        locale={{
-          emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无审计记录。")} />,
-        }}
-        renderItem={(entry) => (
-          <List.Item
-            actions={[
-              <Button key="detail" size="small" onClick={() => setSelectedAudit(entry)}>
-                {t("详情")}
-              </Button>,
-            ]}
-          >
-            <List.Item.Meta
-              title={
-                <span>
-                  <Text code>{entry.action}</Text>{" "}
-                  {entry.decision ? (
-                    <Tag color={entry.decision === "deny" ? "error" : "success"}>{entry.decision}</Tag>
-                  ) : (
-                    <Tag>-</Tag>
-                  )}{" "}
-                  {entry.resource}
-                </span>
-              }
-              description={`${entry.actor} · ${time(entry.created_at, language)}`}
-            />
-          </List.Item>
-        )}
-      />
+      </div>
+      <div className="tool-audit-list">
+        <List
+          size="small"
+          loading={loading}
+          dataSource={audits}
+          locale={{
+            emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("暂无审计记录。")} />,
+          }}
+          renderItem={(entry) => (
+            <List.Item
+              actions={[
+                <Button key="detail" size="small" onClick={() => setSelectedAudit(entry)}>
+                  {t("详情")}
+                </Button>,
+              ]}
+            >
+              <List.Item.Meta
+                title={
+                  <span>
+                    <Text code>{entry.action}</Text>{" "}
+                    {entry.decision ? (
+                      <Tag color={entry.decision === "deny" ? "error" : "success"}>{entry.decision}</Tag>
+                    ) : (
+                      <Tag>-</Tag>
+                    )}{" "}
+                    {entry.resource}
+                  </span>
+                }
+                description={`${entry.actor} · ${time(entry.created_at, language)}`}
+              />
+            </List.Item>
+          )}
+        />
+      </div>
       <Modal
         open={selectedAudit !== null}
         title={t("审计详情")}
