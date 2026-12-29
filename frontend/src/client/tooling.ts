@@ -17,10 +17,10 @@ import {getApiBase} from "./config";
 import {ApiError, authedInit, describeError, request, tokenStore} from "./transport";
 
 export const toolingApi = {
-  changeToolAccess: (agentId: string, tools: string[], effect: "allow" | "deny") =>
+  changeToolAccess: (agentId: string, tools: string[], effect: "allow" | "deny", bindOnly = false) =>
     request<string[]>(`/agents/${agentId}/tool-access`, {
       method: "PUT",
-      body: JSON.stringify({tools, effect}),
+      body: JSON.stringify({tools, effect, bind_only: bindOnly || undefined}),
     }),
   saveShellSettings: (
     agentId: string,

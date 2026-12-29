@@ -389,6 +389,8 @@ export const api = {
     id: string,
     data: {
       tool_names?: string[];
+      tool_scope?: Agent["tool_scope"];
+      template_sync?: {slug: string; locale: string; version: string};
       name?: string;
       description?: string | null;
       system_prompt?: string;

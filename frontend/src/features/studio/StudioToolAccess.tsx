@@ -165,6 +165,13 @@ export function StudioToolAccess({agent, writable, snapshot, refresh}: Props) {
             <div key={tool.name} className="studio-tool">
               <div className="studio-tool-copy">
                 <b>{tool.name}</b>
+                {tool.blocking_reasons?.includes("scope_disabled") ? (
+                  <small>{t("已禁用工具")}</small>
+                ) : tool.allowed && tool.bound === false ? (
+                  <small>{t("已放行，未绑定")}</small>
+                ) : tool.allowed && tool.available === false ? (
+                  <small>{t("缺少运行依赖")}</small>
+                ) : null}
                 {!tool.shell_mode && <small>{tool.description}</small>}
                 {tool.shell_mode && (
                   <>

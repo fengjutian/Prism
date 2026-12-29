@@ -27,4 +27,3 @@ def snapshot(template):
         "mode": "manual",
         "baseline": fields,
     }
-

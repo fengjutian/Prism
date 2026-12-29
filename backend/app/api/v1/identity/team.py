@@ -12,7 +12,6 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.tool_scope import permits
 from app.api.contracts import ResponsesSpec
 from app.api.deps import get_principal, principal_actor, require_permission
 from app.api.helpers import get_or_404
@@ -22,6 +21,7 @@ from app.api.v1.identity.team_sessions import _board_run
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import READ, WRITE_AGENTS, Principal
+from app.core.tool_scope import permits
 from app.db.session import get_db
 from app.models.entities import (
     Agent,

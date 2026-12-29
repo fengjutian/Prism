@@ -28,8 +28,8 @@ from app.schemas.dto import (
     ErrorEnvelope,
     QuickPromptRead,
 )
-from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.catalog import agent_templates, agent_versions
+from app.services.agents.catalog.template_state import snapshot
 from app.services.audit.service import AuditService
 
 _ERRORS: ResponsesSpec = {

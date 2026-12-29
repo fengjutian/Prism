@@ -89,8 +89,7 @@ export function ToolCatalogPanel({
         {selected && (
           <p>
             {selected.description}{" "}
-            {selected.tool_names.join("、") ||
-              t("空目录。应用后将解除 Agent 的工具绑定限制，平台策略仍然生效。")}
+            {selected.tool_names.join("、") || t("应用空目录后，Agent 将无法使用工具。")}
           </p>
         )}
         {selected && canApply && (
@@ -112,7 +111,7 @@ export function ToolCatalogPanel({
                   !(await confirmDialog({
                     title: selected.tool_names.length
                       ? t("将用目录 {0} 覆盖 Agent {1} 的工具绑定。继续？", selected.name, agent.name)
-                      : t("将解除 Agent {0} 的工具绑定限制。继续？", agent.name),
+                      : t("应用后 Agent {0} 将无法使用工具。继续？", agent.name),
                   }))
                 )
                   return;

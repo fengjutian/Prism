@@ -43,6 +43,18 @@ export interface Agent {
 
   persona_code?: string | null;
   tool_names?: string[];
+  tool_scope?: "all_allowed" | "allowlist" | "none";
+  template_state?: {
+    slug: string;
+    locale: string;
+    version: string;
+    synced_at: string;
+    mode: "manual";
+    baseline: Pick<
+      Agent,
+      "description" | "system_prompt" | "welcome_message" | "quick_prompts" | "skill_names" | "tool_names"
+    >;
+  } | null;
   owner_id?: string | null;
   labels?: Record<string, unknown>;
 }
@@ -150,6 +162,7 @@ export interface PersonaInstantiateResult {
 
 /** 模板详情：含正文，用于创建前预览。 */
 export interface AgentTemplateDetail extends AgentTemplate {
+  version?: string;
   content: string;
   locale: string;
 }
@@ -515,6 +528,9 @@ export interface Tool {
 
 /** 某个 Agent 视角下的工具可用性。 */
 export interface AgentTool {
+  bound?: boolean;
+  available?: boolean;
+  blocking_reasons?: string[];
   access_kit?: string | null;
   access_kit_size?: number;
   access_kits?: Record<string, number> | null;

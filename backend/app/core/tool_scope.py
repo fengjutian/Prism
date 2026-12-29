@@ -25,4 +25,3 @@ def blockers(agent, tool, decision, dependencies=()) -> list[str]:
     if dependencies:
         reasons.append("dependencies")
     return reasons
-

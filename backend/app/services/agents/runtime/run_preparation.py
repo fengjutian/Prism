@@ -6,13 +6,13 @@ from uuid import uuid4
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.tool_scope import permits
 from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import log_event
 from app.core.request_context import principal_key_id_var, run_id_var
 from app.core.telemetry import record_runtime_event
+from app.core.tool_scope import permits
 from app.models.entities import (
     Agent,
     ApiKey,

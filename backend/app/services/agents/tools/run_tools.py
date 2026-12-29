@@ -6,11 +6,10 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app.services.tooling.office.dependencies import _dependencies
-from app.core.tool_scope import blockers, permits
 from app.core.config import settings
 from app.core.logging import log_event
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
+from app.core.tool_scope import blockers, permits
 from app.models.entities import (
     Agent,
     ToolInvocation,
@@ -38,6 +37,7 @@ from app.services.tooling.core.search import (
     tool_search_spec,
     total_chars,
 )
+from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.workspace import desktop_shell, managed
 from app.services.tooling.workspace.local_directory import _directory_snapshot
 from app.services.tooling.workspace.shell import shell_config

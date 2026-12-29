@@ -20,6 +20,7 @@ import {
 } from "@prism/ui";
 import {api} from "../../api";
 import {SkillPicker} from "../skills/SkillPicker";
+import {AgentCapabilities, type CapabilityPatch} from "./AgentCapabilities";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import {PptCapabilityPanel} from "./PptCapabilityPanel";
 import type {
@@ -36,8 +37,7 @@ import {RefreshCw} from "lucide-react";
 import {useAuth} from "../../stores/auth";
 import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
-interface Values {
-  tool_names?: string[];
+interface Values extends CapabilityPatch {
   name: string;
   description?: string;
   model: string;
@@ -265,6 +265,10 @@ export function AgentEditor({
       const saved = agent
         ? await api.updateAgent(agent.id, {
             tool_names: values.tool_names,
+            tool_scope: values.tool_scope,
+            template_sync: values.template_sync,
+            welcome_message: values.welcome_message,
+            quick_prompts: values.quick_prompts,
             name: payload.name,
             description: payload.description,
             model: payload.model,
@@ -443,7 +447,17 @@ export function AgentEditor({
       }
     >
       <div className="ui-dialog-form">
-        {agent && ["PPT 专家", "演示文稿专家"].includes(agent.name) && (
+        {agent?.tool_scope && (
+          <AgentCapabilities
+            key={agent.id}
+            agent={agent}
+            draft={draft}
+            apply={updateDraft}
+            onError={onError}
+            disabled={saving}
+          />
+        )}
+        {agent && !agent.tool_scope && ["PPT 专家", "演示文稿专家"].includes(agent.name) && (
           <PptCapabilityPanel
             key={agent.id}
             agentId={agent.id}

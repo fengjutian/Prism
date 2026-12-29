@@ -1,6 +1,7 @@
 """Make agent tool scope explicit and track the installed template baseline."""
 
 import sqlalchemy as sa
+
 from alembic import op
 
 revision = "da71cf023be9"
@@ -15,7 +16,9 @@ def upgrade() -> None:
     agents = sa.table("agents", sa.column("id"), sa.column("tool_names", sa.JSON()), sa.column("tool_scope"))
     db = op.get_bind()
     for key, names in db.execute(sa.select(agents.c.id, agents.c.tool_names)).all():
-        db.execute(agents.update().where(agents.c.id == key).values(tool_scope="allowlist" if names else "all_allowed"))
+        db.execute(
+            agents.update().where(agents.c.id == key).values(tool_scope="allowlist" if names else "all_allowed")
+        )
 
 
 def downgrade() -> None:
@@ -26,4 +29,3 @@ def downgrade() -> None:
             raise RuntimeError("Legacy scope cannot represent a disabled or empty allowlist")
     op.drop_column("agents", "template_state")
     op.drop_column("agents", "tool_scope")
-

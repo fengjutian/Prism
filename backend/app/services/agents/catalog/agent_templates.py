@@ -43,8 +43,8 @@ from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import current_tenant
 from app.models.entities import Agent, Skill
-from app.services.agents.catalog.template_state import snapshot
 from app.services.agents.catalog.expert_meta import BundledSubagent, ExpertMeta, load_expert_catalog
+from app.services.agents.catalog.template_state import snapshot
 from app.services.governance.secrets import assert_secrets_exist
 from app.services.model_providers.local_catalog import effective_default_model
 from app.services.skills_catalog.skills import assert_skills_exist

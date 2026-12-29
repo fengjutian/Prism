@@ -260,6 +260,9 @@ export function ToolAccessPanel({
     return acc;
   }, {});
   const visible = scope.filter((row) => filter === "all" || filter === status(row));
+  const repairable = visible.filter(
+    (row) => row.allowed && row.enabled && row.blocking_reasons?.includes("unbound") && !missing(row),
+  );
   const pending = visible.filter((row) => status(row) === "deny" && !missing(row));
   const readPending = pending.filter((row) => row.read_only === true);
   const selectable = visible.filter((row) =>
@@ -267,7 +270,9 @@ export function ToolAccessPanel({
   );
   const editable = (row: AgentTool) => row.enabled && !row.policy_blocked;
   const selectedRows = visible.filter((row) => selected.includes(row.name) && editable(row));
-  const allow = selectedRows.filter((row) => !row.allowed);
+  const allow = selectedRows.filter(
+    (row) => !row.allowed || (row.bound === false && !row.blocking_reasons?.includes("scope_disabled")),
+  );
   const deny = selectedRows.filter((row) => row.allowed);
   function clear() {
     setKit(undefined);
@@ -279,7 +284,7 @@ export function ToolAccessPanel({
     search("");
     select("all");
   }
-  async function apply(rows: AgentTool[], effect: "allow" | "deny") {
+  async function apply(rows: AgentTool[], effect: "allow" | "deny", bindOnly = false) {
     if (busy || !agentId || !activeName || !writable || !rows.length) return;
     const names = rows.map((row) => row.name);
     // ToolAccessChange.tools accepts at most 500 names per request.
@@ -294,7 +299,8 @@ export function ToolAccessPanel({
           setProgress(t("已提交 {0}/{1} 项", saved, names.length));
         }
         const batch = names.slice(saved, saved + batchSize);
-        await api.changeToolAccess(agentId, batch, effect);
+        if (bindOnly) await api.changeToolAccess(agentId, batch, effect, true);
+        else await api.changeToolAccess(agentId, batch, effect);
         saved += batch.length;
       }
       setProgress("");
@@ -305,7 +311,13 @@ export function ToolAccessPanel({
       }
       const failed = names.filter(
         (name) =>
-          !latest.some((item) => item.name === name && item.enabled && item.allowed === (effect === "allow")),
+          !latest.some(
+            (item) =>
+              item.name === name &&
+              item.enabled &&
+              item.allowed === (effect === "allow") &&
+              (effect === "deny" || item.available !== false),
+          ),
       );
       check([]);
       report(failed);
@@ -360,8 +372,14 @@ export function ToolAccessPanel({
           <Tag>{t("已停用")}</Tag>
         ) : row.policy_blocked ? (
           <Tag color="warning">{t("受限制")}</Tag>
+        ) : row.blocking_reasons?.includes("scope_disabled") ? (
+          <Tag color="warning">{t("已禁用工具")}</Tag>
+        ) : row.allowed && row.bound === false ? (
+          <Tag color="warning">{t("已放行，未绑定")}</Tag>
+        ) : row.allowed && row.available === false ? (
+          <Tag color="warning">{t("缺少运行依赖")}</Tag>
         ) : row.allowed ? (
-          <Tag color="success">{t("已放行")}</Tag>
+          <Tag color="success">{row.available ? t("可用") : t("已放行")}</Tag>
         ) : (
           <Tag>{t("未放行")}</Tag>
         ),
@@ -387,20 +405,35 @@ export function ToolAccessPanel({
       title: t("授权"),
       key: "action",
       align: "right",
-      width: 105,
+      width: 160,
       render: (_, row) =>
         !writable || !editable(row) ? (
           <span className="muted">—</span>
         ) : (
-          <Button
-            size="small"
-            disabled={busy}
-            danger={row.allowed}
-            aria-label={row.allowed ? t("拒绝使用 {0}", row.name) : t("允许使用 {0}", row.name)}
-            onClick={() => void apply([row], row.allowed ? "deny" : "allow")}
-          >
-            {row.allowed ? t("拒绝") : t("允许")}
-          </Button>
+          <span>
+            {row.allowed && row.bound === false && !row.blocking_reasons?.includes("scope_disabled") && (
+              <Button
+                size="small"
+                disabled={busy || missing(row)}
+                onClick={() => void apply([row], "allow", true)}
+              >
+                {t("补齐绑定")}
+              </Button>
+            )}
+            <Button
+              size="small"
+              disabled={busy}
+              danger={row.allowed}
+              aria-label={row.allowed ? t("拒绝使用 {0}", row.name) : t("允许使用 {0}", row.name)}
+              onClick={() => void apply([row], row.allowed ? "deny" : "allow")}
+            >
+              {row.allowed
+                ? t("拒绝")
+                : row.blocking_reasons?.includes("unbound")
+                  ? t("授权并绑定")
+                  : t("允许")}
+            </Button>
+          </span>
         ),
     },
   ];
@@ -551,6 +584,15 @@ export function ToolAccessPanel({
           </Inline>
           {writable && (
             <Inline size={6} wrap>
+              {!!repairable.length && (
+                <Button
+                  size="small"
+                  disabled={busy || loading || repairable.length > 50}
+                  onClick={() => void apply(repairable, "allow", true)}
+                >
+                  {t("补齐已放行的 {0} 项", repairable.length)}
+                </Button>
+              )}
               <Button
                 size="small"
                 disabled={busy || !readPending.length}

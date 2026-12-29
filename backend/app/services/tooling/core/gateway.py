@@ -26,13 +26,12 @@ import httpx
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.services.tooling.office.dependencies import _dependencies
-from app.core.tool_scope import permits
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import headless_run_var, principal_key_id_var, principal_var
 from app.core.telemetry import record_tool, span
 from app.core.tenancy import current_tenant
+from app.core.tool_scope import permits
 from app.db.result import affected_rows
 from app.models.entities import (
     Agent,
@@ -143,6 +142,7 @@ from app.services.tooling.core.offload import (
 from app.services.tooling.core.receipts import finish_receipt, operation_field, reserve
 from app.services.tooling.core.registry import ToolRegistry
 from app.services.tooling.office import local_catalog, local_files
+from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.workspace import desktop_shell, managed, project_shell, sqlite_tools
 from app.services.tooling.workspace.directory_tree import TREE_TOOL_NAMES
 from app.services.tooling.workspace.local_directory import (
@@ -540,9 +540,12 @@ class ToolGateway:
             decision = PolicyEngine(self._db).evaluate_tool(agent_id=agent_id, tool=tool, team_dispatch=dispatch)
             requester = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
             if requester is not None and not permits(requester, tool.name):
+                tools = tool.name
                 raise AppError(
-                    ErrorCode.POLICY_DENIED, f"当前 Agent 未绑定 {tool.name}，请检查工具绑定。",
-                    status_code=403, details={"missing_tools": [tool.name]},
+                    ErrorCode.POLICY_DENIED,
+                    f"当前 Agent 未绑定 {tools}，请检查工具绑定。",
+                    status_code=403,
+                    details={"missing_tools": [tool.name]},
                 )
             if decision.allowed and _dependencies([tool]).get(tool.name):
                 raise AppError(ErrorCode.TOOL_DISABLED, "工具缺少运行依赖。", status_code=409)

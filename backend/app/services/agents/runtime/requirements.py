@@ -23,8 +23,8 @@ _DOCUMENTS = (
             "visio.template_use",
         ),
     ),
-    (r"word|docx", ("word.create",)),
-    (r"excel|xlsx", ("excel.create",)),
+    (r"word|docx", ("word.create", "office.exec")),
+    (r"excel|xlsx", ("excel.create", "office.exec")),
     (r"powerpoint|pptx?", ("ppt.create", "office.exec")),
 )
 _CREATE = re.compile(

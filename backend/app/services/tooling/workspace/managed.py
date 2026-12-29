@@ -21,10 +21,10 @@ from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.orm import Session
 from sqlalchemy.orm.exc import StaleDataError
 
-from app.core.tool_scope import permits
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
 from app.core.tenancy import DEFAULT_TENANT, current_tenant
+from app.core.tool_scope import permits
 from app.models.entities import Agent, Conversation, Run, Team, TeamProject, ToolDefinition, ToolInvocation
 from app.services.agents.collaboration.team_runtime import restore_project, team_profile
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact

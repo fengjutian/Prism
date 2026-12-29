@@ -14,7 +14,6 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.tool_scope import blockers, permits
 from app.api.contracts import CONFLICT_ERRORS, INVOKE_ERRORS
 from app.api.deps import require_permission
 from app.api.helpers import count_rows, get_or_404
@@ -22,6 +21,7 @@ from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
 from app.core.request_context import run_id_var
 from app.core.security import INVOKE_TOOLS, READ, Principal
+from app.core.tool_scope import blockers, permits
 from app.db.session import get_db
 from app.models.entities import Agent, Conversation, Run, ToolArtifact, ToolDefinition
 from app.schemas.dto import (
@@ -58,9 +58,6 @@ class ToolCenterItem(AgentToolRead):
     read_only: bool
     requires_approval: bool
     missing_dependencies: list[str]
-
-
-
 
 
 @router.get("/agents/{agent_id}/replication-preflight")

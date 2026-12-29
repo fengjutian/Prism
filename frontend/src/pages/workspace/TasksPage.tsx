@@ -22,6 +22,7 @@ import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
 import {taskForAgent} from "./agentTasks";
+import {TaskPreflight} from "./TaskPreflight";
 import "./tasks.css";
 
 const taskIcons: Record<string, LucideIcon> = {
@@ -363,6 +364,22 @@ export function TasksPage() {
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
+        {selectedAgent?.tool_scope && (
+          <TaskPreflight
+            key={selectedAgent.id}
+            agentId={selectedAgent.id}
+            taskId={selectedRecommendation?.id === deckId ? "make-deck" : ""}
+            prompt={selectedCheckPrompt}
+          />
+        )}
+        {selectedTemplateAgent?.tool_scope && selectedTemplate && (
+          <TaskPreflight
+            key={selectedTemplateAgent.id}
+            agentId={selectedTemplateAgent.id}
+            taskId={selectedTemplate.id}
+            prompt={selectedTemplatePrompt}
+          />
+        )}
         {selectedAgent && selectedTask && selectedRecommendation ? (
           <div className="task-drawer">
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
