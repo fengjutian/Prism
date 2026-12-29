@@ -29,13 +29,20 @@ const add = (options: ToastOptions) =>
     description: renderDescription(options),
     timeout: options.timeout,
     priority: options.type === "error" ? "high" : undefined,
-    data: {placement: options.placement ?? "top-right"},
+    data: {placement: options.placement ?? "bottom-right"},
   });
 const show = (
   type: ToastKind,
   description: ReactNode,
   options?: Omit<ToastOptions, "type" | "description">,
-) => add({type, description, ...options});
+) =>
+  add({
+    type,
+    description,
+    // Reusing a live toast ID restarts its timer without adding another card.
+    id: typeof description === "string" ? `message:${type}:${description}` : undefined,
+    ...options,
+  });
 export const toast = {
   show: add,
   success: (content: ReactNode) => show("success", content),

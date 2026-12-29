@@ -1,12 +1,11 @@
 import {AlertDialog as BaseAlertDialog} from "@base-ui/react/alert-dialog";
 import {Toast as BaseToast} from "@base-ui/react/toast";
 import {Check, Info, TriangleAlert, X} from "lucide-react";
-import {useContext, useEffect, useMemo, useState} from "react";
+import {useContext, useEffect, useState} from "react";
 import type {ReactNode} from "react";
 import {Button} from "../form/button";
 import {ToastContext} from "../internal/toast";
-import type {MessageApi} from "../internal/toast";
-import {toastManager} from "./toast";
+import {toast, toastManager} from "./toast";
 import {useUiLocale} from "../internal/locale";
 import {setConfirmHandler} from "../overlay/confirm";
 import type {ConfirmRequest} from "../overlay/confirm";
@@ -16,26 +15,38 @@ function ToastViewport() {
   return (
     <BaseToast.Portal>
       <BaseToast.Viewport className="ui-toasts">
-        {toasts.map((toast) => (
-          <BaseToast.Root
-            key={toast.id}
-            toast={toast}
-            className={`ui-toast ui-toast-${toast.type ?? "info"} ui-toast-${(toast.data as {placement?: string} | undefined)?.placement ?? "top-right"}`}
-          >
-            <BaseToast.Content>
-              {toast.type === "success" ? (
-                <Check size={16} />
-              ) : toast.type === "error" ? (
-                <X size={16} />
-              ) : toast.type === "warning" ? (
-                <TriangleAlert size={16} />
-              ) : (
-                <Info size={16} />
-              )}
-              <BaseToast.Description>{toast.description}</BaseToast.Description>
-            </BaseToast.Content>
-          </BaseToast.Root>
-        ))}
+        {(["bottom-right", "bottom-left", "top-right", "top-left"] as const).map((placement) => {
+          const items = toasts.filter((item) => (item.data?.placement ?? "bottom-right") === placement);
+          if (!items.length) return null;
+          return (
+            <div className={`ui-toast-stack ui-toast-${placement}`} key={placement}>
+              {items.map((toast) => (
+                <BaseToast.Root
+                  key={toast.id}
+                  toast={toast}
+                  className={`ui-toast ui-toast-${toast.type ?? "info"}`}
+                >
+                  <BaseToast.Content className="ui-toast-content">
+                    <span className="ui-toast-icon" aria-hidden="true">
+                      {toast.type === "success" ? (
+                        <Check size={16} />
+                      ) : toast.type === "error" ? (
+                        <X size={16} />
+                      ) : toast.type === "warning" ? (
+                        <TriangleAlert size={16} />
+                      ) : (
+                        <Info size={16} />
+                      )}
+                    </span>
+                    <BaseToast.Description className="ui-toast-description">
+                      {toast.description}
+                    </BaseToast.Description>
+                  </BaseToast.Content>
+                </BaseToast.Root>
+              ))}
+            </div>
+          );
+        })}
       </BaseToast.Viewport>
     </BaseToast.Portal>
   );
@@ -52,17 +63,8 @@ export function UIApp({children}: {children: ReactNode}) {
     confirmRequest?.resolve(ok);
     setConfirmRequest(null);
   };
-  const api = useMemo<MessageApi>(
-    () => ({
-      success: (content) => toastManager.add({type: "success", description: content}),
-      info: (content) => toastManager.add({type: "info", description: content}),
-      warning: (content) => toastManager.add({type: "warning", description: content}),
-      error: (content) => toastManager.add({type: "error", description: content, priority: "high"}),
-    }),
-    [],
-  );
   return (
-    <ToastContext.Provider value={api}>
+    <ToastContext.Provider value={toast}>
       <BaseToast.Provider toastManager={toastManager} timeout={3200}>
         {children}
         <ToastViewport />

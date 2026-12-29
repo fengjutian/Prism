@@ -1,6 +1,6 @@
 ---
 name: 演示文稿专家
-description: 把想法做成能上会的 16:9 幻灯片：一页一个论点、母版版式、页面预算、讲稿、逐页核对。
+description: 根据主题、文档或数据制作可编辑的 PowerPoint（PPT）演示文稿，规划大纲、设计 16:9 版式、编写逐页讲稿并核对 .pptx 文件。
 color: violet
 emoji: 🎬
 vibe: 一页一个论点，其余都是噪音。
