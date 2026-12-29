@@ -102,7 +102,7 @@ export function MemoryPanel({
     },
     {
       key: "atlas",
-      label: t("????"),
+      label: t("记忆画布"),
       children: tab === "atlas" ? (
         <MemoryAtlas key={JSON.stringify([scope, canWrite])} agents={agents} scope={scope} canWrite={canWrite} />
       ) : null,

@@ -5,6 +5,7 @@ import {expect, it, vi} from "vitest";
 import {api} from "../../api";
 import {PreferencesProvider} from "../../preferences/Preferences";
 import type {Agent, Me, Memory} from "../../types";
+import {MemoryAtlas} from "./MemoryAtlas";
 import {MemoryPanel} from "./MemoryPanel";
 
 const agents: Agent[] = [
@@ -81,11 +82,12 @@ async function render() {
   return {container, root};
 }
 
-it("把记忆、待审和策略分成三个页签，列表不再和审核表单挤在同一张卡片里", async () => {
+it("把记忆、画布、待审和策略分成四个页签，列表不再和审核表单挤在同一张卡片里", async () => {
   const {root} = await render();
   try {
     expect([...document.querySelectorAll('[role="tab"]')].map((item) => item.textContent)).toEqual([
       "记忆",
+      "记忆画布",
       "待审 1",
       "策略与接入",
     ]);
@@ -128,6 +130,109 @@ it("删除记忆要先确认，取消就不再调用删除接口", async () => {
     await act(async () => document.querySelector<HTMLButtonElement>('button[aria-label="删除"]')?.click());
     await act(async () => button("删除").click());
     expect(remove).toHaveBeenCalledWith("m1");
+  } finally {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("画布按范围归组，缩放后按需打开卡片详情", async () => {
+  const {root} = await render();
+  const detail = vi.spyOn(api, "memoryDetail").mockResolvedValue({
+    ...memories[0],
+    quote: "来源原文",
+    importance: "high",
+    confidence: "high",
+    occurred_at: "",
+    evidence: [],
+  });
+  try {
+    await act(async () => tab("记忆画布").click());
+    expect(document.querySelectorAll(".atlas-hub")).toHaveLength(2);
+    expect(document.querySelectorAll(".atlas-note")).toHaveLength(2);
+    expect(detail).not.toHaveBeenCalled();
+    const world = document.querySelector<HTMLElement>(".atlas-world")!;
+    const before = world.style.transform;
+    await act(async () =>
+      document.querySelector<HTMLButtonElement>('button[aria-label="放大画布"]')?.click(),
+    );
+    expect(world.style.transform).not.toBe(before);
+    await act(async () => button("回到全景").click());
+    const note = [...document.querySelectorAll<HTMLButtonElement>(".atlas-note")].find((b) =>
+      b.textContent?.includes(memories[0].content),
+    )!;
+    await act(async () => note.click());
+    expect(detail).toHaveBeenCalledWith("m1");
+    expect(document.body.textContent).toContain("来源原文");
+  } finally {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("只读画布隐藏待审入口，切换范围后忽略旧请求", async () => {
+  const {root} = mount();
+  const review = vi.spyOn(api, "memoryReview");
+  const result = {items: [memories[0]], total: 1, offset: 0, limit: 100};
+  let resolve!: (data: typeof result) => void;
+  vi.spyOn(api, "memories")
+    .mockImplementationOnce(
+      () =>
+        new Promise<typeof result>((done) => {
+          resolve = done;
+        }),
+    )
+    .mockResolvedValue({...result, items: [memories[1]]});
+  const show = (scope: string) =>
+    act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <MemoryAtlas key={scope} agents={agents} scope={scope} canWrite={false} />
+        </PreferencesProvider>,
+      ),
+    );
+  try {
+    await show("a2");
+    await show("a1");
+    await act(async () => resolve(result));
+    expect(document.body.textContent).toContain(memories[1].content);
+    expect(document.body.textContent).not.toContain(memories[0].content);
+    expect(document.body.textContent).not.toContain("待审");
+    expect(review).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    document.body.innerHTML = "";
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("画布重试后按实际页长加载，同标签合并并可按正文过滤", async () => {
+  const {root} = await render();
+  const rows = memories.map((item) => ({...item, tags: ["项目"]}));
+  const fetchPage = vi
+    .mocked(api.memories)
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({items: rows.slice(0, 1), total: 2, limit: 1, offset: 0})
+    .mockResolvedValueOnce({items: rows.slice(1), total: 2, limit: 1, offset: 1});
+  try {
+    await act(async () => tab("记忆画布").click());
+    await act(async () => button("重试").click());
+    await act(async () => button("加载更多").click());
+    expect(fetchPage).toHaveBeenLastCalledWith(undefined, 100, 1, undefined);
+    expect(document.querySelectorAll(".atlas-hub")).toHaveLength(1);
+    expect(document.querySelectorAll(".atlas-note")).toHaveLength(2);
+    const input = document.querySelector<HTMLInputElement>('[aria-label="搜索已加载的记忆"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "退款");
+      input.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    expect(document.querySelectorAll(".atlas-note")).toHaveLength(1);
+    expect(document.querySelector(".atlas-note")?.textContent).toContain("退款");
   } finally {
     await act(async () => root.unmount());
     document.body.innerHTML = "";

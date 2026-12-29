@@ -22117,7 +22117,9 @@ export interface operations {
     };
     download_artifact_api_v1_artifacts__artifact_id__download_get: {
         parameters: {
-            query?: never;
+            query?: {
+                preview_pdf?: boolean;
+            };
             header?: {
                 authorization?: string | null;
                 "x-api-key"?: string | null;

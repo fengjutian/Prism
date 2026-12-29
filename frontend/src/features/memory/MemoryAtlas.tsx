@@ -14,16 +14,16 @@ export function MemoryAtlas(props: Props) {
     <>
       {props.canWrite && props.scope ? (
         <Select
-          label={t("????")}
+          label={t("画布图层")}
           value={layer}
           onChange={setLayer}
           options={[
-            {value: "saved", label: t("??")},
-            {value: "review", label: t("??")},
+            {value: "saved", label: t("记忆")},
+            {value: "review", label: t("待审")},
           ]}
         />
       ) : (
-        props.canWrite && <p className="muted">{t("???? Agent ????????")}</p>
+        props.canWrite && <p className="muted">{t("选择一个 Agent 可查看待审图层。")}</p>
       )}
       <AtlasData key={layer} {...props} review={layer === "review" && props.canWrite && !!props.scope} />
     </>
@@ -34,7 +34,7 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
   const {t} = usePreferences();
   const [items, setItems] = useState<(Memory | MemoryReviewItem)[]>([]);
   const [page, setPage] = useState({offset: 0});
-  const [total, setTotal] = useState(0);
+  const [nextOffset, setNextOffset] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [query, setQuery] = useState("");
@@ -55,7 +55,8 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
           setItems((old) =>
             Array.from(new Map([...old, ...data.items].map((row) => [row.id, row])).values()),
           );
-          setTotal(data.items.length ? data.total : page.offset);
+          const next = page.offset + data.items.length;
+          setNextOffset(data.items.length && next < data.total ? next : null);
         }
       } catch {
         if (active) setFailed(true);
@@ -77,11 +78,11 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
       const tag = draft ? item.subject?.trim() : item.tags.find((v) => v.trim())?.trim();
       const source = draft
         ? item.kind === "recall"
-          ? t("????")
-          : t("????")
+          ? t("召回冲突")
+          : t("事实候选")
         : item.agent_id
           ? (names.get(item.agent_id) ?? t("Agent"))
-          : t("??");
+          : t("租户");
       const name = tag || source;
       if (
         draft &&
@@ -112,43 +113,43 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
       <div className="atlas-bar">
         <Input
           type="search"
-          aria-label={t("????????")}
-          placeholder={t("????????")}
+          aria-label={t("搜索已加载的记忆")}
+          placeholder={t("搜索已加载的记忆")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
         {review && (
           <Select
-            label={t("??????")}
+            label={t("筛选待审记忆")}
             value={lens}
             onChange={setLens}
             options={[
-              {value: "", label: t("??")},
-              {value: "important", label: t("????")},
-              {value: "low", label: t("????")},
-              {value: "conflict", label: t("????")},
+              {value: "", label: t("全部")},
+              {value: "important", label: t("高重要性")},
+              {value: "low", label: t("低置信度")},
+              {value: "conflict", label: t("可能冲突")},
             ]}
           />
         )}
-        <span>{t("?? {0} ????? {1} ?", entries.length, items.length)}</span>
+        <span>{t("显示 {0} 条，已加载 {1} 条", entries.length, items.length)}</span>
         {loading ? (
           <Spin />
         ) : failed ? (
           <>
-            <span role="alert">{t("??????")}</span>
-            <Button onClick={() => setPage({...page})}>{t("??")}</Button>
+            <span role="alert">{t("画布加载失败")}</span>
+            <Button onClick={() => setPage({...page})}>{t("重试")}</Button>
           </>
         ) : (
           !review &&
-          items.length < total && (
-            <Button onClick={() => setPage({offset: page.offset + 100})}>{t("????")}</Button>
+          nextOffset !== null && (
+            <Button onClick={() => setPage({offset: nextOffset})}>{t("加载更多")}</Button>
           )
         )}
       </div>
       {entries.length ? (
         <Canvas entries={entries} select={select} />
       ) : (
-        !loading && !failed && <p className="muted">{t("????????????")}</p>
+        !loading && !failed && <p className="muted">{t("当前没有匹配的记忆卡片。")}</p>
       )}
       {selected && <Details key={selected.id} entry={selected} close={() => select(null)} />}
     </>
@@ -177,15 +178,15 @@ function Details({entry, close}: {entry: AtlasEntry; close: () => void}) {
   }, [item]);
   const data = "kind" in item ? item : detail;
   return (
-    <Drawer open title={t("????")} onClose={close} width={520}>
+    <Drawer open title={t("记忆详情")} onClose={close} width={520}>
       <strong>{entry.source}</strong>
       <p className="atlas-text">{item.content}</p>
-      {"tags" in item && <p>{item.tags.join(" ? ")}</p>}
+      {"tags" in item && <p>{item.tags.join(" · ")}</p>}
       {failed ? (
-        <p role="alert">{t("????????")}</p>
+        <p role="alert">{t("无法加载记忆详情")}</p>
       ) : data ? (
         <>
-          <p>{t("??? {0} ? ??? {1}", data.importance || "?", data.confidence || "?")}</p>
+          <p>{t("重要性 {0} · 置信度 {1}", data.importance || "—", data.confidence || "—")}</p>
           {data.quote && <blockquote className="atlas-text">{data.quote}</blockquote>}
         </>
       ) : (
@@ -248,21 +249,21 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
   return (
     <>
       <div className="atlas-bar">
-        <Button onClick={() => setView(overview)}>{t("????")}</Button>
+        <Button onClick={() => setView(overview)}>{t("回到全景")}</Button>
         <Button
-          aria-label={t("????")}
+          aria-label={t("缩小画布")}
           onClick={() => setView(zoom(camera, 0.8, size.w / 2, size.h / 2, overview.k))}
         >
-          ?
+          −
         </Button>
         <span>{Math.round(camera.k * 100)}%</span>
         <Button
-          aria-label={t("????")}
+          aria-label={t("放大画布")}
           onClick={() => setView(zoom(camera, 1.25, size.w / 2, size.h / 2, overview.k))}
         >
           +
         </Button>
-        <span>{t("??????????????????????")}</span>
+        <span>{t("拖动空白处平移，滚轮缩放，点击卡片查看详情。")}</span>
       </div>
       <div
         className="atlas-stage"
@@ -297,7 +298,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
                 title={g.name}
                 onClick={() => setView(fit(g))}
               >
-                {g.name} ? {g.cards.length}
+                {g.name} · {g.cards.length}
               </UnstyledButton>
               {g.cards.map((c) => (
                 <UnstyledButton
