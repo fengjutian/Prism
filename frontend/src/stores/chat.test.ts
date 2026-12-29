@@ -660,7 +660,11 @@ describe("chat store", () => {
       items: [{...failed, id: "newer", status: "succeeded"}],
     });
     await reconnectBackground(conversation, "owner");
-    expect(useChat.getState()).toMatchObject({interruptedReply: null, streamToolResults: [], recoverableRunId: null});
+    expect(useChat.getState()).toMatchObject({
+      interruptedReply: null,
+      streamToolResults: [],
+      recoverableRunId: null,
+    });
     expect(mocks.sendMessageStream).toHaveBeenCalledTimes(1);
   });
 

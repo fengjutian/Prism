@@ -196,7 +196,9 @@ function QuoteSelection({id}: {id: string}) {
           );
           window.getSelection()?.removeAllRanges();
           setPicked(null);
-          document.querySelector<HTMLElement>(".chat-workspace .composer :is(textarea, [contenteditable=true])")?.focus();
+          document
+            .querySelector<HTMLElement>(".chat-workspace .composer :is(textarea, [contenteditable=true])")
+            ?.focus();
         }}
       >
         {picked.text.length === 4000 ? t("引用追问（前 4000 字）") : t("引用追问")}
