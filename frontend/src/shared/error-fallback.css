@@ -1,0 +1,46 @@
+.error-fallback.workspace-page,
+.error-fallback.boot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: safe center;
+  padding: 24px 16px clamp(24px, 10vh, 112px);
+  overflow: auto;
+}
+.error-fallback.workspace-page {
+  min-height: min(64vh, 100%);
+}
+.error-recovery {
+  width: min(100%, 460px);
+  text-align: center;
+  color: var(--ink);
+}
+.error-recovery img {
+  display: block;
+  width: min(100%, 248px, 45vh);
+  height: auto;
+  margin: 0 auto 16px;
+}
+.error-recovery h2 {
+  margin: 0;
+  font-size: 21px;
+  line-height: 1.4;
+  font-weight: 650;
+}
+.error-recovery p {
+  margin: 8px 0 22px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--muted);
+  text-wrap: balance;
+}
+.error-recovery-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.error-recovery-actions .ui-button {
+  min-height: 36px;
+  padding-inline: 16px;
+}

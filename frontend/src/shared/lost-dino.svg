@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 164" fill="none">
+  <circle cx="123" cy="85" r="69" fill="#60d8b3" opacity=".13"/>
+  <path d="M21 77h46M184 99h44" stroke="#71cdb4" stroke-width="2" stroke-linecap="round" opacity=".5"/>
+  <path d="M27 76a9 9 0 0 1 11-9 12 12 0 0 1 23 9M190 98a10 10 0 0 1 19-6 8 8 0 0 1 13 6" fill="#c7f3e5"/>
+  <ellipse cx="122" cy="145" rx="82" ry="6" fill="#39ad8d" opacity=".2"/>
+  <g stroke="#11554c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M93 110Q78 95 81 91Q83 88 96 90Q84 72 91 71L103 70Q94 52 100 51L115 53Q110 34 116 34L132 44" fill="#ffbe59"/>
+    <path d="M126 119Q150 112 147 137Q157 145 145 145H132L123 132" fill="#39b696"/>
+    <path d="M89 106Q93 94 101 87L101 67Q100 39 132 39Q162 38 166 63Q187 63 187 80Q187 98 163 98H145Q153 133 126 138L126 139Q131 145 124 145H107Q102 145 102 137Q70 137 56 108Q53 99 62 104Q80 119 89 106Z" fill="#60dbaf"/>
+    <path d="M122 132Q121 104 135 93L163 93Q178 93 184 86Q181 96 162 96H143Q152 127 128 136Z" fill="#fff3cb" stroke="none"/>
+    <path d="M119 121Q132 124 134 115Q134 110 128 111L121 110" fill="#60dbaf"/>
+    <path d="M100 127Q111 121 117 130L118 138Q125 137 126 141" fill="#60dbaf"/>
+    <path d="M152 86q5-4 10 0M173 73v1M126 57l6-3"/>
+    <ellipse cx="137" cy="70" rx="4.4" ry="6.3" fill="#103e39" stroke="none"/>
+    <circle cx="138" cy="68" r="1.6" fill="white" stroke="none"/>
+    <ellipse cx="128" cy="81" rx="7" ry="3.5" fill="#ffab8f" stroke="none"/>
+    <path d="M111 65Q112 51 128 49" stroke="#b2f6d8" stroke-width="4"/>
+    <path d="M44 140l-5-6m11 6 2-10m146 9 5-8m-10 8-1-5" stroke="#42bc92"/>
+  </g>
+  <g fill="#169b80">
+    <circle cx="107" cy="96" r="4"/><circle cx="101" cy="105" r="3"/><circle cx="111" cy="107" r="2"/>
+    <path d="M178 28c0-13 21-14 21-1 0 9-10 8-10 16" stroke="#169b80" stroke-width="5" stroke-linecap="round" fill="none"/>
+    <circle cx="189" cy="52" r="3"/>
+  </g>
+  <path fill="#ffba43" d="m68 32 2 7 7 2-7 2-2 7-2-7-7-2 7-2zm146 32 1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/>
+</svg>
