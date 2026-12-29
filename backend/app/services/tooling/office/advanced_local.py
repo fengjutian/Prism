@@ -21,7 +21,7 @@ _TYPES = {
 }
 
 
-def process(kind, op, args, grant):
+def process(kind, op, args, grant, *, read=None):
     paths = list(args.get("files", args.get("paths", [args["path"]] if "path" in args else [])))
     inputs = []
     remaining = 32 * 1024**2
@@ -32,7 +32,7 @@ def process(kind, op, args, grant):
         typ = "image" if i and "picture" in args else op if kind == "convert" else kind
         if typ != "file" and Path(path).suffix.lower()[1:] not in _TYPES[typ].split():
             raise ValueError
-        body = read_local_bytes(path, grant_key=grant)
+        body = read(path) if read else read_local_bytes(path, grant_key=grant)
         remaining -= len(body)
         if remaining < 0:
             raise ValueError

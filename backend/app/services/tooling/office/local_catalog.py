@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.models.entities import ToolDefinition
 from app.services.tooling import api_examples, developer_catalog, quality_catalog
 from app.services.tooling.office import advanced_catalog, pro_catalog
+from app.services.tooling.office.document_inputs import document_schema
 
 PASSWORD_PATTERN = r"^\{\{secret:[A-Za-z][A-Za-z0-9_.-]{0,119}\}\}$"
 
@@ -117,9 +118,14 @@ FIELDS: dict[str, Any] = {
 
 def register(db: Session) -> None:
     catalog = {**TOOLS, **developer_catalog.WINDOWS}
-    existing = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(catalog))))
+    existing = {row.name: row for row in db.scalars(select(ToolDefinition).where(ToolDefinition.name.in_(catalog)))}
     for name, (desc, keys, read) in catalog.items():
         if name in existing:
+            row = existing[name]
+            if row.execution_type == "builtin" and row.input_schema:
+                updated = document_schema(name, row.input_schema)
+                if updated != row.input_schema:
+                    row.input_schema = updated
             continue
         props = {k: FIELDS[k] for k in keys.split()}
         native = name in developer_catalog.WINDOWS
@@ -183,7 +189,7 @@ def register(db: Session) -> None:
                 enabled=True,
                 read_only=read,
                 requires_approval=native,
-                input_schema=schema,
+                input_schema=document_schema(name, schema),
                 timeout_seconds=90,
             )
         )

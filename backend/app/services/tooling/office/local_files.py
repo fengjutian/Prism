@@ -24,6 +24,8 @@ from app.services.tooling import (
 from app.services.tooling.office import (
     advanced_catalog,
     advanced_local,
+    document_inputs,
+    local_catalog,
     local_data,
     local_office,
     local_visual,
@@ -34,12 +36,17 @@ from app.services.tooling.office import (
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
-def process(name, args, grant):
+def process(name, args, grant, *, sources=None):
+    def read_input(path):
+        if sources and path in sources:
+            return sources[path].read_bytes()
+        return read_local_bytes(path, grant_key=grant)
+
     if name in prism_extensions.TOOLS:
         result = prism_execution.execute(
             name,
             args,
-            read_bytes=lambda path: read_local_bytes(path, grant_key=grant),
+            read_bytes=read_input,
             repository=None,
             secret=None,
         )
@@ -53,13 +60,13 @@ def process(name, args, grant):
         return developer_local.process(name, args, grant)
     kind, op = name.split(".")
     if name in pro_catalog.TOOLS:
-        return pro_local.process(kind, op, args, grant)
+        return pro_local.process(kind, op, args, grant, inputs=sources)
     if name in advanced_catalog.TOOLS:
-        return advanced_local.process(kind, op, args, grant)
+        return advanced_local.process(kind, op, args, grant, read=read_input if sources else None)
     if kind == "file":
-        return local_data.inspect_files(op, args, grant)
+        return local_data.inspect_files(op, args, grant, read=read_input if sources else None)
     if kind == "data":
-        return local_data.transform(op, args, grant)
+        return local_data.transform(op, args, grant, read=read_input if sources else None)
     paths = args.get("paths", [args["path"]] if "path" in args else [])
     inputs = []
     remaining = 32 * 1024**2
@@ -74,7 +81,7 @@ def process(name, args, grant):
     for path in paths:
         if Path(path).suffix.lower() not in extensions["image" if name == "pdf.images" else kind]:
             raise ValueError
-        data = read_local_bytes(path, grant_key=grant)
+        data = read_input(path)
         remaining -= len(data)
         if remaining < 0:
             raise ValueError
@@ -90,39 +97,27 @@ def process(name, args, grant):
 
 
 def _ppt_inputs(db, args):
-    """Resolve explicit artifact references with the same ACLs as office.exec."""
-    refs = [*args.get("paths", []), args.get("path", "")]
-    refs.extend(args.get("data", {}).get("images", {}).values())
-    refs.append(args.get("data", {}).get("illustration", {}).get("image", ""))
-    paths = {}
-    for ref in refs:
-        if not ref.startswith("artifact:"):
-            continue
-        artifact_id, _, ext = ref.removeprefix("artifact:").rpartition(".")
-        if not artifact_id or ext.lower() not in {"pptx", "png", "jpeg", "jpg", "webp", "zip"}:
-            raise ValueError
-        path = ArtifactStore(db).resolve_input(artifact_id)
-        if path is None or path.stat().st_size > 16 * 1024**2:
-            raise ValueError
-        paths[ref] = path
-    return paths
+    return document_inputs.resolve_documents(db, "ppt.redesign", args)[1]
 
 
 async def execute(db, invocation_id, run_id, name, args, grant):
     if name.startswith(("zip.", "tar.", "gzip.", "archive7z.", "rar.", "zip_aes.")):
         return await local_zip.execute(db, invocation_id, run_id, name, args, grant)
     try:
-        if name in {"ppt.redesign", "ppt.review", "ppt.versions", "ppt.rollback"}:
-            inputs = _ppt_inputs(db, args)
-            task = asyncio.to_thread(pro_local.process, "ppt", name.split(".")[1], args, grant, inputs=inputs)
-        else:
-            task = asyncio.to_thread(process, name, args, grant)
+        fields = local_catalog.TOOLS[name][1].split()
+        args, sources = document_inputs.resolve_documents(db, name, args, fields)
+        task = asyncio.to_thread(process, name, args, grant, sources=sources)
         result = await asyncio.wait_for(task, timeout=85)
         if isinstance(result, dict):
             return result
         ext, body = result
         if not 0 < len(body) <= 16 * 1024**2:
             raise ValueError
+    except document_inputs.InvalidArtifact as exc:
+        artifact_id = exc.args[0]
+        raise AppError(
+            ErrorCode.TOOL_ARGUMENTS_INVALID, f"输入产物 {artifact_id} 不存在或不可用", status_code=422
+        ) from exc
     except AppError:
         raise
     except FileNotFoundError as exc:

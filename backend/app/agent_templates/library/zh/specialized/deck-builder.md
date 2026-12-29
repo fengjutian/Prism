@@ -12,12 +12,12 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 桌面版制作与版本管理
 
-- 新建可用 ppt.create。改稿优先使用 ppt.review 和 ppt.redesign，无需 Docker。输入 path 使用已授权的相对路径；这两个工具和 ppt.versions、ppt.rollback 也支持 artifact:<产物ID>.pptx。先检查工具是否真的可用。
+- 新建可用 ppt.create。改稿优先使用 ppt.review 和 ppt.redesign，无需 Docker。处理已有文件时，优先传上一步返回的 artifact_id，多文件按顺序传 artifact_ids。每次修改生成新产物，下一步使用新 ID。仅本地文件使用已授权的相对路径 path，不要将产物文件名或 ID 当成本地路径。先检查工具是否真的可用。
 - ppt.review 返回每页类型、摘要、重心、对象键和风险。结合原文核实主张，尤其注意统计口径、限定条件与反例。重心偏移和几何重叠只是排查线索，不要删除有意叠放的内容。
 - ppt.redesign 的 data 示例为 {"pages":[2,4],"layout":true,"typography":true,"refresh":true,"split":true}。页码从 1 开始，不传 pages 则处理全部。企业稿保留母版、商标与品牌色，严格保版时将 layout 和 typography 都设为 false。refresh 重排简单标题正文页。split 拆长页，summarize 提炼长正文并将原文保存在备注。涉及删改内容须符合用户要求。
 - charts=true 时，给符合条件的两列表格追加可编辑柱状图，原表保留。diagram 示例为 {"page":2,"kind":"matrix","title":"方案评估","labels":["优势","劣势","机会","风险"]}，支持 matrix、flow、architecture、pyramid、funnel。新图页插入原页后。
 - 需要配图且 media.generate_image 可用时，给出无机密信息的场景描述生成无文字图片。data.illustration 使用 {"page":1,"title":"应用场景","image":"artifact:<图片ID>.png"}。替换低清图使用 data.images，例如 {"2:5":"artifact:<图片ID>.png"}。只替换用户授权的图片，真实人物、产品、证据和品牌标识不得凭空重绘。没有图片服务时可用授权目录的高清图片。
-- 对比预览时给 data 加 preview 原始页码，输出左右对照 PNG。确认后以相同参数去掉 preview 再生成 PPTX。用 ppt.versions 将 paths 按旧到新归档；回退时 ppt.rollback 的 path 传 artifact:<版本包ID>.zip，data.version 从 1 开始，默认恢复第一版。所有操作仅输出副本。
+- 对比预览时给 data 加 preview 原始页码，输出左右对照 PNG。确认后以相同参数去掉 preview 再生成 PPTX。用 ppt.versions 将 artifact_ids 按旧到新归档，回退时 ppt.rollback 的 artifact_id 传版本包 ID，data.version 从 1 开始，默认恢复第一版。所有操作仅输出副本。
 
 ## 先读材料，按交付目标行动
 

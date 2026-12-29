@@ -14,8 +14,8 @@ from app.services.tooling.office import local_office
 from app.services.tooling.workspace.local_directory import read_local_bytes
 
 
-def inspect_files(op, args, grant):
-    return inspect_bytes(op, args, lambda path: read_local_bytes(path, grant_key=grant))
+def inspect_files(op, args, grant, *, read=None):
+    return inspect_bytes(op, args, read or (lambda path: read_local_bytes(path, grant_key=grant)))
 
 
 def _unique(pairs):
@@ -48,12 +48,12 @@ def _records(path, text):
         raise ValueError
 
 
-def _read(paths, grant):
+def _read(paths, grant, read=None):
     remaining = 8 * 1024**2
     rows = []
     columns = []
     for path in paths:
-        data = read_local_bytes(path, grant_key=grant)
+        data = read(path) if read else read_local_bytes(path, grant_key=grant)
         remaining -= len(data)
         if remaining < 0:
             raise ValueError
@@ -101,9 +101,9 @@ def _output(fmt, cols, rows):
     return fmt, buf.getvalue().encode("utf-8-sig")
 
 
-def transform(op, args, grant):
+def transform(op, args, grant, *, read=None):
     paths = args["paths"] if op == "merge" else [args["path"]]
-    cols, rows = _read(paths, grant)
+    cols, rows = _read(paths, grant, read)
     if op == "inspect":
         return {
             "rows": len(rows),
