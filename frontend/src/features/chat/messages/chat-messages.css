@@ -5,6 +5,13 @@
  * ChatScope 自带的默认主题是蓝色系，这里整体覆盖掉。
  */
 
+.chat-message-list {
+  --reply-avatar-space: 34px;
+  --reply-tools-space: 32px;
+  --reply-tools-width: 946px;
+  --reply-width: 920px;
+  --reply-padding: 14px;
+}
 .chat-message-list .cs-message {
   margin: 0;
   align-self: flex-start;
@@ -23,7 +30,7 @@
 }
 .chat-message-list .cs-message--incoming {
   /* 助手回复经常是长篇 Markdown，使用完整内容列，避免文档被挤成窄气泡。 */
-  width: min(920px, 100%);
+  width: min(var(--reply-width), 100%);
   max-width: 100%;
 }
 .chat-message-list .cs-message--outgoing {
@@ -63,9 +70,9 @@
 }
 .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
   width: fit-content;
-  max-width: calc(100% - 34px);
+  max-width: calc(100% - var(--reply-avatar-space));
   /* AI 回答整条包成一个卡片：头像留在框外，正文、来源和回复操作都在框内。 */
-  padding: 10px 14px 12px;
+  padding: 10px var(--reply-padding) 12px;
   border: 1px solid var(--line);
   border-radius: 12px 12px 12px 3px;
   background: var(--subtle);
@@ -75,8 +82,21 @@
   position: relative;
   box-sizing: border-box;
   width: fit-content;
-  max-width: min(100%, 946px);
-  padding-inline-end: 32px;
+  max-width: min(100%, var(--reply-tools-width));
+  padding-inline-end: var(--reply-tools-space);
+}
+.chat-message-list > .chat-approval-note.chat-interruption {
+  --reply-span: min(100%, var(--reply-width));
+  box-sizing: border-box;
+  width: calc(var(--reply-span) - var(--reply-avatar-space));
+  margin-inline: var(--reply-avatar-space) 0;
+  padding-inline: calc(var(--reply-padding) - 2px) var(--reply-padding);
+}
+.chat-message-list > .chat-reply-with-tools ~ .chat-approval-note.chat-interruption {
+  --reply-span: calc(min(100%, var(--reply-tools-width)) - var(--reply-tools-space));
+}
+.chat-interruption-copy > .run-attachments {
+  padding-inline: 0;
 }
 .chat-reply-with-tools > .chat-reply-tools {
   position: absolute;
@@ -135,9 +155,12 @@
 }
 
 @media (max-width: 640px) {
+  .chat-message-list {
+    --reply-padding: 12px;
+  }
   .chat-message-list .cs-message--incoming .cs-message__content-wrapper {
     max-width: calc(100% - 32px);
-    padding: 8px 12px 10px;
+    padding: 8px var(--reply-padding) 10px;
   }
   .chat-message-list .cs-message--incoming .cs-message__content {
     padding: 0;

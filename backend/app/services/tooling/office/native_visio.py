@@ -1517,6 +1517,10 @@ def add_title(body: bytes, page_number: int, text: str, points: int):
 
     def action(doc):
         page = doc.Pages.Item(page_number)
+        try:
+            page.AutoSize = False
+        except Exception:
+            pass
         _remove_shapes(page, ("PrismTitle",))
         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
@@ -1524,10 +1528,6 @@ def add_title(body: bytes, page_number: int, text: str, points: int):
         content_top = bounds[3] if bounds is not None else page_height - 0.5
         top = content_top + 0.75
         if top > page_height:
-            try:
-                page.AutoSize = False
-            except Exception:
-                pass
             page_height = top + 0.2
             page.PageSheet.CellsU("PageHeight").FormulaU = f"{page_height} in"
         width = max(0.5, min(8.0, page_width - 0.5))
@@ -1567,6 +1567,10 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
 
     def action(doc):
         page = doc.Pages.Item(page_number)
+        try:
+            page.AutoSize = False
+        except Exception:
+            pass
         _remove_shapes(page, ("PrismLegend",))
         bounds = _content_bounds(page, ("PrismBackground", "PrismTitle", "PrismLegend"))
         page_width = page.PageSheet.CellsU("PageWidth").ResultIU
@@ -1578,11 +1582,6 @@ def add_legend(body: bytes, page_number: int, legend_mode: str):
         height = 0.4 + 0.4 + len(entries) * row_height + 0.2
         left = content_right + 0.3
         top = max(content_top, height + 0.2)
-        if left + width + 0.2 > page_width or top > page_height:
-            try:
-                page.AutoSize = False
-            except Exception:
-                pass
         if left + width + 0.2 > page_width:
             page_width = left + width + 0.2
             page.PageSheet.CellsU("PageWidth").FormulaU = f"{page_width} in"
