@@ -202,8 +202,11 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install
+        # 依赖全是 optional extras：不装的话引擎用例会因为「可选依赖缺失」整片 skip，
+        # 门禁就只剩目录和检索那点东西。装 office / developer / mcp 让文档引擎、
+        # 代码解析和 MCP 传输层真跑（browser 依赖要下浏览器，不装）。
         run: |
-          pip install -e .
+          pip install -e ".[office,developer,mcp]"
           pip install pytest==9.0.3 pytest-timeout==2.4.0 ruff==0.12.3
       - name: Lint and format check
         run: |
