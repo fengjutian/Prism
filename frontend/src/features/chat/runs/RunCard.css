@@ -50,12 +50,13 @@
   min-height: 0;
   padding-bottom: 16px;
 }
-.run-card .chat-run-controls {
+.run-card .run-card-body .chat-run-controls {
   --run-background: var(--surface);
   align-content: start;
   max-height: min(68dvh, 100dvh - 62px);
   overscroll-behavior: contain;
   padding: 0 14px 6px;
+  background: var(--surface);
   border: none;
   border-radius: 0;
   gap: 12px;
@@ -85,6 +86,25 @@
 .run-card .chat-run-line {
   position: static;
   gap: 10px 8px;
+  justify-content: flex-end;
+  background: transparent;
+}
+.run-card .chat-run-line:has(> .run-watch) .chat-run-stats {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.run-card .chat-run-line > .run-watch {
+  display: contents;
+}
+.run-card .run-watch > small[role="status"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 260px) {
+  .run-card .run-watch > small[role="status"] {
+    flex-basis: 100%;
+  }
 }
 .run-card .chat-run-plan {
   flex-wrap: wrap;
@@ -155,4 +175,7 @@
   font-size: 12px;
   font-weight: 500;
   padding-inline: 0 6px;
+}
+.run-card .chat-run-line > .run-watch > .ui-button {
+  margin-inline-start: 0;
 }

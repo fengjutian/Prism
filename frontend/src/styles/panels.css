@@ -2226,27 +2226,23 @@ button.artifact-thumb:hover {
   grid-template-columns: minmax(0, 1fr) minmax(0, 0.8fr) minmax(0, 1.4fr);
 }
 /* 人工复核队列 / 版本质量历史：工具栏压成一行，空态并入工具栏，不再额外占一行。 */
-.run-review-card.ui-card > .ui-card-head {
-  padding: 8px 14px;
-}
-.run-review-card.ui-card > .ui-card-head .ui-card-head-title {
-  font-size: 14px;
-}
-.run-review-card.ui-card > .ui-card-body {
-  padding: 10px 14px 12px;
-}
-.run-review-card.ui-card > .ui-card-body > .run-filters {
+.run-review-card > .run-filters {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-bottom: 0;
 }
-.run-review-card.ui-card > .ui-card-body > .run-filters > .ui-select {
+.run-review-card > .run-filters > h3 {
+  margin: 0 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.run-review-card > .run-filters > .ui-select {
   width: 170px;
   max-width: 100%;
 }
-.run-review-card.ui-card > .ui-card-body > .run-filters > .ui-button {
+.run-review-card > .run-filters > .ui-button {
   flex: none;
 }
 .run-verification {

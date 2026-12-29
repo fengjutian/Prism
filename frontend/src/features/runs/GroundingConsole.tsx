@@ -1,4 +1,4 @@
-import {Button, Card, Input, Select, Spin, Tag} from "@prism/ui";
+import {Button, Input, Select, Spin, Tag} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
@@ -148,8 +148,9 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
   const reports = triage ? [] : ((rows ?? []) as Report[]);
   const label = (k: string) => (names[k] ? t(names[k]) : k);
   return (
-    <Card size="small" className="run-review-card" title={triage ? t("人工复核队列") : t("版本质量历史")}>
+    <section className="run-review-card">
       <div className="run-filters">
+        <h3>{triage ? t("人工复核队列") : t("版本质量历史")}</h3>
         <Select
           aria-label={triage ? t("状态") : t("智能体")}
           value={filter}
@@ -217,6 +218,6 @@ export function GroundingConsole({agents, onError, mode, active = true}: Props) 
           </section>
         );
       })}
-    </Card>
+    </section>
   );
 }
