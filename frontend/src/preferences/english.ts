@@ -3126,6 +3126,9 @@ export const english = new Map<string, string>([
     "Your role can only view agents; editing needs write:agents.",
   ],
   ["还没有 Agent。", "No agents yet."],
+  ["搜索 Agent", "Search agents"],
+  ["搜索名称、描述、模型或技能", "Search by name, description, model or skill"],
+  ["没有匹配的 Agent，试试其他关键词或分类。", "No matching agents. Try another keyword or category."],
   ["API 密钥", "API keys"],
   ["创建密钥", "Create key"],
   [

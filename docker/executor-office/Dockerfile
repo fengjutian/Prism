@@ -35,7 +35,8 @@ RUN apt-get update \
 RUN pip install --no-cache-dir \
         python-docx==1.2.0 \
         openpyxl==3.1.5 \
-        python-pptx==1.0.2
+        python-pptx==1.0.2 \
+        pypdfium2==4.30.0
 
 # 图表：**可选**能力（matplotlib 装完约 +120 MB，默认不装）。
 # 开启方式：docker build --build-arg CHARTS=on
@@ -69,6 +70,7 @@ RUN chmod 0755 /opt/oaos/evidence/render_research_bundle.py
 COPY docker/executor-office/templates/build_templates.py /opt/oaos/office-templates/build_templates.py
 RUN python3 /opt/oaos/office-templates/build_templates.py --out /opt/oaos/templates
 COPY docker/executor-office/templates/inspect_deck.py /opt/oaos/office-templates/inspect_deck.py
+COPY docker/executor-office/templates/design_deck.py /opt/oaos/office-templates/design_deck.py
 RUN chmod 0755 /opt/oaos/office-templates/inspect_deck.py
 
 # 预览脚本：路径与内置技能正文里引用的完全一致，改一处要同时改两处。

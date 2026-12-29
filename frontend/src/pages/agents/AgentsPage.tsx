@@ -1,10 +1,23 @@
 import {useSearchParams} from "react-router-dom";
 import {TeamsPanel} from "../../features/teams/TeamsPanel";
 import {useEffect, useMemo, useState} from "react";
-import {Alert, App, Button, Card, Empty, Pagination, Inline, Table, Tag, Text, Tooltip} from "@prism/ui";
+import {
+  Alert,
+  App,
+  Button,
+  Card,
+  Empty,
+  Pagination,
+  Inline,
+  Input,
+  Table,
+  Tag,
+  Text,
+  Tooltip,
+} from "@prism/ui";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import type {TableColumnsType} from "@prism/ui";
-import {Plus} from "lucide-react";
+import {Plus, Search} from "lucide-react";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
 import {useUi} from "../../stores/ui";
@@ -77,6 +90,8 @@ export function AgentsPage() {
   const [divisionOrder, setDivisionOrder] = useState<string[]>([]);
   const [sourceFilter, setSourceFilter] = useState<AgentSource>("all");
   const [divisionFilter, setDivisionFilter] = useState("all");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
   const [pageLoading, setPageLoading] = useState(true);
   // 增删改之后让它 +1，触发当前页重新查询（不重置页码）。
   const [reloadKey, setReloadKey] = useState(0);
@@ -196,8 +211,15 @@ export function AgentsPage() {
             divisionFilter === "all" ||
             (item.division ?? "other") === divisionFilter,
         )
-        .map((item) => item.agent),
-    [categorized, sourceFilter, divisionFilter],
+        .map((item) => item.agent)
+        .filter(
+          (agent) =>
+            !query ||
+            [agent.name, agent.description, agent.model, ...agent.skill_names].some((value) =>
+              value?.toLowerCase().includes(query),
+            ),
+        ),
+    [categorized, sourceFilter, divisionFilter, query],
   );
   const total = filteredItems.length;
   const pageItems = filteredItems.slice((page - 1) * pageSize, page * pageSize);
@@ -472,39 +494,56 @@ export function AgentsPage() {
             message={t("当前角色只能查看 Agent，编辑需要 write:agents 权限。")}
           />
         )}
-        {filters}
-        {sourceFilter === "default_expert" && divisionOptions.length > 0 && (
-          <Inline className="agent-source-filter agent-division-filter" size={6} wrap>
-            <Text type="secondary" className="agent-division-label">
-              {t("分类")}
-            </Text>
-            <Button
-              size="small"
-              type={divisionFilter === "all" ? "primary" : "default"}
-              onClick={() => {
-                setDivisionFilter("all");
+        <div style={{display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 24}}>
+          <div style={{minWidth: 0}}>
+            {filters}
+            {sourceFilter === "default_expert" && divisionOptions.length > 0 && (
+              <Inline className="agent-source-filter agent-division-filter" size={6} wrap>
+                <Text type="secondary" className="agent-division-label">
+                  {t("分类")}
+                </Text>
+                <Button
+                  size="small"
+                  type={divisionFilter === "all" ? "primary" : "default"}
+                  onClick={() => {
+                    setDivisionFilter("all");
+                    setPage(1);
+                  }}
+                >
+                  {t("全部")}
+                  <span className="agent-source-count">{sourceCounts.default_expert}</span>
+                </Button>
+                {divisionOptions.map((id) => (
+                  <Button
+                    key={id}
+                    size="small"
+                    type={divisionFilter === id ? "primary" : "default"}
+                    onClick={() => {
+                      setDivisionFilter(id);
+                      setPage(1);
+                    }}
+                  >
+                    {divisionLabelFor(id)}
+                    <span className="agent-source-count">{expertDivisionCounts[id] ?? 0}</span>
+                  </Button>
+                ))}
+              </Inline>
+            )}
+          </div>
+          <div style={{width: "min(360px, 100%)", marginBottom: 12}}>
+            <Input
+              allowClear
+              prefix={<Search size={16} aria-hidden="true" />}
+              aria-label={t("搜索 Agent")}
+              placeholder={t("搜索名称、描述、模型或技能")}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
                 setPage(1);
               }}
-            >
-              {t("全部")}
-              <span className="agent-source-count">{sourceCounts.default_expert}</span>
-            </Button>
-            {divisionOptions.map((id) => (
-              <Button
-                key={id}
-                size="small"
-                type={divisionFilter === id ? "primary" : "default"}
-                onClick={() => {
-                  setDivisionFilter(id);
-                  setPage(1);
-                }}
-              >
-                {divisionLabelFor(id)}
-                <span className="agent-source-count">{expertDivisionCounts[id] ?? 0}</span>
-              </Button>
-            ))}
-          </Inline>
-        )}
+            />
+          </div>
+        </div>
         <div className="agents-page-table" key={`${page}:${pageSize}:${sourceFilter}:${divisionFilter}`}>
           <Table<Agent>
             rowKey="id"
@@ -515,7 +554,12 @@ export function AgentsPage() {
             scroll={{x: 1030}}
             pagination={false}
             locale={{
-              emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={t("还没有 Agent。")} />,
+              emptyText: (
+                <Empty
+                  image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  description={query ? t("没有匹配的 Agent，试试其他关键词或分类。") : t("还没有 Agent。")}
+                />
+              ),
             }}
           />
         </div>

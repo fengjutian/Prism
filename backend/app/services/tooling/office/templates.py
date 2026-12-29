@@ -35,6 +35,7 @@ PPTX_TEMPLATE_FILES: dict[str, str] = {
 TEMPLATE_BUILDER_SCRIPT = "/opt/oaos/office-templates/build_templates.py"
 # 页面预算自检脚本（同样只由镜像提供）。
 DECK_INSPECTION_SCRIPT = "/opt/oaos/office-templates/inspect_deck.py"
+DECK_DESIGN_SCRIPT = "/opt/oaos/office-templates/design_deck.py"
 
 
 def docx_template_path(template_id: str) -> str:

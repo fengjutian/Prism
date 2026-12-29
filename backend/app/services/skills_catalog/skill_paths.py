@@ -25,6 +25,7 @@ SKILL_PATH_TOKENS: dict[str, str] = {
     "{{PPTX_TEMPLATE_CORP_16X9_PATH}}": templates.pptx_template_path("corp-16x9"),
     "{{TEMPLATE_BUILDER_SCRIPT}}": templates.TEMPLATE_BUILDER_SCRIPT,
     "{{DECK_INSPECTION_SCRIPT}}": templates.DECK_INSPECTION_SCRIPT,
+    "{{DECK_DESIGN_SCRIPT}}": templates.DECK_DESIGN_SCRIPT,
     "{{OFFICE_RENDER_SCRIPT}}": OFFICE_RENDER_SCRIPT,
 }
 
