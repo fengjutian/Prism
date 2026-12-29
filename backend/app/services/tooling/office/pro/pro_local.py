@@ -809,8 +809,13 @@ def _add_annotations(field, items, body):
     if native_visio.is_native(generated[1]) and native_visio.available():
         try:
             return native_visio.add_annotations(generated[1], field, items, flow)
-        except (native_visio.VisioUnavailable, ValueError):
-            pass
+        except (native_visio.VisioUnavailable, ValueError) as exc:
+            # 注释没写进原生文件，但流程结构里的条目已经写进去了。退回结构化结果，
+            # 并留痕——否则调用方以为注释写成功了。
+            logger.warning(
+                "visio annotations not applied to native file",
+                extra={"fields": {"phase": "add_annotations", "field": field, "reason": str(exc)}},
+            )
     return generated
 
 

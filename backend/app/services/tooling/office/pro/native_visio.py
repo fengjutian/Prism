@@ -12,6 +12,7 @@ import copy
 import ctypes
 import io
 import json
+import logging
 import math
 import os
 import shutil
@@ -27,6 +28,8 @@ from xml.etree import ElementTree as ET
 
 from defusedxml.ElementTree import fromstring
 from prism_tools.engines.pro import pro_graph
+
+logger = logging.getLogger(__name__)
 
 
 class VisioUnavailable(RuntimeError):
@@ -1626,8 +1629,12 @@ def _copy_document_properties(source, target) -> None:
     ):
         try:
             setattr(target, attr, getattr(source, attr))
-        except Exception:
-            pass
+        except Exception as exc:
+            # 单个页面设置项复制不过去时不能装作复制了：页眉页脚会跟原文件对不上。
+            logger.warning(
+                "visio page setup attribute not copied",
+                extra={"fields": {"phase": "copy_page_setup", "attr": attr, "reason": str(exc)}},
+            )
 
 
 def _copy_page_setup(source_page, target_page) -> None:
@@ -1812,13 +1819,21 @@ def _copy_visual_page(source_data: bytes, target_data: bytes):
         if not removed:
             return target_data
         return ET.tostring(target_root, encoding="utf-8", xml_declaration=True)
-    ids = []
+    ids: set[int] = set()
     for shape in target_shapes:
+        raw_id = shape.get("ID")
         try:
-            ids.append(int(shape.get("ID")))
-        except Exception:
-            pass
+            ids.add(int(raw_id))
+        except (TypeError, ValueError):
+            # ID 解析不出来就不能算数——漏掉一个已有 ID，新建的形状就可能与它撞号，
+            # 撞号之后 Visio 打开文件会报结构错。
+            logger.warning(
+                "visio shape id not parseable",
+                extra={"fields": {"phase": "clone_visual_shapes", "shape_id": str(raw_id)}},
+            )
     next_id = max(ids, default=0) + 1
+    while next_id in ids:
+        next_id += 1
     for shape in visual_shapes:
         clone = copy.deepcopy(shape)
         clone.set("ID", str(next_id))
