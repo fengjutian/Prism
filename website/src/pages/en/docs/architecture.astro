@@ -24,6 +24,8 @@ const sections = [
   { id: 'limits', label: 'Limits and defaults' },
   { id: 'codemap', label: 'Code map' },
   { id: 'tradeoffs', label: 'Design trade-offs' },
+  { id: 'walkthrough', label: 'Tracing a report request' },
+  { id: 'diagnosis', label: 'Locate delivery failures' },
   { id: 'status', label: 'Implementation status' },
 ];
 
@@ -430,6 +432,31 @@ yield RunFinished(result)`;
     <p>These are trade-offs under the current implementation, not permanent conclusions. Before changing the architecture, read the “Boundaries” section of the relevant page; it usually already states what is excluded and what is pending.</p>
   </section>
 
+  <section id="walkthrough">
+    <h2>Tracing a report request</h2>
+    <p>Ask for a monthly report from synthetic orders. Start with a read-only lookup, then request a file. Keep the run ID so a missing input can be distinguished from a missing deliverable.</p>
+    <ol>
+      <li>Check the agent, logical model and available tools on the first model request. If the list is missing, inspect bindings and context budget.</li>
+      <li>Trace the lookup by invocation ID. Add three known order amounts by hand and compare the total with both the tool result and report.</li>
+      <li>Check the generated artifact can be downloaded. Verify that a test account without conversation access cannot obtain it from the same entry point.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Locate delivery failures</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Request without a tool call</td><td>Check tool exposure and whether the mode permits execution.</td></tr>
+          <tr><td>Correct lookup, wrong total</td><td>Compare the result to the next context. Inspect truncation, units and aggregation.</td></tr>
+          <tr><td>File created, download fails</td><td>Check registration, tenant, authorization and retention.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/visibility#walkthrough">Replay a retry</a></p>
+  </section>
+
   <section id="status">
     <h2>Implementation status</h2>
     <p>So a diagram never implies capability, implementation is tracked separately:</p>
@@ -455,3 +482,9 @@ yield RunFinished(result)`;
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  #harness code {
+    overflow-wrap: anywhere;
+  }
+</style>

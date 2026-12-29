@@ -10,6 +10,8 @@ const sections = [
   { id: 'checkpoint', label: 'Checkpoints' },
   { id: 'publish', label: 'Release gates' },
   { id: 'api', label: 'API quick reference' },
+  { id: 'walkthrough', label: 'Rehearse two-step approval' },
+  { id: 'diagnosis', label: 'Investigate stalled approvals' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -133,6 +135,31 @@ on trigger → copy into ToolApproval.steps snapshot
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Rehearse two-step approval</h2>
+    <p>Use a mock mail service that only records calls. Assign two separate reviewers to sequential steps. Reset the mock counter before each test.</p>
+    <ol>
+      <li>Submit a call and record run_id and invocation_id. After the first approval, verify the second step is pending and the counter is zero.</li>
+      <li>After the second approval, reconcile two decisions with one execution. Confirm the original run resumes and record the result.</li>
+      <li>Start a separate test and reject at step two. Ensure no invocation occurs and the answer does not claim completion.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Investigate stalled approvals</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>No pending item</td><td>Check the policy decision and eligibility for the current step.</td></tr>
+          <tr><td>Decision returns 409</td><td>Reload the instance and check existing decisions before retrying.</td></tr>
+          <tr><td>Approved without a result</td><td>Check for another step, a failed resume or a missing receipt before resending.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/visibility#walkthrough">Replay a retry</a></p>
   </section>
 
   <section id="boundaries">

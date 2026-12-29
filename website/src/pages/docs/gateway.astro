@@ -11,6 +11,8 @@ const sections = [
   { id: 'resilience', label: '重试与熔断' },
   { id: 'quota', label: '配额闸门' },
   { id: 'observability', label: '观测与接口' },
+  { id: 'walkthrough', label: '路由匹配演练' },
+  { id: 'diagnosis', label: '网关故障分流' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -135,6 +137,31 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
       </table>
     </div>
     <p>入站兼容层复用平台 API Key、权限与现有配额 / 熔断，不是无鉴权代理。Redis 版熔断与配额可以通过 <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code> 开启，不可用时回退到进程内 / 数据库实现。</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>路由匹配演练</h2>
+    <p>假设有三条测试规则：精确匹配 report-pro 指向 A，前缀 report-* 指向 B，通配 * 指向 C。三个上游均健康且能力相同。先预测首选，再查看真实运行记录。</p>
+    <ol>
+      <li>分别请求 report-pro、report-lite 和 chat。预期首选依次为 A、B、C。先固定输入，避免能力筛选干扰。</li>
+      <li>为 A 显式配置备用上游 B。让模拟上游 A 在输出前返回 503，观察重试记录与最终 provider_id。匹配到前缀规则本身不会自动建立备用关系。</li>
+      <li>让 A 输出一小段文字后中断。确认客户端没有接上 B 的新回答。把这次中断与完全没有输出的失败分开统计。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>网关故障分流</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>请求未到上游</td><td>先看配额、模型匹配、能力筛选与熔断状态。</td></tr>
+          <tr><td>同一上游连续返回 401</td><td>核对密钥引用和目标地址，单纯增加重试次数无法修复认证。</td></tr>
+          <tr><td>逻辑模型相同，费用有变化</td><td>对照实际 provider_id、输入输出用量、重试及模型价格配置。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/model-switching#walkthrough">备用模型上线演练</a></p>
   </section>
 
   <section id="boundaries">

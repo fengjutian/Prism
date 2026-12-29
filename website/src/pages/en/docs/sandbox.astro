@@ -13,6 +13,8 @@ const sections = [
   { id: 'files', label: 'Inputs and artifacts' },
   { id: 'network', label: 'Network policy' },
   { id: 'lifecycle', label: 'Lifecycle' },
+  { id: 'walkthrough', label: 'Verify file delivery' },
+  { id: 'diagnosis', label: 'Diagnose failures by stage' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -151,6 +153,31 @@ agent-executor --check
       <li>Workers periodically run <code>agent-executor --cleanup</code>, removing only executor-labelled containers past their deadline.</li>
       <li>Firecracker timeouts are enforced by the host killing the VM, not by a timer in the guest.</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Verify file delivery</h2>
+    <p>Use a text fixture with three synthetic orders, one per line. Count rows and write count.txt in the output directory. Run this small offline case before a real workload.</p>
+    <ol>
+      <li>Register the input for the current tenant. Record invocation ID, backend and mount location. Confirm the task reads the registered file.</li>
+      <li>Have the program write 3 to /workspace/output/count.txt. Check exit status, artifact listing and downloaded content separately.</li>
+      <li>Repeat with the result printed only to standard output. Compare the two runs to distinguish visible logs from downloadable files.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Diagnose failures by stage</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>sandbox_unavailable</td><td>Check the selected backend, host prerequisites and startup logs while preserving isolation.</td></tr>
+          <tr><td>Cannot overwrite input</td><td>Inputs are read-only. Write a new file in the output directory.</td></tr>
+          <tr><td>Exit succeeded but no artifact</td><td>Check output location, file type and size and count limits.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/architecture#walkthrough">Tracing a report request</a></p>
   </section>
 
   <section id="boundaries">

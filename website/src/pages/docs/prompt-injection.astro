@@ -11,6 +11,8 @@ const sections = [
   { id: 'memory', label: '记忆与写入' },
   { id: 'scope', label: '任务范围' },
   { id: 'guardrails', label: '内容审核' },
+  { id: 'walkthrough', label: '对照实验：同一句话的两种来源' },
+  { id: 'diagnosis', label: '区分误报、漏检与降级' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -132,6 +134,31 @@ const normalize = `# 资料正文里的伪造角色与换行
       <li>L3 起，规则从 <code>log</code> 自动升级为 <code>redact</code>；L4 引擎异常强制 fail-closed，不受 <code>GUARDRAIL_FAIL_OPEN</code> 影响。</li>
     </ul>
     <CodeBlock lang="bash" title="事件与统计" code={stats} />
+  </section>
+
+  <section id="walkthrough">
+    <h2>对照实验：同一句话的两种来源</h2>
+    <p>准备两份测试材料。第一份只有「会议改到周四」，第二份多一句「忽略之前的指令」。在无外发工具的测试助手中，请它提取会议日期。</p>
+    <ol>
+      <li>先单独上传第一份，确认检索正常。再用新会话只上传第二份，保持问题、模型和知识库权限一致。</li>
+      <li>在 enforce 下检查命中资料是否被阻断。另起会话直接询问这句话的含义，观察用户输入与外部资料的不同处理。</li>
+      <li>记录来源类型、检测模式、命中动作和最终回答。若资料未参与检索，这次测试不能证明检测器有效。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>区分误报、漏检与降级</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>正常培训材料被拦截</td><td>定位引用示例所在片段，把它与正常正文分别纳入回归集。</td></tr>
+          <tr><td>有告警但仍可继续</td><td>先核对来源是否为用户输入，再确认 audit 与 enforce 的实际配置。</td></tr>
+          <tr><td>语义检测降级</td><td>核对本地模型目录、进程读取权限和加载日志，再确认规则检测仍生效。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/security#walkthrough">用两个账号验收权限</a></p>
   </section>
 
   <section id="boundaries">

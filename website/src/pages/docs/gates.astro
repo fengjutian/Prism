@@ -10,6 +10,8 @@ const sections = [
   { id: 'checkpoint', label: '检查点与恢复' },
   { id: 'publish', label: '发布门禁' },
   { id: 'api', label: '接口速查' },
+  { id: 'walkthrough', label: '双人审批演练' },
+  { id: 'diagnosis', label: '审批卡住时查什么' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -133,6 +135,31 @@ const flow = `ApprovalFlow
         </tbody>
       </table>
     </div>
+  </section>
+
+  <section id="walkthrough">
+    <h2>双人审批演练</h2>
+    <p>用只写入测试记录的模拟工具代替真实发信服务。安排两个不同的审批人，给工具设置两级审批，并在每次测试前清空模拟服务的调用计数。</p>
+    <ol>
+      <li>提交一次调用，记录 run_id 与 invocation_id。第一人批准后，检查仍在等待第二级，调用计数应为 0。</li>
+      <li>第二人批准后，对照两条决策与一次实际调用。确认原运行从检查点继续，记录工具返回状态。</li>
+      <li>再发起独立测试，在第二级拒绝。确认工具没有执行，回答没有把拒绝描述为完成。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>审批卡住时查什么</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>找不到待办</td><td>先看工具是否通过策略，再核对审批步骤与当前身份是否匹配。</td></tr>
+          <tr><td>提交返回 409</td><td>刷新实例并核对已有决策，避免对同一步重复提交。</td></tr>
+          <tr><td>批准后仍无结果</td><td>区分还有下一级、恢复失败和外部系统未回执。先查原调用，避免重复发送。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/visibility#walkthrough">按时间线复盘一次重试</a></p>
   </section>
 
   <section id="boundaries">

@@ -9,6 +9,8 @@ const sections = [
   { id: 'smart', label: '智能路由建议' },
   { id: 'modes', label: '计划到执行' },
   { id: 'experts', label: '专家推荐' },
+  { id: 'walkthrough', label: '从调研到执行' },
+  { id: 'diagnosis', label: '建议与执行不一致' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -103,6 +105,31 @@ const pipeline = `用户输入
       <li>设计中的自动路由：仅在调用方未指定 <code>agent_id</code> 时生效，永不覆盖用户或工作流显式选择；置信度低、能力不匹配或服务不可用时回退默认专家并记录原因。</li>
       <li>审查专家必须与执行专家不同；路由决策需要可解释、可审计、可关闭。</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>从调研到执行</h2>
+    <p>用同一项发布任务比较三种会话模式。测试助手只连接模拟工具，目标是看清建议、用户确认与真正执行的边界。</p>
+    <ol>
+      <li>Ask：「解释这份发布说明的影响。」记录智能路由建议，保持原助手发送，观察实际选择。</li>
+      <li>Plan：「调研迁移风险，列出验证和回滚步骤。」查看计划是否写明目标环境、验收标准和停止条件。</li>
+      <li>确认计划后，在 Craft 中把范围限定为测试环境。查看 task.intent 和实际调用记录，分别核对任务画像与工具授权。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>建议与执行不一致</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>建议了专家但助手未变</td><td>核对是否点击了切换，以及是否进入新建会话。</td></tr>
+          <tr><td>多目标任务分类不理想</td><td>把调研、写文档和执行拆成独立请求，比较每轮画像与实际结果。</td></tr>
+          <tr><td>推荐工具未被调用</td><td>检查当前模式、工具是否暴露以及策略决定。历史偏好不能授予权限。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/gates#walkthrough">双人审批演练</a></p>
   </section>
 
   <section id="boundaries">

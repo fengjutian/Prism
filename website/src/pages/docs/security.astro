@@ -14,6 +14,8 @@ const sections = [
   { id: 'abac', label: '资源级授权' },
   { id: 'audit', label: '审计防篡改' },
   { id: 'egress', label: '数据外发' },
+  { id: 'walkthrough', label: '用两个账号验收权限' },
+  { id: 'diagnosis', label: '身份与授权排查' },
   { id: 'boundaries', label: '边界与路线' },
 ];
 
@@ -195,6 +197,31 @@ const verify = `curl -H "Authorization: Bearer $API_KEY" \\
     <CodeBlock lang="bash" title="backend/.env" code={egress} />
     <p>模型条目匹配完整请求 URL，HTTP MCP 条目匹配服务器名与 URL，stdio MCP 条目匹配服务器名。这层检查覆盖 OpenAI 兼容、Anthropic、Ollama 的模型请求与工具网关的 MCP 调用。</p>
     <p>内容分级与按类别授权仍待实现：当前白名单对发送到同一目的地的所有负载统一生效。</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>用两个账号验收权限</h2>
+    <p>建立一份只含虚构内容的测试文档。账号甲有读取权，账号乙有相同的基础角色，但没有该资源的授权。两者使用独立浏览器会话，避免复用登录状态。</p>
+    <ol>
+      <li>先以甲确认列表、详情、下载三个入口均可用，记录资源 ID、租户和时间。</li>
+      <li>以乙复查同一资源。列表应隐藏它，详情和下载均不应返回正文。检查响应中是否意外出现标题、摘要或文件名。</li>
+      <li>撤销甲的资源授权，重新发起请求。区分浏览器已显示的旧内容和服务端新返回的数据。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>身份与授权排查</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>两个账号都无法登录</td><td>先查认证方式、令牌有效期、签发方和受众，不要把完整令牌贴进工单。</td></tr>
+          <tr><td>能登录但列表为空</td><td>核对当前租户成员关系、角色、资源规则与敏感度上限。</td></tr>
+          <tr><td>乙也能下载</td><td>停止扩大测试范围，保存请求标识和时间，检查共享授权、下载路径和资源归属。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/data-security#walkthrough">验证外发边界</a></p>
   </section>
 
   <section id="boundaries">

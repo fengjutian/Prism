@@ -9,6 +9,8 @@ const sections = [
   { id: 'candidates', label: '候选链与熔断' },
   { id: 'phases', label: '分阶段路由' },
   { id: 'catalog', label: '模型目录与默认值' },
+  { id: 'walkthrough', label: '备用模型上线演练' },
+  { id: 'diagnosis', label: '区分配置和运行失败' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -126,6 +128,31 @@ const flow = `用户消息
       <li>本地目录默认保存在 <code>.local/model-catalog.sqlite3</code>，API Key 使用同目录的加密密钥保护，不写入主库。</li>
       <li>模型目录的连通性检查只访问上游 <code>GET /models</code>，不会发起聊天推理，也不返回上游原始错误体。</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>备用模型上线演练</h2>
+    <p>假设主模型 A 支持图像，备用 B 仅支持文字，备用 C 支持图像。三者都已启用，顺序为 B、C。在测试环境分别准备一条纯文本和一条带图请求。</p>
+    <ol>
+      <li>先让 A 正常响应，记录两条请求的逻辑模型、实际供应商和首段输出耗时。</li>
+      <li>模拟 A 在输出前不可用。其他条件满足时，文字请求可使用 B，带图请求应跳过 B 并尝试 C。</li>
+      <li>恢复 A，等熔断窗口结束后复测。若仍走备用，检查分阶段路由与上游健康状态。保留变更前规则，以便恢复原顺序。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>区分配置和运行失败</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>保存时出现 422</td><td>检查目录别名是否启用、主模型是否重复、备用列表是否包含主模型或超过 10 项。</td></tr>
+          <tr><td>短文本正常，长文失败</td><td>比较候选输入上限与实际上下文长度，缩短测试输入复查。</td></tr>
+          <tr><td>切换后报表仍显示 A</td><td>检查真实供应商与候选尝试记录。逻辑模型字段会保留原先口径。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/gateway#walkthrough">路由匹配演练</a></p>
   </section>
 
   <section id="boundaries">

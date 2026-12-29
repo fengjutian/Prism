@@ -9,6 +9,8 @@ const sections = [
   { id: 'candidates', label: 'Candidates and circuits' },
   { id: 'phases', label: 'Phase routing' },
   { id: 'catalog', label: 'Catalog and defaults' },
+  { id: 'walkthrough', label: 'Rehearse a fallback rollout' },
+  { id: 'diagnosis', label: 'Separate configuration and runtime failures' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -126,6 +128,31 @@ const flow = `User message
       <li>The catalog defaults to <code>.local/model-catalog.sqlite3</code>, with API keys protected by a key file in the same directory, not in the main database.</li>
       <li>The connectivity check calls only the upstream <code>GET /models</code>; it does not run chat inference or return raw upstream error bodies.</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Rehearse a fallback rollout</h2>
+    <p>Assume primary A supports images, B is text-only and C supports images. Enable all three catalog aliases with B before C. Prepare text and image requests in staging.</p>
+    <ol>
+      <li>Let A succeed first. Record logical ID, actual provider and time to first output for each request.</li>
+      <li>Make A unavailable before output. With all other checks satisfied, text can use B while images should skip B and try C.</li>
+      <li>Restore A and retest after the circuit window. If fallback persists, inspect stage routes and upstream health. Keep the previous rule order for rollback.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Separate configuration and runtime failures</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>422 on save</td><td>Check enabled aliases, duplicate primaries, self-reference and the ten-fallback limit.</td></tr>
+          <tr><td>Short inputs work, long ones fail</td><td>Compare candidate limits with context size. Retest a reduced input.</td></tr>
+          <tr><td>Reports still show A</td><td>Check actual provider and candidate attempts. The logical model ID is preserved.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/gateway#walkthrough">Work through route precedence</a></p>
   </section>
 
   <section id="boundaries">

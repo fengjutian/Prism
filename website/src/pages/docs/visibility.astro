@@ -9,6 +9,8 @@ const sections = [
   { id: 'trace', label: '调用树' },
   { id: 'context', label: '上下文与记忆透视' },
   { id: 'diagnose', label: '对比与诊断' },
+  { id: 'walkthrough', label: '按时间线复盘一次重试' },
+  { id: 'diagnosis', label: '读懂不完整的记录' },
   { id: 'boundary', label: '数据边界' },
 ];
 
@@ -102,6 +104,31 @@ const timeline = `运行 → iteration → 事件
       </table>
     </div>
     <p>驾驶舱按数据来源分组展示用量、评测、MCP 与运行样本，统计规则可复核，不把异常信号直接解释成根因；诊断不向模型发送数据，也不修改告警或门禁配置。</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>按时间线复盘一次重试</h2>
+    <p>假设用户等了 12 秒才看到结果。把时间线分成模型等待、工具执行和最终交付三段。先检查事件是否完整，再解释耗时。</p>
+    <ol>
+      <li>以 run_id 定位运行。找到首次 model.request 和对应 model.response，记录两者之间是否有重试。</li>
+      <li>假设工具第一次从第 2 秒到第 5 秒失败，第二次从第 6 秒到第 8 秒成功。按调用标识分别配对开始与结果。</li>
+      <li>两次执行共占 5 秒，中间间隔 1 秒。剩余 6 秒需要结合模型事件和交付记录解释。若有并行调用，先合并重叠区间。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>读懂不完整的记录</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>只有 tool.started</td><td>检查分页范围、运行状态与 tool.interrupted，缺少结束事件时保留未知状态。</td></tr>
+          <tr><td>运行成功但仍有异常</td><td>按时间核对失败尝试是否已被后续重试恢复。</td></tr>
+          <tr><td>两个版本耗时差异很大</td><td>固定输入和工具数据，分别比较上游、重试次数、上下文用量与产物大小。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/gateway#walkthrough">路由匹配演练</a></p>
   </section>
 
   <section id="boundary">

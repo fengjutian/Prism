@@ -9,6 +9,8 @@ const sections = [
   { id: 'smart', label: 'Smart routing suggestions' },
   { id: 'modes', label: 'Plan to execution' },
   { id: 'experts', label: 'Expert recommendations' },
+  { id: 'walkthrough', label: 'From research to execution' },
+  { id: 'diagnosis', label: 'When routing and execution diverge' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -103,6 +105,31 @@ const pipeline = `User input
       <li>Designed automatic routing: only when the caller omits <code>agent_id</code>, never overriding an explicit user or workflow choice; low confidence, capability mismatch or service unavailability falls back to the default expert with a recorded reason.</li>
       <li>The reviewing expert must differ from the executing expert; routing decisions need to be explainable, auditable and switchable off.</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>From research to execution</h2>
+    <p>Compare three modes on one release task using mock tools only. Track when a recommendation becomes an explicit decision and when an action actually runs.</p>
+    <ol>
+      <li>Ask: “Explain the impact of these release notes.” Record the suggestion and send without changing agents. Check the actual selection.</li>
+      <li>Plan: “Research migration risks and list validation and rollback steps.” Check the target environment, acceptance criteria and stop conditions.</li>
+      <li>After confirmation, restrict Craft to staging. Compare task.intent and invocation records to check task classification and tool authorization separately.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>When routing and execution diverge</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Expert suggested but agent unchanged</td><td>Verify that the switch was selected and a new conversation opened.</td></tr>
+          <tr><td>Mixed task classified poorly</td><td>Split research, writing and execution into requests. Compare each profile with the outcome.</td></tr>
+          <tr><td>Preferred tool not called</td><td>Check mode, tool exposure and policy. Historical preference grants no access.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/gates#walkthrough">Rehearse two-step approval</a></p>
   </section>
 
   <section id="boundaries">

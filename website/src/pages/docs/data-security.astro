@@ -11,6 +11,8 @@ const sections = [
   { id: 'redact', label: '内容检查与脱敏' },
   { id: 'download', label: '下载与留存' },
   { id: 'audit', label: '审计与流向' },
+  { id: 'walkthrough', label: '验证外发边界' },
+  { id: 'diagnosis', label: '区分读取与外发拒绝' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -141,6 +143,31 @@ const flow = `GET /api/v1/confidentiality/flow-report
     <CodeBlock lang="text" title="分级相关审计事件" code={events} />
     <CodeBlock lang="bash" title="按级别查看数据流向" code={flow} />
     <p>流向报表能回答「过去 30 天 L3 数据去过哪些目的地、各自多少次、被拒几次」，内容为聚合计数，不含明细正文。</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>验证外发边界</h2>
+    <p>在开启分级的测试租户里准备 L1 公告和 L3 合同样本。使用已获准读取两者的账号与助手，接收端用只统计请求次数的模拟服务，目的地上限设为 L2。</p>
+    <ol>
+      <li>新建会话，仅使用 L1 公告，确认模拟服务收到请求。排除路由、网络和认证问题。</li>
+      <li>另建会话，同时引用公告和合同。确认 L3 片段确实进入候选载荷，预期外发被拒绝且接收端没有新增请求。</li>
+      <li>再用独立的 L1 会话复测，核对两次成功请求和一次拒绝记录。只保留测试编号、级别和决策。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>区分读取与外发拒绝</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>abac.deny</td><td>检查成员上限、资源归属和读取规则。读取已被拒绝时，不应预期下游出现请求。</td></tr>
+          <tr><td>egress_denied</td><td>核对实际目的地和最终载荷的最高级别，包含历史、附件和工具结果。</td></tr>
+          <tr><td>移除附件后仍受限</td><td>检查会话是否已继承更高级别。用全新低级别样本对照，保留原记录。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/security#walkthrough">用两个账号验收权限</a></p>
   </section>
 
   <section id="boundaries">

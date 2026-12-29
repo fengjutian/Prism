@@ -14,6 +14,8 @@ const sections = [
   { id: 'abac', label: 'Resource authorization' },
   { id: 'audit', label: 'Tamper-evident audit' },
   { id: 'egress', label: 'Data egress' },
+  { id: 'walkthrough', label: 'Verify access with two accounts' },
+  { id: 'diagnosis', label: 'Diagnose access decisions' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -195,6 +197,31 @@ const verify = `curl -H "Authorization: Bearer $API_KEY" \\
     <CodeBlock lang="bash" title="backend/.env" code={egress} />
     <p>Model entries match the full request URL, HTTP MCP entries match server name and URL, and stdio MCP entries match the server name. This covers OpenAI-compatible, Anthropic and Ollama model calls plus MCP calls from the tool gateway.</p>
     <p>Content classification and per-category authorization are still pending: today the allowlist applies uniformly to everything sent to an approved destination.</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Verify access with two accounts</h2>
+    <p>Create a synthetic document. Give account A read access and account B the same base role without the document grant. Use separate browser sessions.</p>
+    <ol>
+      <li>With A, confirm listing, detail and download access. Record resource ID, tenant and time.</li>
+      <li>With B, check that the list hides it and detail and download return no content. Look for unexpected titles, snippets or filenames.</li>
+      <li>Revoke A’s grant and issue fresh requests. Distinguish content already displayed from newly returned data.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Diagnose access decisions</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Neither account can sign in</td><td>Check authentication method, expiry, issuer and audience. Keep tokens out of tickets.</td></tr>
+          <tr><td>Empty list after sign-in</td><td>Inspect tenant membership, role, resource rules and sensitivity cap.</td></tr>
+          <tr><td>B can download</td><td>Pause rollout. Preserve request IDs and timestamps. Check sharing grants, download path and ownership.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/data-security#walkthrough">Test outbound limits</a></p>
   </section>
 
   <section id="boundaries">

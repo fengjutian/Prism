@@ -9,6 +9,8 @@ const sections = [
   { id: 'trace', label: 'Call tree' },
   { id: 'context', label: 'Context and memory' },
   { id: 'diagnose', label: 'Comparison and diagnosis' },
+  { id: 'walkthrough', label: 'Replay a retry' },
+  { id: 'diagnosis', label: 'Read incomplete traces' },
   { id: 'boundary', label: 'Data boundaries' },
 ];
 
@@ -102,6 +104,31 @@ The timeline keeps replay order and original indices even when filtered`;
       </table>
     </div>
     <p>The cockpit groups usage, evaluation, MCP and run samples by source. Its rules are reviewable and do not interpret anomalies as root causes; diagnosis sends no data to models and changes no alert or gate configuration.</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Replay a retry</h2>
+    <p>Suppose a response took 12 seconds. Separate model wait, tool execution and final delivery. Verify event coverage before attributing latency.</p>
+    <ol>
+      <li>Locate the run by run_id. Find the first model.request and matching model.response and note retries.</li>
+      <li>Suppose one call fails from second 2 to 5 and another succeeds from 6 to 8. Pair start and result events by invocation ID.</li>
+      <li>The calls account for five seconds with a one-second gap. Use model and delivery records to explain the remaining six. Merge overlapping intervals for parallel calls.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Read incomplete traces</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>Only tool.started</td><td>Check pagination, run state and tool.interrupted. Leave the outcome unknown without a terminal event.</td></tr>
+          <tr><td>Success with exceptions</td><td>Check whether a later retry recovered an earlier failure.</td></tr>
+          <tr><td>Latency differs across versions</td><td>Hold inputs and tool data constant. Compare provider, retries, context use and output size.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/gateway#walkthrough">Work through route precedence</a></p>
   </section>
 
   <section id="boundary">

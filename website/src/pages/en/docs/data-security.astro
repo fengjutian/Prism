@@ -11,6 +11,8 @@ const sections = [
   { id: 'redact', label: 'Redaction' },
   { id: 'download', label: 'Download and retention' },
   { id: 'audit', label: 'Audit and flow' },
+  { id: 'walkthrough', label: 'Test outbound limits' },
+  { id: 'diagnosis', label: 'Distinguish read and outbound denials' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -141,6 +143,31 @@ Indexes, caches, exports and backups inherit the source level`} />
     <CodeBlock lang="text" title="Level-related audit events" code={events} />
     <CodeBlock lang="bash" title="Data flow by level" code={flow} />
     <p>The flow report answers “where did L3 data go in the last 30 days, how often, and how often was it denied” with aggregate counts and no detailed bodies.</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Test outbound limits</h2>
+    <p>In a test tenant with classification enabled, prepare an L1 notice and synthetic L3 contract. Use an account and agent allowed to read both. Set a mock destination to L2 and count incoming requests.</p>
+    <ol>
+      <li>Use only the L1 notice in a fresh conversation. Confirm receipt to rule out routing, network and authentication failures.</li>
+      <li>In another conversation include both. Confirm the L3 passage enters the proposed payload. Expect denial and no new request at the receiver.</li>
+      <li>Repeat with a fresh L1 session. Reconcile two successful requests and one denial. Retain fixture IDs, levels and decisions only.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Distinguish read and outbound denials</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>abac.deny</td><td>Inspect membership limits, ownership and read rules. A denied read need not reach the destination.</td></tr>
+          <tr><td>egress_denied</td><td>Check the resolved destination and highest level across history, attachments and tool results.</td></tr>
+          <tr><td>Still restricted after removing attachment</td><td>Inspect inherited session classification. Compare with a fresh low-level fixture and retain the original.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/security#walkthrough">Verify access with two accounts</a></p>
   </section>
 
   <section id="boundaries">

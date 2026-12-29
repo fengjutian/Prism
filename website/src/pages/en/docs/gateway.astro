@@ -11,6 +11,8 @@ const sections = [
   { id: 'resilience', label: 'Retry and circuit breaking' },
   { id: 'quota', label: 'Quota gate' },
   { id: 'observability', label: 'Observability and API' },
+  { id: 'walkthrough', label: 'Work through route precedence' },
+  { id: 'diagnosis', label: 'Triage gateway failures' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -135,6 +137,31 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
       </table>
     </div>
     <p>The inbound layer reuses platform API keys, permissions, quotas and circuit breaking; it is not an unauthenticated proxy. Redis-backed circuit and quota modes can be enabled with <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code>, falling back to in-process or database implementations when unavailable.</p>
+  </section>
+
+  <section id="walkthrough">
+    <h2>Work through route precedence</h2>
+    <p>Assume report-pro maps to A, report-* to B and * to C. All three test providers are healthy and equally capable. Predict the first choice before checking actual runs.</p>
+    <ol>
+      <li>Request report-pro, report-lite and chat with identical inputs. Expect initial choices A, B and C.</li>
+      <li>Explicitly configure B as a fallback for A. Simulate a 503 before output. Inspect retries and final provider_id. A matching prefix alone does not establish a fallback.</li>
+      <li>Interrupt A after a short text delta. Verify no answer from B is appended. Track this separately from failures before output.</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>Triage gateway failures</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Symptom</th><th>What to check</th></tr></thead>
+        <tbody>
+          <tr><td>No upstream request</td><td>Check quota, route match, capability filters and circuit state.</td></tr>
+          <tr><td>Repeated 401 responses</td><td>Verify credential reference and endpoint. More retries cannot fix authentication.</td></tr>
+          <tr><td>Cost changed for the same logical ID</td><td>Compare provider_id, token usage, retries and pricing configuration.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Related walkthrough · <a href="/en/docs/model-switching#walkthrough">Rehearse a fallback rollout</a></p>
   </section>
 
   <section id="boundaries">

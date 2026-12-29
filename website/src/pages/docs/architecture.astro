@@ -24,6 +24,8 @@ const sections = [
   { id: 'limits', label: '运行约束与默认值' },
   { id: 'codemap', label: '代码地图' },
   { id: 'tradeoffs', label: '设计取舍' },
+  { id: 'walkthrough', label: '一份报表经过哪些模块' },
+  { id: 'diagnosis', label: '定位交付断点' },
   { id: 'status', label: '实现状态' },
 ];
 
@@ -430,6 +432,31 @@ yield RunFinished(result)`;
     <p>这些是当前实现下的取舍，不是永久结论。改架构前先看对应文档的「边界」一节，那里通常已经写明哪些是不做、哪些是待补。</p>
   </section>
 
+  <section id="walkthrough">
+    <h2>一份报表经过哪些模块</h2>
+    <p>请助手根据一份测试订单清单生成月报。先用只读查询，再让它生成文件。把同一次运行的标识写在验收记录里，这样可以区分“取不到数据”和“文件没有交付”。</p>
+    <ol>
+      <li>在首次模型请求中核对所选助手、逻辑模型和本轮可用工具。若清单没有进入上下文，先查绑定和预算。</li>
+      <li>沿工具调用标识查找查询结果。用三张已知金额的测试订单，手算总额，与工具结果和报告分别核对。</li>
+      <li>确认生成步骤留下可下载的产物。换成无权读取该会话的测试账号，验证它不能从相同入口取得文件。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>定位交付断点</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>有请求，无工具调用</td><td>检查模型是否获得查询工具，以及当前模式是否允许执行。</td></tr>
+          <tr><td>查询正确，报告数字错误</td><td>对比原始结果和下一轮上下文，检查截断、单位与汇总逻辑。</td></tr>
+          <tr><td>文件已生成，下载失败</td><td>核对产物登记、租户、访问权限和留存时间。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/visibility#walkthrough">按时间线复盘一次重试</a></p>
+  </section>
+
   <section id="status">
     <h2>实现状态</h2>
     <p>为避免「架构图画了什么就等于有什么」，这里把落地情况单独列出来。</p>
@@ -455,3 +482,9 @@ yield RunFinished(result)`;
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  #harness code {
+    overflow-wrap: anywhere;
+  }
+</style>

@@ -13,6 +13,8 @@ const sections = [
   { id: 'files', label: '输入与产物' },
   { id: 'network', label: '网络策略' },
   { id: 'lifecycle', label: '生命周期' },
+  { id: 'walkthrough', label: '验收一次文件交付' },
+  { id: 'diagnosis', label: '按执行阶段定位异常' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -151,6 +153,31 @@ agent-executor --check
       <li>worker 周期调用 <code>agent-executor --cleanup</code>，只清除带执行器标签且已过截止时间的孤儿容器。</li>
       <li>Firecracker 超时由宿主杀死 VM 进程，不在 guest 内计时。</li>
     </ul>
+  </section>
+
+  <section id="walkthrough">
+    <h2>验收一次文件交付</h2>
+    <p>使用只含三行虚构订单的文本文件作为输入。任务只统计行数，在输出目录生成 count.txt。先离线跑通这个小样本，再验证真实任务。</p>
+    <ol>
+      <li>把文件登记为当前租户的输入产物。记录调用 ID、执行后端和实际挂载位置，确保任务读取的是登记文件。</li>
+      <li>要求程序将数字 3 写入 /workspace/output/count.txt。分别核对进程退出状态、产物列表和下载内容。</li>
+      <li>再运行一次，只把结果打印到标准输出。对照两次结果，确认日志可见与文件可下载的区别。</li>
+    </ol>
+  </section>
+
+  <section id="diagnosis">
+    <h2>按执行阶段定位异常</h2>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>现象</th><th>排查步骤</th></tr></thead>
+        <tbody>
+          <tr><td>sandbox_unavailable</td><td>先核对所选后端、宿主依赖和服务启动日志。保留隔离配置排查。</td></tr>
+          <tr><td>能读输入但无法原地保存</td><td>输入按只读方式挂载，改为写入输出目录的新文件。</td></tr>
+          <tr><td>退出成功但没有产物</td><td>检查文件是否落在收集目录、是否为普通文件，以及数量和大小限制。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>相关演练 · <a href="/docs/architecture#walkthrough">一份报表经过哪些模块</a></p>
   </section>
 
   <section id="boundaries">
