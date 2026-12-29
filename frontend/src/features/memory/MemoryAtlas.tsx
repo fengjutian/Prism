@@ -100,8 +100,8 @@ function AtlasData({agents, scope, review}: Props & {review: boolean}) {
         continue;
       rows.push({
         item,
-        id: draft ? item.kind + ":" + item.id : item.id,
-        topic: tag ? "tag:" + tag : draft ? item.kind : "agent:" + (item.agent_id ?? ""),
+        id: draft ? `${item.kind}:${item.id}` : item.id,
+        topic: tag ? `tag:${tag}` : draft ? item.kind : `agent:${item.agent_id ?? ""}`,
         name,
         source,
       });
@@ -204,11 +204,12 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
   const drag = useRef<{id: number; x: number; y: number} | null>(null);
   const [view, setView] = useState<Camera | null>(null);
   const atlas = useMemo(() => layoutAtlas(entries, size.w / size.h), [entries, size]);
-  const fit = (box: {x: number; y: number; w: number; h: number}) => {
-    const k = Math.min(1, (size.w - 24) / box.w, (size.h - 24) / box.h);
-    return {k, x: size.w / 2 - (box.x + box.w / 2) * k, y: size.h / 2 - (box.y + box.h / 2) * k};
-  };
-  const overview = fit({...atlas, x: 0, y: 0});
+  const [overview, ...groupViews] = useMemo(() => {
+    return [{...atlas, x: 0, y: 0}, ...atlas.groups].map((box) => {
+      const k = Math.min(1, (size.w - 24) / box.w, (size.h - 24) / box.h);
+      return {k, x: size.w / 2 - (box.x + box.w / 2) * k, y: size.h / 2 - (box.y + box.h / 2) * k};
+    });
+  }, [atlas, size]);
   const camera = view ?? openingAtlasCamera(atlas, size) ?? overview;
   useEffect(() => {
     const node = ref.current;
@@ -283,9 +284,9 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
       >
         <div
           className="atlas-world"
-          style={{transform: "translate(" + camera.x + "px," + camera.y + "px) scale(" + camera.k + ")"}}
+          style={{transform: `translate(${camera.x}px,${camera.y}px) scale(${camera.k})`}}
         >
-          {atlas.groups.map((g) => (
+          {atlas.groups.map((g, index) => (
             <div className="atlas-group" key={g.id} style={{left: g.x, top: g.y, width: g.w, height: g.h}}>
               <svg aria-hidden="true" width={g.w} height={g.h}>
                 {g.cards.map((c) => (
@@ -296,7 +297,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
                 className="atlas-hub"
                 style={{left: g.hub.x, top: g.hub.y, width: HUB.w, height: HUB.h}}
                 title={g.name}
-                onClick={() => setView(fit(g))}
+                onClick={() => setView(groupViews[index])}
               >
                 {g.name} · {g.cards.length}
               </UnstyledButton>
@@ -309,7 +310,7 @@ function Canvas({entries, select}: {entries: AtlasEntry[]; select: (entry: Atlas
                     top: c.y,
                     width: CARD.w,
                     height: CARD.h,
-                    transform: "translate(-50%,-50%) rotate(" + c.tilt + "deg)",
+                    transform: `translate(-50%,-50%) rotate(${c.tilt}deg)`,
                   }}
                   onFocus={(e) => {
                     if (e.currentTarget.matches(":focus-visible"))
