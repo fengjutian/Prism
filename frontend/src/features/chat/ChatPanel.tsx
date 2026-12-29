@@ -900,7 +900,17 @@ export function ChatPanel({
               streamReasoning={streamReasoning}
               streamTools={streamTools}
               runId={activeRun?.id}
-              results={streamToolResults}
+              results={
+                busy
+                  ? streamToolResults
+                  : interruptedReply?.conversationId === conversation.id
+                    ? undefined
+                    : historyRun?.conversation === conversation.id &&
+                        historyRun.reply === latestAssistantId &&
+                        historyToolResults.length
+                      ? historyToolResults
+                      : streamToolResults
+              }
               streamLogs={streamLogs}
               renderActions={renderReplyActions}
               latestReplyTools={
@@ -935,7 +945,6 @@ export function ChatPanel({
                           historyRun.reply === latestAssistantId && (
                             <TurnMetrics key={historyRun.id} runId={historyRun.id} turn={1} />
                           )}
-                        <RunFiles results={toolResults} />
                         <Collapse
                           className="tool-call-collapse"
                           items={[...toolResults].reverse().map((entry, index) => ({

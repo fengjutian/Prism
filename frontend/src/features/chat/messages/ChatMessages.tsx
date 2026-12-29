@@ -25,6 +25,7 @@ import {MessageMark} from "../conversation/ChatShelf";
 import {Markdown} from "./markdown";
 import {ReplySources} from "./ReplySources";
 import {RunFiles, TurnMetrics} from "./RunEvidence";
+import {linkDeliveredFiles} from "./linkDeliveredFiles";
 // 组件库基础样式必须在覆盖样式之前加载：这里自己引入一次，
 // 不依赖 ChatComposer 那边先被加载，顺序才是确定的。
 import "@chatscope/chat-ui-kit-styles/dist/default/styles.min.css";
@@ -385,7 +386,9 @@ export const BubbleRow = memo(function BubbleRow({
   conversationId,
   renderActions,
   streamLogs,
+  files,
 }: {
+  files?: ChatMessagesProps["results"];
   bubble: Bubble;
   position: BubblePosition;
   agent: Agent | null;
@@ -417,7 +420,10 @@ export const BubbleRow = memo(function BubbleRow({
         {outgoing ? (
           <p className="chat-message-plain">{bubble.content}</p>
         ) : (
-          <Markdown content={bubble.content} />
+          <>
+            <Markdown content={files?.length ? linkDeliveredFiles(bubble.content, files) : bubble.content} />
+            {!!files?.length && <RunFiles results={files} />}
+          </>
         )}
         {outgoing && !!bubble.attachments?.length && (
           <ul className="chat-tool-events" aria-label={t("附件")}>
@@ -678,6 +684,9 @@ export function ChatMessages({
             <BubbleRow
               key={bubble.id}
               bubble={bubble}
+              files={
+                !busy && index === bubbles.length - 1 && bubble.role === "assistant" ? results : undefined
+              }
               position={positions[index] ?? "single"}
               agent={agent}
               anchorPrefix={virtual ? anchorPrefix + "-inner" : anchorPrefix}

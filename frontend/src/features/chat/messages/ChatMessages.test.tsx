@@ -47,6 +47,30 @@ function render(props: Partial<ComponentProps<typeof ChatMessages>> = {}): strin
   );
 }
 
+it("exposes completed files and links the matching filename without expanding tool details", () => {
+  const id = "11223344-aaaa-1111-bbbb-123456789abc";
+  const result = {artifact_id: id, filename: "ppt-create_deck.pptx"};
+  const html = render({
+    messages: [message({content: "文件：`ppt-create_deck.pptx`，`not-created.pptx`"})],
+    results: [
+      {
+        tool: "ppt.create_deck",
+        status: "succeeded",
+        completedAt: 1,
+        renderer: "",
+        errorCode: "",
+        errorMessage: "",
+        result,
+      },
+    ],
+  });
+  expect(html).toContain("run-attachment-name");
+  expect(html).toContain("下载 ppt-create_deck.pptx");
+  expect(html).toContain("预览");
+  expect(html).not.toContain("<code>ppt-create_deck.pptx</code>");
+  expect(html).toContain("not-created.pptx");
+});
+
 it("shows a saved review outcome without exposing the draft", () => {
   const html = render({
     messages: [
@@ -358,10 +382,17 @@ describe("对话消息区", () => {
       busy: true,
       runStartedAt: Date.now(),
       streamTools: [tool, tool + ":succeeded"],
-      results: [{
-        tool, status: "succeeded", completedAt: Date.now(), renderer: "", errorCode: "", errorMessage: "",
-        result: {path: "a.txt", destination: "sub/b.txt", purpose: "整理文件"},
-      }],
+      results: [
+        {
+          tool,
+          status: "succeeded",
+          completedAt: Date.now(),
+          renderer: "",
+          errorCode: "",
+          errorMessage: "",
+          result: {path: "a.txt", destination: "sub/b.txt", purpose: "整理文件"},
+        },
+      ],
     });
     expect(html).toContain("a.txt → sub/b.txt");
     expect(html).toContain("整理文件");
