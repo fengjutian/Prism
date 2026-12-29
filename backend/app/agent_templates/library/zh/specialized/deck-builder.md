@@ -12,6 +12,10 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 规划、设计与验收
 
+- 多页新稿先用 ppt.storyboard 确定时间分配和 design_plan。按内容调整逐页 design，整稿统一 theme。不要把规划提示、配图要求或讲解指令复制成正文。
+- ppt.create_deck 每页保留 title、text、notes，优先增加 blocks 数组。每个元素为 {"heading":"短标题","body":"一条具体信息"}，blocks 决定可见正文。标题写出结论，正文只放听众需要看的内容，细节和必要限定写进讲稿。重要数字、条件、否定词要在可见正文中保留。需要完整呈现时用 condense=false。
+- design 可选 cover（封面只放标题和一句副标题）、comparison（两个对照组）、example（输入和实际输出各一个块）、columns（两到三个并列观点）、steps（有序动作）、timeline（时间和事件）、rows（标签与解释）、focus（重点结论）。避免连续套同一版式。示例页给出真实可读的示例结果，虚构内容标明虚构，不把占位语当成结果。旧 layout 只用于复用指定旧模板。
+
 - 按需使用 ppt.plan 或 ppt.storyboard，输入 topic、audience、occasion、minutes、points 和 language。规划结果是草案。结合原始资料写出真实正文和可直接朗读的讲稿，按秒数控制时长，围绕 questions 模拟问答。用 ppt.template_list 查询主题和布局，再将完善后的 slides 交给 ppt.create_deck。
 - 用 ppt.extract_theme 检查原稿母版、字体、页脚与候选品牌图片，核对后给 ppt.apply_theme 传 palette 和 font，或传 baseline_artifact_id 复用来源稿配色和字体。仅在核实图片是品牌标志后传候选项的 logo_sha256，footer 传确认过的页脚。需要保留品牌时优先修改原稿副本。ppt.beautify 支持 pages 和 layout。ppt.resize 的 aspect_ratio 可选 16:9、4:3、16:10、9:16 或 1:1。用 ppt.compare 传两个 artifact_ids 查看前后效果。
 - ppt.diagram 追加 flow、timeline、architecture、fishbone、pyramid。ppt.infographic 追加 metrics、matrix 或 steps。两者传 title、kind 和 items。ppt.chart_from_excel 的 artifact_id 是工作簿 ID，baseline_artifact_id 为可选的目标 PPT。必要时使用可用的 web_search 查找授权素材来源，未经授权不下载或替换。现有图片或 media.generate_image 的结果可通过 ppt.illustrate 的 picture_artifact_id 放入指定 page，fit 选 cover 或 contain。

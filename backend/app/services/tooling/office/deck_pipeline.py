@@ -17,11 +17,15 @@ from pptx.util import Pt
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.core.errors import AppError, ErrorCode
-from app.services.tooling.office import deck_actions, deck_catalog, deck_design
+from app.services.tooling.office import deck_actions, deck_catalog, deck_composition, deck_design
 
 TOOLS = {
     **deck_catalog.TOOLS,
-    "ppt.create_deck": ("批量生成可编辑 PPT，每页提供 title、text 和可选 notes，默认 16:9", "slides", False),
+    "ppt.create_deck": (
+        "生成可编辑 PPT。每页提供 title、text、notes，按 design 和 blocks 排版。精简时原文保存在讲稿中。",
+        "slides",
+        False,
+    ),
     "ppt.batch_notes": ("按页码批量写入讲稿，保留未指定页面", "path", False),
     "ppt.auto_layout": ("对齐并等距分布页面元素，可用 pages 指定页码", "path", False),
     "ppt.auto_fix": ("修复越界、简单文字重叠和文字适配，最多两轮", "path", False),
@@ -44,6 +48,9 @@ def schema_for(name, schema):
         if name == "ppt.create_deck":
             props["theme"] = deck_catalog.THEME
             props["slides"]["items"]["properties"].update(
+                design={"type": "string", "enum": ["auto", *deck_composition.DESIGNS]},
+                blocks=deck_composition.BLOCKS,
+                condense={"type": "boolean"},
                 layout=deck_catalog.LAYOUT,
                 page=_PAGE,
                 seconds={"type": "integer", "minimum": 0, "maximum": 10800},
@@ -240,7 +247,14 @@ def run(name, args, read):
         deck = Presentation(local_office._source(body))
         if name == "ppt.create_deck":
             _style(deck, args.get("theme", "business"))
-        for slide, spec in zip(deck.slides, args["slides"], strict=True):
+        for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
+            if name == "ppt.create_deck" and ("layout" not in spec or "design" in spec or "blocks" in spec):
+                notes = deck_composition.compose(
+                    deck, slide, spec, index, len(deck.slides), args.get("theme", "business")
+                )
+                if notes:
+                    slide.notes_slide.notes_text_frame.text = notes
+                continue
             if "layout" in spec:
                 deck_design.position(deck, slide, spec["layout"])
             if "notes" in spec:

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from datetime import date
 from pathlib import Path
 
@@ -16,6 +17,7 @@ from pptx.enum.chart import XL_CHART_TYPE
 from prism_tools.engines import advanced_office, local_office, slide_design
 
 from app.services.tooling.office import deck_catalog as catalog
+from app.services.tooling.office import deck_composition
 from app.services.tooling.office import deck_design as design
 
 
@@ -64,12 +66,21 @@ def _plan(args):
                 "text": brief,
                 "notes": prompt,
                 "layout": layout,
+                "design": deck_composition.choose_design(title, i, len(titles)),
                 "seconds": end - elapsed,
                 "image_brief": f"{topic} / {title}",
             }
         )
         elapsed = end
     return {
+        "design_plan": {
+            "theme": "academic" if re.search(r"学术|论文|academic", occasion, re.I) else "business",
+            "aspect_ratio": "16:9",
+            "font": "Microsoft YaHei",
+            "title_pt": 34,
+            "body_pt": 21,
+            "sequence": [s["design"] for s in slides],
+        },
         "topic": topic,
         "audience": audience,
         "occasion": occasion,
@@ -170,7 +181,11 @@ def _sheet(sources, lock):
 
 def run_design(name, args, read, lock, inspect):
     if name == "ppt.template_list":
-        return {"themes": {k: v.split() for k, v in catalog.THEMES.items()}, "layouts": catalog.LAYOUTS}
+        return {
+            "themes": {k: v.split() for k, v in catalog.THEMES.items()},
+            "layouts": catalog.LAYOUTS,
+            "designs": deck_composition.DESIGNS,
+        }
     if name in {"ppt.plan", "ppt.storyboard"}:
         plan = _plan(args)
         if name == "ppt.plan":
