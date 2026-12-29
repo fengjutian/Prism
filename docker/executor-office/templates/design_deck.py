@@ -12,6 +12,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from pptx import Presentation
 from pptx.dml.color import RGBColor
+from pptx.enum.dml import MSO_FILL
 from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Inches, Pt
@@ -132,24 +133,23 @@ def editable_text(slide):
 
 def restyle(slide, theme):
     _, ink, accent, _, font, _ = THEMES[theme]
-    # Keep the original background, pictures, native charts, runs and hyperlinks.
-    bg = slide.background.fill
-    if bg.type is None:
+    # Preserve picture/gradient backgrounds and custom branding on complex slides.
+    if not slide.follow_master_background and slide.background.fill.type not in (
+        MSO_FILL.SOLID, MSO_FILL.BACKGROUND, None
+    ):
         return False
-    if str(bg.type).startswith("SOLID") and str(bg.fore_color.type).startswith("RGB"):
-        color = bg.fore_color.rgb
-        if (sum(color) > 380) != (sum(rgb(THEMES[theme][0])) > 380):
-            ink, accent = ("FFFFFF", "86E7DB") if sum(color) <= 380 else ("132C48", "00685D")
-    else:
+    if any(s.shape_type == MSO_SHAPE_TYPE.PICTURE and s.left <= 0 and s.top <= 0 for s in slide.shapes):
         return False
+    paint(slide.background.fill, THEMES[theme][0])
     for shape in editable_text(slide):
         title = shape == slide.shapes.title
+        transparent = shape.fill.type in (None, MSO_FILL.BACKGROUND)
         for p in shape.text_frame.paragraphs:
             for run in p.runs:
                 run.font.name = font
                 if title:
                     run.font.bold = True
-                if shape.fill.type is None or str(shape.fill.type).startswith("BACKGROUND"):
+                if transparent and not run.hyperlink.address:
                     run.font.color.rgb = rgb(accent if title else ink)
     return True
 
@@ -198,12 +198,21 @@ def scan(page, slide, preview):
     if max(high - low for low, high in image.getextrema()) < 12:
         issues.append("blank_or_low_contrast")
     text = page.get_textpage()
-    visible = "".join(text.get_text_bounded().split())
-    text.close()
+    height = page.get_height()
     for box in editable_text(slide):
+        # PDF coordinates start at bottom left. Check each box, so repeated
+        # words elsewhere on the slide cannot mask a clipped line.
+        left, top = box.left.pt, height - box.top.pt
+        right, bottom = left + box.width.pt, top - box.height.pt
+        visible = "".join(text.get_text_bounded(left-1, bottom-1, right+1, top+1).split())
         expected = "".join(box.text.split())
         if expected and expected not in visible:
             issues.append(f"check_text:{box.shape_id}")
+        region = image.crop((int(left*1.25), int((height-top)*1.25),
+                             int(right*1.25), int((height-bottom)*1.25)))
+        if region.width and region.height and max(hi-lo for lo, hi in region.getextrema()) < 20:
+            issues.append(f"low_contrast:{box.shape_id}")
+    text.close()
     return issues
 
 
