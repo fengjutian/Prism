@@ -214,6 +214,24 @@ export function TasksPage() {
   const navigate = useNavigate();
   const storedAgents = useWorkspace((state) => state.agents);
   const agents = dedupeAgents(storedAgents);
+  const deckAgent =
+    agents.find((agent) => agent.name === "PPT 专家") ??
+    agents.find((agent) => ["演示文稿专家", "Presentation Builder"].includes(agent.name)) ??
+    agents.find((agent) => agent.skill_names?.includes("deck-authoring"));
+  const recommendations = agents.map((agent) => ({id: agent.id, agent, task: taskForAgent(agent)}));
+  const deckId = deckAgent ? `make-deck:${deckAgent.id}` : undefined;
+  if (deckAgent && deckId) {
+    recommendations.unshift({
+      id: deckId,
+      agent: deckAgent,
+      task: {
+        title: t("生成一份 PPT"),
+        prompt: t(
+          "请制作一份 6 页的可编辑 PPT，主题是《如何用 AI 提高团队办公效率》，面向第一次使用 AI 的同事，讲解时间约 5 分钟。按封面、常见痛点、会议纪要示例、周报示例、信息安全与人工复核、行动清单的顺序组织。示例使用虚构材料，不编造提效数据。采用简洁的 16:9 版式，附逐页讲稿，检查排版后交付 .pptx 文件。",
+        ),
+      },
+    });
+  }
   const duplicateAgentNames = duplicateNames(agents);
   const agentLabel = (agent: Agent) =>
     duplicateAgentNames.has(agent.name) ? `${agent.name} · ${agent.id.slice(0, 6)}` : agent.name;
@@ -257,8 +275,9 @@ export function TasksPage() {
 
   const selectedTemplate =
     selection?.kind === "template" ? templates.find((item) => item.id === selection.id) : undefined;
-  const selectedAgent =
-    selection?.kind === "agent" ? agents.find((item) => item.id === selection.id) : undefined;
+  const selectedRecommendation =
+    selection?.kind === "agent" ? recommendations.find((item) => item.id === selection.id) : undefined;
+  const selectedAgent = selectedRecommendation?.agent;
   const selectedTemplateAgent = selectedTemplate
     ? choices[selectedTemplate.id]
       ? agents.find((item) => item.id === choices[selectedTemplate.id])
@@ -268,9 +287,11 @@ export function TasksPage() {
     ? (drafts[selectedTemplate.id] ?? selectedTemplate.prompt)
     : "";
   const selectedTemplateBudget = selectedTemplate ? budgetItems(selectedTemplate) : [];
-  const selectedTask = selectedAgent ? taskForAgent(selectedAgent) : null;
+  const selectedTask = selectedRecommendation?.task;
   const selectedCheckOriginal = selectedTask?.prompt ?? "";
-  const selectedCheckPrompt = selectedAgent ? (checkDrafts[selectedAgent.id] ?? selectedCheckOriginal) : "";
+  const selectedCheckPrompt = selectedRecommendation
+    ? (checkDrafts[selectedRecommendation.id] ?? selectedCheckOriginal)
+    : "";
 
   return (
     <div className="workspace-page tasks-page" aria-busy={loading || undefined}>
@@ -284,20 +305,19 @@ export function TasksPage() {
         </div>
         {agents.length ? (
           <div className="task-grid">
-            {agents.map((agent) => {
-              const task = taskForAgent(agent);
+            {recommendations.map(({id, agent, task}) => {
               const label = agentLabel(agent);
               return (
                 <CompactTaskCard
-                  key={agent.id}
+                  key={id}
                   className="task-agent"
                   icon={<AgentAvatar agent={agent} size={32} shape="square" />}
                   iconClass="task-avatar"
                   title={task.title}
-                  description={checkDrafts[agent.id] ?? task.prompt}
+                  description={checkDrafts[id] ?? task.prompt}
                   meta={[label]}
                   ariaLabel={t("打开任务：{0}（{1}）", task.title, label)}
-                  onOpen={() => setSelection({kind: "agent", id: agent.id})}
+                  onOpen={() => setSelection({kind: "agent", id})}
                 />
               );
             })}
@@ -343,14 +363,16 @@ export function TasksPage() {
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
-        {selectedAgent && selectedTask ? (
+        {selectedAgent && selectedTask && selectedRecommendation ? (
           <div className="task-drawer">
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
             <TaskContent
               title={selectedTask.title}
               prompt={selectedCheckPrompt}
               original={selectedCheckOriginal}
-              onChange={(value) => setCheckDrafts((current) => ({...current, [selectedAgent.id]: value}))}
+              onChange={(value) =>
+                setCheckDrafts((current) => ({...current, [selectedRecommendation.id]: value}))
+              }
             />
             <div className="task-meta">
               <span>{t("模型")}</span>
@@ -369,7 +391,13 @@ export function TasksPage() {
               className="task-start"
               aria-label={t("开始：{0}", selectedTask.title)}
               disabled={!selectedCheckPrompt.trim()}
-              onClick={() => start(selectedAgent, selectedCheckPrompt, `agent-task:${selectedAgent.id}`)}
+              onClick={() =>
+                start(
+                  selectedAgent,
+                  selectedCheckPrompt,
+                  selectedRecommendation.id === deckId ? "make-deck" : `agent-task:${selectedAgent.id}`,
+                )
+              }
             >
               {t("开始任务")}
               <ArrowRight size={16} aria-hidden="true" />

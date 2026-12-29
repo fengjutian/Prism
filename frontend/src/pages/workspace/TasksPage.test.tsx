@@ -22,6 +22,61 @@ function stubBrowserApis() {
   );
 }
 
+it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  stubBrowserApis();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const previous = useChat.getState();
+  const workspace = useWorkspace.getState();
+  const agent: Agent = {
+    id: "ppt",
+    name: "PPT 专家",
+    description: null,
+    model: "test",
+    system_prompt: "",
+    supports_image_input: false,
+    created_at: "",
+    updated_at: "",
+    skill_names: ["deck-authoring"],
+    quick_prompts: [{title: "做季度汇报", prompt: "请制作季度经营汇报。"}],
+  };
+  useWorkspace.setState({agents: [agent], activeAgentId: null, dockAgentIds: []});
+  vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
+  try {
+    await act(async () => {
+      root.render(
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/tasks"]}>
+            <Routes>
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/chat" element={<div>对话页</div>} />
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>,
+      );
+    });
+    expect(container.querySelector(".task-agent h3")?.textContent).toBe("生成一份 PPT");
+    expect(container.textContent).toContain("做季度汇报");
+    await act(async () =>
+      container.querySelector<HTMLElement>('[aria-label="打开任务：生成一份 PPT（PPT 专家）"]')?.click(),
+    );
+    await act(async () => document.querySelector<HTMLElement>('[aria-label="开始：生成一份 PPT"]')?.click());
+    expect(container.textContent).toBe("对话页");
+    expect(useWorkspace.getState().activeAgentId).toBe("ppt");
+    expect(useChat.getState()).toMatchObject({
+      pendingTaskId: "make-deck",
+      pendingPrompt: expect.stringContaining(".pptx"),
+    });
+  } finally {
+    act(() => root.unmount());
+    useChat.setState(previous);
+    useWorkspace.setState(workspace);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   stubBrowserApis();

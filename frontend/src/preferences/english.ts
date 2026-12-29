@@ -5319,6 +5319,11 @@ export const english = new Map<string, string>([
     "Choose a task, adjust the content if needed, then confirm and send in the conversation.",
   ],
   ["推荐任务", "Recommended tasks"],
+  ["生成一份 PPT", "Create a PowerPoint deck"],
+  [
+    "请制作一份 6 页的可编辑 PPT，主题是《如何用 AI 提高团队办公效率》，面向第一次使用 AI 的同事，讲解时间约 5 分钟。按封面、常见痛点、会议纪要示例、周报示例、信息安全与人工复核、行动清单的顺序组织。示例使用虚构材料，不编造提效数据。采用简洁的 16:9 版式，附逐页讲稿，检查排版后交付 .pptx 文件。",
+    "Create an editable six-slide presentation titled “Using AI to improve team productivity” for colleagues new to AI. Allow five minutes. Include a cover, common challenges, meeting notes and weekly report examples, information security and human review, and an action checklist. Use fictional examples and avoid unsupported productivity figures. Use a clean 16:9 layout, add speaker notes on each slide, check the layout and deliver a .pptx file.",
+  ],
   ["打开任务：{0}（{1}）", "Open task: {0} ({1})"],
   ["暂无可用智能体。", "No agents available."],
   ["通用任务模板", "General task templates"],
