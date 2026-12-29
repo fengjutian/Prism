@@ -19,8 +19,8 @@ from app.api.deps import principal_actor, require_permission
 from app.api.helpers import count_rows, get_or_404
 from app.api.pagination import PageParams
 from app.core.errors import AppError, ErrorCode
-from app.core.tool_bindings import check_binding_count
 from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
+from app.core.tool_bindings import check_binding_count
 from app.db.session import get_db
 from app.models.entities import Agent, AgentToolConfig, PolicyRule, ToolDefinition
 from app.schemas.dto import Page, PolicyRuleCreate, PolicyRuleRead, as_read

@@ -69,5 +69,7 @@ def resolve_access(engine, agent, tool, missing=(), *, dispatch=False, agent_id=
         decision=decision,
         reasons=tuple(reasons),
         bound="unbound" not in reasons and "scope_disabled" not in reasons,
-        requires_approval=bool(tool.requires_approval or tool.approval_flow_id or getattr(decision,"approval_flow_id",None)),
+        requires_approval=bool(
+            tool.requires_approval or tool.approval_flow_id or getattr(decision, "approval_flow_id", None)
+        ),
     )

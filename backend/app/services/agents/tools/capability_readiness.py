@@ -45,7 +45,9 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
     bound_tools = set(agent.tool_names or [])
     enabled_tool_names = {tool.name for tool in enabled_tools}
     absent = bound_tools - enabled_tool_names
-    disabled = set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(absent)))) if absent else set()
+    disabled = (
+        set(db.scalars(select(ToolDefinition.name).where(ToolDefinition.name.in_(absent)))) if absent else set()
+    )
     issues = {name: "tool_disabled" if name in disabled else "tool_not_found" for name in sorted(absent)}
     approval_tools = []
     candidates = [tool for tool in enabled_tools if permits(agent, tool.name)]
@@ -63,7 +65,9 @@ def inspect_capability_readiness(db: Session, agent: Agent) -> CapabilityReadine
             issues[tool.name] = access.error_code
             if access.error_code == "policy_denied":
                 denied_tools.append(tool.name)
-    unavailable_tools = tuple(sorted(absent | {name for name, code in issues.items() if code=="dependency_missing"}))
+    unavailable_tools = tuple(
+        sorted(absent | {name for name, code in issues.items() if code == "dependency_missing"})
+    )
 
     secret_names = tuple(dict.fromkeys(agent.secret_names or []))
     existing_secrets = (

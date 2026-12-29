@@ -311,9 +311,7 @@ async def enforce_tool_argument_guardrail(
 def _require_tool_access(db, agent_id, tool, *, dispatch=False):
     requester = db.get(Agent, agent_id, populate_existing=True) if agent_id else None
     missing = _dependencies([tool]).get(tool.name)
-    access = resolve_access(
-        PolicyEngine(db), requester, tool, missing, dispatch=dispatch, agent_id=agent_id
-    )
+    access = resolve_access(PolicyEngine(db), requester, tool, missing, dispatch=dispatch, agent_id=agent_id)
     decision = access.decision
     if not access.bound:
         tools = tool.name
@@ -325,7 +323,9 @@ def _require_tool_access(db, agent_id, tool, *, dispatch=False):
         )
     if access.error_code == ErrorCode.DEPENDENCY_MISSING:
         raise AppError(
-            ErrorCode.DEPENDENCY_MISSING, "工具缺少运行依赖。", status_code=409,
+            ErrorCode.DEPENDENCY_MISSING,
+            "工具缺少运行依赖。",
+            status_code=409,
             details={"missing_dependencies": missing},
         )
     if not access.available:

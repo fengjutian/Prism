@@ -172,7 +172,8 @@ def read_only_tool_names(db: Session, *, agent_id: str) -> set[str]:
     tools = [tool for tool in ToolRegistry(db).list_enabled() if tool.read_only]
     missing = _dependencies(tools)
     return {
-        tool.name for tool in tools
+        tool.name
+        for tool in tools
         if resolve_access(engine, agent, tool, missing.get(tool.name), agent_id=agent_id).available
     }
 

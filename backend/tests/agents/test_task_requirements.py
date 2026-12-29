@@ -35,8 +35,14 @@ def test_advice(text):
     [(None, "未授权或授权已失效"), ("read", "工作目录为只读"), ("edit", "策略未放行")],
 )
 def test_visio_blocker(monkeypatch, access, expected):
-    tool = SimpleNamespace(name="visio.create", enabled=True, execution_type="builtin", read_only=False,
-                           requires_approval=False, approval_flow_id=None)
+    tool = SimpleNamespace(
+        name="visio.create",
+        enabled=True,
+        execution_type="builtin",
+        read_only=False,
+        requires_approval=False,
+        approval_flow_id=None,
+    )
     db = Mock()
     db.scalar.return_value = tool
     agent = SimpleNamespace(id="a", tool_names=[])

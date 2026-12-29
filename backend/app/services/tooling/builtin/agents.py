@@ -134,12 +134,12 @@ def explain_access(db: Session, name: str, agent_id: str | None, offered: list[s
         "offered_this_turn": None if offered is None else name in offered,
     }
     if tool is None:
-        return {**result,"available":False,"error_code":"tool_not_found"}
+        return {**result, "available": False, "error_code": "tool_not_found"}
     agent = db.get(Agent, agent_id) if agent_id else None
     engine = PolicyEngine(db)
     rule = engine.evaluate(agent_id=agent_id, tool_name=name)
     missing = _dependencies([tool]).get(name, [])
-    access = resolve_access(engine,agent,tool,missing,agent_id=agent_id)
+    access = resolve_access(engine, agent, tool, missing, agent_id=agent_id)
     decision = access.decision
     return {
         **result,

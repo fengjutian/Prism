@@ -165,8 +165,13 @@ def list_agent_tools(
         }
         access = resolve_access(engine, agent, tool, missing.get(tool.name))
         decision = access.decision
-        metadata.update(bound=access.bound, available=access.available, blocking_reasons=list(access.reasons),
-                        requires_approval=access.requires_approval, error_code=access.error_code)
+        metadata.update(
+            bound=access.bound,
+            available=access.available,
+            blocking_reasons=list(access.reasons),
+            requires_approval=access.requires_approval,
+            error_code=access.error_code,
+        )
         if not tool.enabled:
             items.append(
                 ToolCenterItem(

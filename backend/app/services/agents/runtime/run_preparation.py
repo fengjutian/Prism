@@ -81,8 +81,8 @@ from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
 from app.services.tooling.core.registry import ToolRegistry
-from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.office import local_catalog
+from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.workspace.default_directory import resolve_directory
 from app.services.tooling.workspace.managed import workspace_access, workspace_tools
 
@@ -341,7 +341,12 @@ def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> AppErr
         )
     tool = ToolRegistry(db).get_by_name(tools)
     if tool is None:
-        return AppError(ErrorCode.TOOL_NOT_FOUND, f"工具 {tools} 未注册，请检查工具注册配置。", status_code=409, details=details)
+        return AppError(
+            ErrorCode.TOOL_NOT_FOUND,
+            f"工具 {tools} 未注册，请检查工具注册配置。",
+            status_code=409,
+            details=details,
+        )
     if not tool.enabled:
         return AppError(code, f"工具 {tools} 已停用，请联系管理员启用。", status_code=409, details=details)
     engine = PolicyEngine(db)

@@ -44,8 +44,13 @@ def _dependencies(tools):
         elif name.startswith("audio.") and name in local_catalog.TOOLS:
             programs = ("ffprobe",) if name == "audio.info" else ("ffprobe", "ffmpeg")
         elif name in {
-            "convert.office_pdf", "ppt.render", "ppt.visual_review", "ppt.validate", "ppt.finalize",
-            "ppt.compare", "ppt.ai_review",
+            "convert.office_pdf",
+            "ppt.render",
+            "ppt.visual_review",
+            "ppt.validate",
+            "ppt.finalize",
+            "ppt.compare",
+            "ppt.ai_review",
         }:
             programs = ("soffice",)
         elif (
