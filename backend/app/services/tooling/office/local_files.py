@@ -89,11 +89,35 @@ def process(name, args, grant):
     return handler(op, args, inputs[0] if inputs else None)
 
 
+def _ppt_inputs(db, args):
+    """Resolve explicit artifact references with the same ACLs as office.exec."""
+    refs = [*args.get("paths", []), args.get("path", "")]
+    refs.extend(args.get("data", {}).get("images", {}).values())
+    refs.append(args.get("data", {}).get("illustration", {}).get("image", ""))
+    paths = {}
+    for ref in refs:
+        if not ref.startswith("artifact:"):
+            continue
+        artifact_id, _, ext = ref.removeprefix("artifact:").rpartition(".")
+        if not artifact_id or ext.lower() not in {"pptx", "png", "jpeg", "jpg", "webp", "zip"}:
+            raise ValueError
+        path = ArtifactStore(db).resolve_input(artifact_id)
+        if path is None or path.stat().st_size > 16 * 1024**2:
+            raise ValueError
+        paths[ref] = path
+    return paths
+
+
 async def execute(db, invocation_id, run_id, name, args, grant):
     if name.startswith(("zip.", "tar.", "gzip.", "archive7z.", "rar.", "zip_aes.")):
         return await local_zip.execute(db, invocation_id, run_id, name, args, grant)
     try:
-        result = await asyncio.wait_for(asyncio.to_thread(process, name, args, grant), timeout=85)
+        if name in {"ppt.redesign", "ppt.review", "ppt.versions", "ppt.rollback"}:
+            inputs = _ppt_inputs(db, args)
+            task = asyncio.to_thread(pro_local.process, "ppt", name.split(".")[1], args, grant, inputs=inputs)
+        else:
+            task = asyncio.to_thread(process, name, args, grant)
+        result = await asyncio.wait_for(task, timeout=85)
         if isinstance(result, dict):
             return result
         ext, body = result

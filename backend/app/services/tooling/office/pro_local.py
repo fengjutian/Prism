@@ -123,7 +123,12 @@ _TYPES = {
 }
 
 
-def process(kind, op, a, grant):
+def process(kind, op, a, grant, *, inputs=None):
+    def read_input(path):
+        if inputs and path in inputs:
+            return inputs[path].read_bytes()
+        return read_local_bytes(path, grant_key=grant)
+
     paths = a.get("files", a.get("paths", [a["path"]] if "path" in a else []))
     data = []
     budget = 32 * 1024**2
@@ -134,15 +139,18 @@ def process(kind, op, a, grant):
     else:
         source = kind
     for path in [*paths, *([a["baseline"]] if "baseline" in a else [])]:
-        if kind != "file" and Path(path).suffix.lower()[1:] not in _TYPES[source].split():
+        history = kind == "ppt" and op == "rollback" and Path(path).suffix.lower() == ".zip"
+        if kind != "file" and not history and Path(path).suffix.lower()[1:] not in _TYPES[source].split():
             raise ValueError
-        body = read_local_bytes(path, grant_key=grant)
+        body = read_input(path)
         budget -= len(body)
         if budget < 0:
             raise ValueError
         data.append(body)
     if kind == "file":
         return _files(op, a, paths, data)
+    if kind == "ppt" and op == "redesign":
+        return pro_documents.ppt(op, a, data, read_image=read_input)
     if kind == "visio" and op == "create_native_flow":
         return _native_create(a["flow"])
     if kind == "visio" and op == "create_native_flow_pages":

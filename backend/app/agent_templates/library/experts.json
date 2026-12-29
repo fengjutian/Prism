@@ -1123,6 +1123,16 @@
       ],
       "tools": [
         "media.generate_image",
+        "ppt.create",
+        "ppt.read",
+        "ppt.review",
+        "ppt.redesign",
+        "ppt.versions",
+        "ppt.rollback",
+        "ppt.chart",
+        "ppt.table",
+        "ppt.picture",
+        "ppt.set_notes",
         "office.exec",
         "send_file_to_user"
       ]

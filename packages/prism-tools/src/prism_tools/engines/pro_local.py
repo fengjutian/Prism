@@ -110,7 +110,8 @@ def process(kind, op, a, grant):
     budget = 32 * 1024**2
     source = op.split("_")[0] if kind == "convert" else kind
     for path in [*paths, *([a["baseline"]] if "baseline" in a else [])]:
-        if kind != "file" and Path(path).suffix.lower()[1:] not in _TYPES[source].split():
+        history = kind == "ppt" and op == "rollback" and Path(path).suffix.lower() == ".zip"
+        if kind != "file" and not history and Path(path).suffix.lower()[1:] not in _TYPES[source].split():
             raise ValueError
         body = grant(path)
         budget -= len(body)
@@ -119,6 +120,8 @@ def process(kind, op, a, grant):
         data.append(body)
     if kind == "file":
         return _files(op, a, paths, data)
+    if kind == "ppt" and op == "redesign":
+        return pro_documents.ppt(op, a, data, read_image=grant)
     return {
         "word": pro_documents.word,
         "ppt": pro_documents.ppt,

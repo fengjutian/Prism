@@ -12,7 +12,7 @@ from pptx.dml.color import RGBColor
 from pptx.enum.chart import XL_CHART_TYPE
 from pptx.util import Mm as SlideMm
 
-from . import advanced_office, local_office, local_zip
+from . import advanced_office, local_office, local_zip, slide_design
 
 
 def _field(p, code):
@@ -90,10 +90,14 @@ def _box(slide, text, x, y, w, h):
     slide.shapes.add_textbox(x, y, w, h).text = text
 
 
-def ppt(op, a, data):
+def ppt(op, a, data, *, read_image=None):
+    if op == "rollback" and a.get("path", "").lower().endswith(".zip"):
+        data = [slide_design.restore(data[0], a.get("data", {}).get("version", 1))]
     deck = Presentation(local_office._source(data[0]))
     if len(deck.slides) > 500:
         raise ValueError
+    if op in {"review", "redesign", "versions", "rollback"}:
+        return slide_design.execute(op, deck, data, a.get("data", {}), read_image)
     slide = deck.slides[a["page"] - 1] if "page" in a else None
     if op == "masters":
         return {"masters": [[layout.name for layout in master.slide_layouts] for master in deck.slide_masters]}
