@@ -57,3 +57,12 @@ def test_denied_tool_call_names_the_tool_in_the_user_notice():
     assert plan.reason == "denied"
     assert plan.missing_tools == ["workspace.managed_write"]
     assert "workspace.managed_write" in plan.user_notice()
+
+
+def test_invalid_calls_are_not_permission_denials():
+    plan = CapabilityPlan()
+    for code in ("tool_arguments_invalid", "tool_not_found", "tool_execution_failed"):
+        plan.observe(1, "ppt.set_notes", ToolOutcome("denied", error_code=code))
+    assert not plan.user_notice()
+    plan.observe(2, "ppt.set_notes", ToolOutcome("denied", error_code="policy_denied"))
+    assert "ppt.set_notes" in plan.user_notice()

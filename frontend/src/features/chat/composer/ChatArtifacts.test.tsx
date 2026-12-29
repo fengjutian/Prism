@@ -101,6 +101,11 @@ describe("产物抽屉", () => {
       const location = vi.spyOn(api, "artifactLocation").mockResolvedValue("inv-1/file.txt");
       const container = await renderDrawer();
       await act(async () => container.querySelector("button")!.click());
+      expect(document.querySelectorAll('[aria-label="打开所在文件夹"]')).toHaveLength(2);
+      const expand = Array.from(document.querySelectorAll("button")).find(
+        (button) => button.textContent === "显示所有版本",
+      );
+      await act(async () => expand!.click());
       const buttons = document.querySelectorAll<HTMLButtonElement>('[aria-label="打开所在文件夹"]');
       expect(buttons).toHaveLength(3);
       await act(async () => buttons[0].click());

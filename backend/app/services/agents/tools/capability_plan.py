@@ -28,7 +28,10 @@ class CapabilityPlan:
             return
         self.calls += 1
         result = outcome.result if isinstance(outcome.result, dict) else {}
-        denied = outcome.status in {"denied", "rejected"} or outcome.error_code == "policy_denied"
+        denied = outcome.error_code == "policy_denied" or (
+            outcome.status in {"denied", "rejected"}
+            and outcome.error_code not in {"tool_arguments_invalid", "tool_not_found", "tool_execution_failed"}
+        )
         requested = str(result.get("tool_name") or "")
         unavailable = False
         if name == ACCESS:

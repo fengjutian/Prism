@@ -87,13 +87,15 @@ export function RunNotice({message}: {message: string}) {
   );
 }
 
-function RunFilePreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
+export function RunFilePreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
   const {t} = usePreferences();
-  const mime = /\.pdf$/i.test(filename)
-    ? "application/pdf"
-    : /\.png$/i.test(filename)
-      ? "image/png"
-      : "image/svg+xml";
+  const isDeck = /\.pptx$/i.test(filename);
+  const mime =
+    isDeck || /\.pdf$/i.test(filename)
+      ? "application/pdf"
+      : /\.png$/i.test(filename)
+        ? "image/png"
+        : "image/svg+xml";
   const [data, setData] = useState<{source: string; url: string}>();
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -101,7 +103,8 @@ function RunFilePreview({id, filename, close}: {id: string; filename: string; cl
     let url: string | undefined;
     async function load() {
       // The inline content endpoint only accepts bitmaps. Keep SVG in an image context.
-      const blob = mime === "image/png" ? await api.artifactContent(id) : await fetchArtifactBlob(id);
+      const blob = mime === "image/png" ? await api.artifactContent(id) : await fetchArtifactBlob(id, isDeck);
+      if (isDeck && blob.type !== "application/pdf") throw new Error();
       if (closed) return;
       const source = mime === "image/svg+xml" ? await blob.text() : "";
       if (closed) return;
@@ -115,13 +118,15 @@ function RunFilePreview({id, filename, close}: {id: string; filename: string; cl
       closed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id, mime]);
+  }, [id, mime, isDeck]);
   return (
     <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
       {data && mime === "image/svg+xml" ? (
         <SvgPreview data={data} filename={filename} />
       ) : failed ? (
-        <span role="alert">{t("预览失败")}</span>
+        <span role="alert">
+          {isDeck ? t("PPT 预览失败，请检查下载权限、文件或 LibreOffice。") : t("预览失败")}
+        </span>
       ) : !data ? (
         t("加载中…")
       ) : mime === "application/pdf" ? (
@@ -176,6 +181,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   const {t} = usePreferences();
   const [preview, setPreview] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const files = new Map<string, string>();
   for (const {status, result} of results) {
     if (status !== "succeeded" || !result || typeof result !== "object") continue;
@@ -183,9 +189,30 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
     if (typeof id === "string" && id && typeof filename === "string" && filename) files.set(id, filename);
   }
   if (!files.size) return null;
+  const previous = new Set<string>();
+  const latest = new Map<string, string>();
+  for (const [id, filename] of files) {
+    if (!/\.pptx$/i.test(filename)) continue;
+    const key = filename.toLowerCase();
+    const older = latest.get(key);
+    if (older) previous.add(older);
+    latest.set(key, id);
+  }
+  for (const {result, status} of results) {
+    if (status !== "succeeded" || !result || typeof result !== "object") continue;
+    const {artifact_id, source_artifact_id} = result as Record<string, unknown>;
+    if (
+      typeof source_artifact_id === "string" &&
+      files.has(source_artifact_id) &&
+      typeof artifact_id === "string" &&
+      files.has(artifact_id)
+    )
+      previous.add(source_artifact_id);
+  }
   return (
     <div className="run-attachments">
       {Array.from(files, ([id, filename]) => {
+        if (!expanded && previous.has(id)) return null;
         const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
         const Icon = fileIcons.get(extension) ?? File;
         return (
@@ -196,7 +223,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             <span className="run-attachment-name" title={filename}>
               {filename}
             </span>
-            {["svg", "pdf", "png"].includes(extension) && (
+            {["svg", "pdf", "png", "pptx"].includes(extension) && (
               <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
                 <Eye size={16} aria-hidden="true" />
               </Button>
@@ -218,6 +245,11 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
           </div>
         );
       })}
+      {previous.size > 0 && (
+        <Button size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? t("收起中间版本") : t("查看中间版本（{0}）", previous.size)}
+        </Button>
+      )}
       {failed && <span role="alert">{t("文件下载失败，请稍后重试。")}</span>}
     </div>
   );

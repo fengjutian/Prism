@@ -1,3 +1,4 @@
+import {RunFilePreview} from "../chat/messages/RunEvidence";
 import {useCallback, useEffect, useState} from "react";
 import {
   CopyButton,
@@ -56,6 +57,7 @@ export function ArtifactPanel({
     markdown: string;
     level?: SensitivityLevel;
   } | null>(null);
+  const [deck, setDeck] = useState<Artifact | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [imagePreview, setImagePreview] = useState<Artifact | null>(null);
   const shown = focused ? [focused, ...items.filter((item) => item.id !== focused.id)] : items;
@@ -96,12 +98,12 @@ export function ArtifactPanel({
     }
   }
 
-  /** 只有 Word 文档能预览成 Markdown——服务端目前只支持 docx。 */
   function previewable(item: Artifact) {
-    return item.path.toLowerCase().endsWith(".docx");
+    return /\.(docx|pptx)$/i.test(item.path);
   }
 
   async function openPreview(item: Artifact) {
+    if (/\.pptx$/i.test(item.path)) return setDeck(item);
     setPreviewing(true);
     try {
       const result = await api.artifactPreview(item.id);
@@ -305,6 +307,9 @@ export function ArtifactPanel({
         )}
       </Card>
 
+      {deck && (
+        <RunFilePreview id={deck.id} filename={artifactFilename(deck.path)} close={() => setDeck(null)} />
+      )}
       <Modal
         open={preview !== null}
         onCancel={() => setPreview(null)}

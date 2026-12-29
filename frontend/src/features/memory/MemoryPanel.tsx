@@ -6,6 +6,7 @@ import {Card, Tabs} from "@prism/ui";
 import type {TabItem} from "@prism/ui";
 import {api} from "../../api";
 import type {Agent, Me, Memory as MemoryRow} from "../../types";
+import {MemoryAtlas} from "./MemoryAtlas";
 import {MemoryList} from "./MemoryList";
 import {MemoryLayers} from "./MemoryLayers";
 import {MemoryMcpAccess} from "./MemoryMcpAccess";
@@ -98,6 +99,13 @@ export function MemoryPanel({
           onTransfer={() => setDialog("transfer")}
         />
       ),
+    },
+    {
+      key: "atlas",
+      label: t("????"),
+      children: tab === "atlas" ? (
+        <MemoryAtlas key={JSON.stringify([scope, canWrite])} agents={agents} scope={scope} canWrite={canWrite} />
+      ) : null,
     },
   ];
 

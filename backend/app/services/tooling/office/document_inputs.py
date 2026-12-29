@@ -42,6 +42,17 @@ class InvalidArtifact(ValueError):
 def document_schema(name, schema):
     if name.partition(".")[0] not in _FAMILIES:
         return schema
+    if name == "ppt.create":
+        schema = deepcopy(schema)
+        props = schema["properties"]
+        props["aspect_ratio"] = {"type": "string", "enum": ["16:9", "4:3", "16:10"]}
+        for axis in ("width_emu", "height_emu"):
+            props[axis] = {"type": "integer", "minimum": 914400, "maximum": 51206400}
+        schema["oneOf"] = [
+            {"required": ["width_emu", "height_emu"], "not": {"required": ["aspect_ratio"]}},
+            {"not": {"anyOf": [{"required": ["width_emu"]}, {"required": ["height_emu"]}]}},
+        ]
+        return schema
     props = schema.get("properties", {})
     pairs = [(k, v) for k, v in _FIELDS.items() if k in props and v not in props]
     if not pairs:

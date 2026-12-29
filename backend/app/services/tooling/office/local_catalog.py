@@ -20,6 +20,16 @@ from app.services.tooling.office.document_inputs import document_schema
 PASSWORD_PATTERN = r"^\{\{secret:[A-Za-z][A-Za-z0-9_.-]{0,119}\}\}$"
 
 
+def normalize_notes(name, args):
+    """Canonicalize before registry lookup, policy evaluation and audit."""
+    if name == "ppt_notes" and "notes" not in args and "text" not in args:
+        return "ppt.notes", args
+    if "notes" in args and ("text" not in args or args["text"] == args["notes"]):
+        args = dict(args)
+        args["text"] = args.pop("notes")
+    return "ppt.set_notes", args
+
+
 def archive_arguments(name, args):
     """Keep invalid plaintext credentials out of invocation and approval records."""
     if name not in ARCHIVES:

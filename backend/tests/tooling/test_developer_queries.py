@@ -824,3 +824,28 @@ def test_git_inventory(client, agent, root, monkeypatch):
     assert run("deleted_files")["result"]["items"] == []
     with pytest.raises(AppError):
         run_git_tool("git.tags", {"repo": root.name}, directory_root=root / "outside", directory_access="read")
+
+
+def test_presentation_delivery(client, agent, root):
+    with SessionLocal() as db:
+        db.get(Agent, agent["id"]).local_directory_access = "edit"
+        db.commit()
+    allow(client, agent, ["ppt.create", "ppt.info", "ppt.set_notes", "ppt.notes"])
+    slides = [{"title": "Test", "text": "Body"}]
+    for params, size in [
+        ({}, (12192000, 6858000)),
+        ({"aspect_ratio": "4:3"}, (9144000, 6858000)),
+        ({"width_emu": 10000000, "height_emu": 6000000}, (10000000, 6000000)),
+    ]:
+        deck = invoke(client, agent, "ppt.create", slides=slides, **params)["result"]["artifact_id"]
+        info = invoke(client, agent, "ppt.info", artifact_id=deck)["result"]
+        assert (info["width_emu"], info["height_emu"]) == size
+    updated = invoke(client, agent, "ppt.set_notes", artifact_id=deck, page=1, notes="Narration")
+    assert updated["status"] == "succeeded", updated
+    assert updated["result"]["source_artifact_id"] == deck
+    final = updated["result"]["artifact_id"]
+    assert invoke(client, agent, "ppt.notes", artifact_id=final, page=1)["result"]["notes"] == "Narration"
+    if shutil.which("soffice"):
+        preview = client.get(f"/api/v1/artifacts/{final}/download?preview_pdf=true")
+        assert preview.status_code == 200 and preview.content.startswith(b"%PDF-")
+        assert client.get(f"/api/v1/artifacts/{final}/download").content.startswith(b"PK")

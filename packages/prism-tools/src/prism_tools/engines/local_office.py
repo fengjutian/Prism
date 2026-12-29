@@ -155,6 +155,10 @@ def excel(op, a, data):
 
 def ppt(op, a, data):
     deck = Presentation(_source(data)) if data is not None else Presentation()
+    if op == "create":
+        widths = {"16:9": 12192000, "4:3": 9144000, "16:10": 10972800}
+        deck.slide_width = a.get("width_emu", widths[a.get("aspect_ratio", "16:9")])
+        deck.slide_height = a.get("height_emu", 6858000)
     if op == "info":
         return {"slides": len(deck.slides), "width_emu": deck.slide_width, "height_emu": deck.slide_height}
     if op in {"read", "notes"}:
@@ -177,6 +181,12 @@ def ppt(op, a, data):
     elif op in {"create", "append"}:
         for item in a["slides"]:
             slide = deck.slides.add_slide(deck.slide_layouts[1])
+            if op == "create":
+                for shape in (slide.shapes.title, slide.placeholders[1]):
+                    shape.left = round(shape.left * deck.slide_width / 9144000)
+                    shape.width = round(shape.width * deck.slide_width / 9144000)
+                    shape.top = round(shape.top * deck.slide_height / 6858000)
+                    shape.height = round(shape.height * deck.slide_height / 6858000)
             slide.shapes.title.text = item["title"]
             slide.placeholders[1].text = item["text"]
     else:

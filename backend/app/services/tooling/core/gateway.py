@@ -402,6 +402,8 @@ class ToolGateway:
     ) -> ToolCallOutcome:
         audit = AuditService(self._db)
         # 审批通过的重放会带上原 invocation id：复用那条记录，避免一次逻辑调用留两行
+        if tool_name in {"ppt_notes", "ppt_set_notes", "ppt.set_notes"}:
+            tool_name, arguments = local_catalog.normalize_notes(tool_name, arguments)
         arguments = local_catalog.archive_arguments(tool_name, arguments)
         invocation = self._db.get(ToolInvocation, invocation_id) if invocation_id else None
         if invocation and invocation.status in {"running", STATUS_SUCCEEDED}:

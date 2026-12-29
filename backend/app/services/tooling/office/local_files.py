@@ -140,4 +140,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         )
     if not rows:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "文件未能保存到产物中心", status_code=422)
-    return {"artifact_id": rows[0].id, "filename": filename, "size": len(body)}
+    output = {"artifact_id": rows[0].id, "filename": filename, "size": len(body)}
+    if ext == "pptx" and name.startswith("ppt.") and args.get("path", "").startswith("artifact:"):
+        output["source_artifact_id"] = args["path"].removeprefix("artifact:").partition(".")[0]
+    return output

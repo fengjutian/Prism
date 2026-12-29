@@ -1,3 +1,4 @@
+import {RunFilePreview} from "../messages/RunEvidence";
 import {
   ChevronDown,
   ChevronUp,
@@ -112,6 +113,7 @@ export function ChatArtifacts({
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [preview, setPreview] = useState<ArtifactPreview | null>(null);
+  const [deck, setDeck] = useState<Artifact | null>(null);
   const [previewing, setPreviewing] = useState(false);
   const [imagePreview, setImagePreview] = useState<Artifact | null>(null);
   const [changes, setChanges] = useState<WorkspaceChanges | null>(null);
@@ -208,6 +210,7 @@ export function ChatArtifacts({
   }
 
   async function openPreview(item: Artifact) {
+    if (/\.pptx$/i.test(item.path)) return setDeck(item);
     setPreviewing(true);
     try {
       setPreview(await api.artifactPreview(item.id));
@@ -220,7 +223,7 @@ export function ChatArtifacts({
 
   const truncated = items.length < total;
   const [query, setQuery] = useState("");
-  const [latest, setLatest] = useState(false);
+  const [latest, setLatest] = useState(true);
   const [images, setImages] = useState(false);
   const focusDraft = useRef(false);
   function referencePath(path: string) {
@@ -260,6 +263,7 @@ export function ChatArtifacts({
         styles={{body: {padding: 0, overflow: "hidden"}}}
         onClose={() => {
           setOpen(false);
+          setDeck(null);
           setPreview(null);
           setImagePreview(null);
         }}
@@ -450,7 +454,7 @@ export function ChatArtifacts({
                                     {t("预览")}
                                   </Button>
                                 )}
-                                {filename.toLowerCase().endsWith(".docx") && (
+                                {/\.(docx|pptx)$/i.test(filename) && (
                                   <Button
                                     size="small"
                                     disabled={previewing}
@@ -489,6 +493,9 @@ export function ChatArtifacts({
           ]}
         />
       </Drawer>
+      {open && deck && (
+        <RunFilePreview id={deck.id} filename={artifactFilename(deck.path)} close={() => setDeck(null)} />
+      )}
       <Modal
         open={open && preview !== null}
         title={preview?.filename}

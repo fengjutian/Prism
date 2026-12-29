@@ -1301,10 +1301,10 @@ export function downloadArtifact(id: string, filename: string) {
 }
 
 /** 取产物内容用于对话内媒体块（图片/视频）；仍走 Authorization 头。 */
-export async function fetchArtifactBlob(id: string): Promise<Blob> {
+export async function fetchArtifactBlob(id: string, previewPdf = false): Promise<Blob> {
   const key = tokenStore.get();
   const res = await fetch(
-    `${getApiBase()}/artifacts/${encodeURIComponent(id)}/download`,
+    `${getApiBase()}/artifacts/${encodeURIComponent(id)}/download${previewPdf ? "?preview_pdf=true" : ""}`,
     authedInit(undefined, key),
   );
   if (!res.ok) throw new ApiError(await describeError(res), res.status);

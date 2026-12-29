@@ -13,6 +13,7 @@ from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import FileResponse
+from prism_tools.engines.advanced_office import _office_pdf
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -166,6 +167,7 @@ def get_artifact(
 )
 def download_artifact(
     artifact_id: str,
+    preview_pdf: bool = False,
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -200,6 +202,22 @@ def download_artifact(
     )
     filename = Path(artifact.path).name
     headers = {"X-Content-Sensitivity": level, watermark.HEADER: token}
+    if preview_pdf:
+        try:
+            if Path(filename).suffix.lower() != ".pptx" or path.stat().st_size > 16 * 1024**2:
+                raise ValueError
+            _, pdf = _office_pdf(".pptx", path.read_bytes())
+            if not pdf.startswith(b"%PDF-"):
+                raise ValueError
+        except Exception as exc:
+            raise AppError(
+                ErrorCode.VALIDATION_ERROR, "PPT 预览转换失败，请检查文件或 LibreOffice。", status_code=422
+            ) from exc
+        embedded = watermark.embed_file(pdf, "preview.pdf", token)
+        if embedded is not None:
+            headers["X-Watermark-Embedded"] = "1"
+        headers.update({"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+        return Response(content=embedded or pdf, media_type="application/pdf", headers=headers)
     try:
         if path.stat().st_size <= settings.watermark_embed_max_bytes:
             embedded = watermark.embed_file(path.read_bytes(), filename, token)

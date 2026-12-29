@@ -14,6 +14,7 @@ vi.mock("../composer/WorkspaceFileEditor", () => ({
 it.each([
   ["svg", "download", ".run-svg-preview img"],
   ["PDF", "download", "iframe.run-file-preview"],
+  ["pptx", "download?preview_pdf=true", "iframe.run-file-preview"],
   ["png", "content", "img.run-file-preview"],
 ])("previews %s and releases its object URL", async (extension, endpoint, selector) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -23,7 +24,11 @@ it.each([
     removeEventListener: vi.fn(),
   }));
   const source = '<svg xmlns="http://www.w3.org/2000/svg"><text>审批</text></svg>';
-  const request = vi.fn().mockResolvedValue(new Response(source));
+  const request = vi
+    .fn()
+    .mockResolvedValue(
+      new Response(source, extension === "pptx" ? {headers: {"Content-Type": "application/pdf"}} : {}),
+    );
   vi.stubGlobal("fetch", request);
   const revoke = vi.fn();
   vi.stubGlobal(
@@ -69,6 +74,30 @@ it.each([
     host.remove();
   }
   expect(revoke).toHaveBeenCalledWith("blob:preview");
+});
+
+it("shows the latest deck with earlier outputs folded", () => {
+  vi.stubGlobal("matchMedia", () => ({matches: false}));
+  const entries = ["ppt-create.pptx", "ppt-set_notes.pptx", "ppt-set_notes.pptx", "summary.pdf"].map(
+    (filename, index) => ({
+      tool: "ppt.set_notes",
+      status: "succeeded",
+      renderer: "",
+      completedAt: index,
+      errorCode: "",
+      errorMessage: "",
+      result: {filename, artifact_id: String(index), source_artifact_id: index === 1 ? "0" : undefined},
+    }),
+  );
+  const html = renderToStaticMarkup(
+    <PreferencesProvider>
+      <RunFiles results={entries} />
+    </PreferencesProvider>,
+  );
+  expect(html).not.toContain("ppt-create.pptx");
+  expect(html.match(/>ppt-set_notes\.pptx</g)).toHaveLength(1);
+  expect(html).toContain("summary.pdf");
+  expect(html).toContain('aria-expanded="false"');
 });
 
 it("folds long run notices and leaves short messages visible", async () => {
