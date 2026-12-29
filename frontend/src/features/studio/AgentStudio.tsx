@@ -27,6 +27,7 @@ import {
 import {AgentAvatar} from "@shared/app/AgentAvatar";
 import {BUILTIN_AVATAR_CATEGORIES, BUILTIN_AVATARS, BuiltinAvatar, builtinAvatarFile} from "@prism/ui";
 import {api} from "../../api";
+import {loadAll} from "../skills/loadAll";
 import type {AgentTool, QuickPrompt, Run, RunEvent, Secret, Skill} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
 import {useAuth} from "../../stores/auth";
@@ -279,10 +280,9 @@ export function AgentStudio() {
 
   useEffect(() => {
     let stale = false;
-    api
-      .skills(0, 200)
-      .then((page) => {
-        if (!stale) setSkills(page.items);
+    loadAll(api.skills)
+      .then((items) => {
+        if (!stale) setSkills(items);
       })
       .catch(() => undefined);
     api

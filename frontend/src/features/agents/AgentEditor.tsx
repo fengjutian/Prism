@@ -20,6 +20,7 @@ import {
   Text,
 } from "@prism/ui";
 import {api} from "../../api";
+import {loadAll} from "../skills/loadAll";
 import {AgentMcpSettings} from "./AgentMcpSettings";
 import type {
   Agent,
@@ -191,10 +192,9 @@ export function AgentEditor({
       return;
     }
     let stale = false;
-    api
-      .skills(0, 200)
-      .then((page) => {
-        if (!stale) setSkills(page.items);
+    loadAll(api.skills)
+      .then((items) => {
+        if (!stale) setSkills(items);
       })
       .catch(() => {
         /* 技能列表不可用时仍可保存基础配置 */

@@ -21,23 +21,14 @@ import type {TableColumnsType, UploadProps} from "@prism/ui";
 
 import {api} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import type {Agent, Page, Skill, SkillHubEntry, SkillPackage} from "../../types";
+import type {Agent, Skill, SkillHubEntry, SkillPackage} from "../../types";
+import {loadAll} from "./loadAll";
 import {SkillBindings} from "./SkillBindings";
 import {OnlineSkills} from "./OnlineSkills";
 import "./skills.css";
 
 const MAX_FILE_BYTES = 104003;
-const PAGE_SIZE = 100;
 const SKILL_ROWS_PER_PAGE = 10;
-
-async function loadAll<T>(fetch: (offset: number, limit: number) => Promise<Page<T>>): Promise<T[]> {
-  const items: T[] = [];
-  while (true) {
-    const page = await fetch(items.length, PAGE_SIZE);
-    items.push(...page.items);
-    if (!page.items.length || items.length >= page.total) return items;
-  }
-}
 
 export function SkillsPanel({
   canManage,
