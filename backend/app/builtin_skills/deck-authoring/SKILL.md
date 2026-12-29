@@ -1,6 +1,6 @@
 ---
 name: deck-authoring
-description: Build a 16:9 PowerPoint deck from a corporate master — outline first, one point per slide, placeholder-only text, page budgets, native charts, speaker notes, and honest per-page visual checks. 用母版做 16:9 演示文稿。
+description: Create and redesign editable PowerPoint decks with themes, illustrations, diagrams, speaker notes and rendered slide checks. 制作、美化、逐页检查和修复 PPT。
 ---
 
 # 演示文稿（PPT）制作
@@ -19,7 +19,36 @@ description: Build a 16:9 PowerPoint deck from a corporate master — outline fi
 页数优先遵循用户要求。没有指定时按内容和时长安排，常规汇报参考 8–12 页。
 **大纲里每页只能有一个论点**——两个论点就是两页。
 
-## 二、母版：只用占位符，不用绝对坐标
+## 风格模板、配图与一键改稿
+
+在 office.exec 中先检查 `{{DECK_DESIGN_SCRIPT}}` 是否存在。新建无指定母版的演示文稿时，使用下面的模板引擎。用户提供母版、需要原生数据图表或有特殊页面时，用后文母版流程制作，再用引擎检查输出。旧镜像没有脚本时沿用后文制作和渲染流程，说明未运行自动修复。
+
+可选主题有 business 商务青绿、tech 深色科技、minimal 极简、academic 暖色学术、pitch 紫色路演、training 蓝色培训。根据用途选一种贯穿全稿。将 UTF-8 计划写入 /workspace/plan.json，再运行：
+
+```sh
+python3 {{DECK_DESIGN_SCRIPT}} /workspace/plan.json /workspace/output/deck.pptx --theme tech --preview /workspace/review
+```
+
+```json
+{"slides":[
+  {"kind":"cover","title":"试点上线计划","subtitle":"实施评审","notes":"开场说明本轮试点的边界和本次会议需要确定的事项。"},
+  {"kind":"flow","title":"先小范围验证再推广","items":["需求确认","试点验证","分批推广"],"notes":"逐步解释验收条件，并说明出现异常时如何暂停推广。"}
+]}
+```
+
+每页都写 title 和 notes。除 cover 外提供 1–5 个简短字符串 items。content 为编号要点，flow 为可编辑箭头流程，timeline 为时间轴（每项带日期），compare 为并列对比，image 为左文右图。专业关系图还可使用 chart-authoring。不要把流程或数据交给生图模型绘制。
+
+需要场景配图且工具可用时，调用 media.generate_image，prompt 写明主体、构图、风格和无文字要求，size 选 1536x1024。不要把保密原文传给外部图片服务。将返回的 artifact_id 作为 office.exec 的 png_id，image 页添加 "image":"/workspace/input/chart.png"。每次只挂一张图，不同图片分次处理并传递新版 pptx_id。服务不可用时用原生图形表达内容并说明。不要虚构已生成的插图。
+
+美化旧稿时用 pptx_id 挂载原件，传入原稿路径替换 JSON。用户要求保留品牌或仅修复时省略 --theme，局部修改加 --pages 2 4（从 1 起）。每次都使用新的输出文件和预览目录：
+
+```sh
+python3 {{DECK_DESIGN_SCRIPT}} /workspace/input/deck.pptx /workspace/output/revised.pptx --theme business --preview /workspace/review
+```
+
+--preview 将全部页面渲染到 page-001.png 等文件，检查文本区域、空白和低对比度，必要时尝试适配并复查。按页查看 JSON 的 fixes、issues 和 visual。对仍有 check_text、low_contrast 或复杂背景的页优先看图，必要时调整文案、分栏或拆页，再次渲染。机器检查不等于目视检查。只复制封面和需目视的预览到输出目录。若渲染不可用，省略 --preview 并如实报告。
+
+## 二、使用企业母版时优先使用占位符
 
 母版在镜像里，路径固定：
 
