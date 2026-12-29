@@ -302,9 +302,9 @@ def test_unoffered_tool_call_is_denied(client, agent, conversation, allow_echo, 
 
     invocations = client.get("/api/v1/tool-invocations", params={"run_id": body["run_id"]}).json()
     assert invocations["items"][0]["status"] == "denied"
-    assert invocations["items"][0]["error_code"] == "policy_denied"
+    assert invocations["items"][0]["error_code"] == "tool_not_bound"
     tool_message = [m for m in provider.calls[1]["messages"] if m["role"] == "tool"][0]
-    assert "未在本轮提供" in tool_message["content"]
+    assert "未绑定" in tool_message["content"]
 
 
 def test_shell_exec_is_not_offered_when_isolation_is_unavailable(client, agent, monkeypatch):

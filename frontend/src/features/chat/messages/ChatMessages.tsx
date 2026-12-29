@@ -308,20 +308,30 @@ function RunActivity({
                       {failure ? (
                         <Collapsible>
                           <CollapsibleTrigger>
-                            {detail?.errorCode === "tool_arguments_invalid"
-                              ? t("参数错误")
-                              : detail?.errorCode === "tool_not_found"
-                                ? t("工具不存在")
-                                : detail?.errorCode === "tool_execution_failed"
-                                  ? t("执行失败")
-                                  : detail?.errorCode === "policy_denied"
-                                    ? t("权限不足")
-                                    : entry.status === "denied"
-                                      ? t("已拒绝")
-                                      : detail?.errorCode === "binary_read" ||
-                                          detail?.errorCode === "repeated_failure"
-                                        ? t("已跳过")
-                                        : t("失败")}
+                            {detail?.errorCode === "tool_not_bound"
+                              ? t("工具未绑定")
+                              : detail?.errorCode === "tool_not_offered"
+                                ? t("本轮未提供")
+                                : detail?.errorCode === "dependency_missing"
+                                  ? t("缺少运行依赖")
+                                  : detail?.errorCode === "tool_disabled"
+                                    ? t("工具已停用")
+                                    : detail?.errorCode === "tool_timeout"
+                                      ? t("工具执行超时")
+                                      : detail?.errorCode === "tool_arguments_invalid"
+                                        ? t("参数错误")
+                                        : detail?.errorCode === "tool_not_found"
+                                          ? t("工具不存在")
+                                          : detail?.errorCode === "tool_execution_failed"
+                                            ? t("执行失败")
+                                            : detail?.errorCode === "policy_denied"
+                                              ? t("权限不足")
+                                              : entry.status === "denied"
+                                                ? t("已拒绝")
+                                                : detail?.errorCode === "binary_read" ||
+                                                    detail?.errorCode === "repeated_failure"
+                                                  ? t("已跳过")
+                                                  : t("失败")}
                           </CollapsibleTrigger>
                           <CollapsibleContent keepMounted>
                             {detail?.errorMessage ||

@@ -308,6 +308,36 @@ async def enforce_tool_argument_guardrail(
         )
 
 
+def _require_tool_access(db, agent_id, tool, *, dispatch=False):
+    requester = db.get(Agent, agent_id, populate_existing=True) if agent_id else None
+    missing = _dependencies([tool]).get(tool.name)
+    access = resolve_access(
+        PolicyEngine(db), requester, tool, missing, dispatch=dispatch, agent_id=agent_id
+    )
+    decision = access.decision
+    if not access.bound:
+        tools = tool.name
+        raise AppError(
+            ErrorCode.TOOL_NOT_BOUND,
+            f"当前 Agent 未绑定 {tools}，请检查工具绑定。",
+            status_code=403,
+            details={"missing_tools": [tool.name]},
+        )
+    if access.error_code == ErrorCode.DEPENDENCY_MISSING:
+        raise AppError(
+            ErrorCode.DEPENDENCY_MISSING, "工具缺少运行依赖。", status_code=409,
+            details={"missing_dependencies": missing},
+        )
+    if not access.available:
+        raise AppError(
+            ErrorCode.POLICY_DENIED,
+            "策略拒绝该工具调用",
+            status_code=403,
+            details={"reason": decision.reason},
+        )
+    return decision
+
+
 class ToolGateway:
     def __init__(self, db: Session) -> None:
         self._db = db
@@ -495,8 +525,9 @@ class ToolGateway:
             if offered_tools is not None and tool_name not in offered_tools:
                 # 只给模型看过部分工具时，模型只能调用其中的工具；未经提供的工具
                 # 即使已注册、策略放行，也不接受模型侧发起的调用。
+                _require_tool_access(self._db, agent_id, tool)
                 raise AppError(
-                    ErrorCode.POLICY_DENIED,
+                    ErrorCode.TOOL_NOT_OFFERED,
                     "该工具未在本轮提供给模型，已拒绝执行",
                     status_code=403,
                     details={"tool_name": tool_name},
@@ -539,32 +570,7 @@ class ToolGateway:
                     dispatch = tool_name in managed.DISPATCH
                     if dispatch and session.workspace_grants is not None:
                         managed.workspace_driver(self._db, run_id, agent_id)
-            requester = self._db.get(Agent, agent_id, populate_existing=True) if agent_id else None
-            missing = _dependencies([tool]).get(tool.name)
-            access = resolve_access(
-                PolicyEngine(self._db), requester, tool, missing, dispatch=dispatch, agent_id=agent_id
-            )
-            decision = access.decision
-            if not access.bound:
-                tools = tool.name
-                raise AppError(
-                    ErrorCode.TOOL_NOT_BOUND,
-                    f"当前 Agent 未绑定 {tools}，请检查工具绑定。",
-                    status_code=403,
-                    details={"missing_tools": [tool.name]},
-                )
-            if access.error_code == ErrorCode.DEPENDENCY_MISSING:
-                raise AppError(
-                    ErrorCode.DEPENDENCY_MISSING, "工具缺少运行依赖。", status_code=409,
-                    details={"missing_dependencies": missing},
-                )
-            if not access.available:
-                raise AppError(
-                    ErrorCode.POLICY_DENIED,
-                    "策略拒绝该工具调用",
-                    status_code=403,
-                    details={"reason": decision.reason},
-                )
+            decision = _require_tool_access(self._db, agent_id, tool, dispatch=dispatch)
             # ---- 第 3.5 步：before_tool 钩子 ----
             # 放在审批快照**之前**：审批人看到的参数必须就是真正执行的参数。
             # 反过来（快照后再让钩子改写）等于钩子可以绕过人工审批。

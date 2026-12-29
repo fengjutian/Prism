@@ -12,7 +12,7 @@ from app.core.errors import AppError, ErrorCode
 from app.core.logging import log_event
 from app.core.request_context import principal_key_id_var, run_id_var
 from app.core.telemetry import record_runtime_event
-from app.core.tool_scope import permits
+from app.core.tool_scope import resolve_access
 from app.models.entities import (
     Agent,
     ApiKey,
@@ -81,6 +81,7 @@ from app.services.tooling.core.offload import (
     with_artifact_tools,
 )
 from app.services.tooling.core.registry import ToolRegistry
+from app.services.tooling.office.dependencies import _dependencies
 from app.services.tooling.office import local_catalog
 from app.services.tooling.workspace.default_directory import resolve_directory
 from app.services.tooling.workspace.managed import workspace_access, workspace_tools
@@ -340,16 +341,18 @@ def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> AppErr
         )
     tool = ToolRegistry(db).get_by_name(tools)
     if tool is None:
-        return AppError(code, f"工具 {tools} 未注册，请检查工具注册配置。", status_code=409, details=details)
+        return AppError(ErrorCode.TOOL_NOT_FOUND, f"工具 {tools} 未注册，请检查工具注册配置。", status_code=409, details=details)
     if not tool.enabled:
         return AppError(code, f"工具 {tools} 已停用，请联系管理员启用。", status_code=409, details=details)
-    if not permits(agent, tools):
+    engine = PolicyEngine(db)
+    access_check = resolve_access(engine, agent, tool, _dependencies([tool]).get(tools))
+    code = access_check.error_code or ErrorCode.TOOL_DISABLED
+    if not access_check.bound:
         return AppError(code, f"当前 Agent 未绑定 {tools}，请检查工具绑定。", status_code=409, details=details)
     if not workspace_tools(tools, workspace_access(db, run), run, agent):
         return AppError(
             code, f"当前工作区不支持 {tools}，请检查会话的工作区设置。", status_code=409, details=details
         )
-    engine = PolicyEngine(db)
     if engine.directory_guard_enabled(agent.id) and not engine.tool_has_directory_isolation(tool):
         return AppError(
             code, f"工具 {tools} 不支持当前目录隔离要求，请检查工具配置。", status_code=409, details=details
@@ -377,7 +380,9 @@ def _document_blocker(db: Session, agent: Agent, run: Run, tools: str) -> AppErr
                 status_code=409,
                 details=details,
             )
-    if not engine.evaluate_tool(agent_id=agent.id, tool=tool).allowed:
+    if access_check.error_code == ErrorCode.DEPENDENCY_MISSING:
+        return AppError(code, "工具缺少运行依赖。", status_code=409, details=details)
+    if not access_check.available:
         return AppError(
             code,
             f"当前 Agent 的策略未放行 {tools}，请在「工具与策略」中检查该工具的授权规则。",

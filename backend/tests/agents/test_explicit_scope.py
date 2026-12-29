@@ -1,5 +1,6 @@
 import pytest
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent
 from app.services.agents.runtime.requirements import check_task_requirements
@@ -34,7 +35,8 @@ def test_tool_access_and_scope_contract(client, agent, echo_tool):
     assert status()["available"]
 
 
-def test_binding_limit_rolls_back_rule(client, agent, echo_tool):
+def test_binding_limit_rolls_back_rule(client, agent, echo_tool, monkeypatch):
+    monkeypatch.setattr(settings, "agent_tool_binding_limit", 50)
     url = f"/api/v1/agents/{agent['id']}"
     with SessionLocal() as db:
         item = db.get(Agent, agent["id"])
