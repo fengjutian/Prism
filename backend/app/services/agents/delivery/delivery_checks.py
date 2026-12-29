@@ -155,6 +155,8 @@ def environment_facts(available: set[str]) -> str:
             "visio.import_csv",
             "visio.import_mermaid",
             "visio.import_bpmn",
+            "visio.master_use",
+            "visio.template_use",
             "word.create",
             "excel.create",
             "ppt.create",

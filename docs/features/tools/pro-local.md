@@ -24,7 +24,7 @@
 - 快照包含 files 中最多 199 个文件，baseline 指向此前的快照 ZIP。恢复会校验内容并输出副本。增量包只包含新增及修改文件。缺失仅代表本次没有选中，不会删除。
 - 行列、页码和图形编号从 1 开始。颜色用 #RRGGBB。Word 目录域需在编辑器中更新。Excel 数据转换输出静态表，不计算公式。PPT 合并及复制以文本为主。
 - PDF 功能依赖 PyMuPDF。redact 只处理匹配的可搜索文字，仍需人工检查图片、隐藏信息及元数据。OCR 需要本地 RapidOCR，表格及票据仅作候选识别。PDF 搜索层按单页生成。
-- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签。`visio.flow_read` 可以读回同一份结构化 flow，`visio.flow_validate` 检查节点、泳道、连线和判断条件；结构化 flow 的导出保留泳道和边标签。旧版 add_shape/connect/layout 只适用于简单图，遇到结构化文件会拒绝编辑以避免丢失泳道。Windows 上安装 Microsoft Visio 时，`visio.create_native_flow` 会优先生成原生泳道容器、动态连接线和自动布线；`visio.create_native_flow_pages` 支持多页，`visio.flow_patch` 支持按节点/边增量修改，`visio.page_add` / `visio.page_delete` / `visio.page_rename` / `visio.page_reorder` / `visio.page_duplicate` 支持原生多页的增删、改名、排序和复制；节点/连线/泳道的常见原子编辑（`visio.node_delete`、`visio.edge_delete`、`visio.node_rename`、`visio.lane_*`）会复用增量修改逻辑并重新生成文件。`visio.export_pdf` / `visio.export_png` / `visio.export_svg` / `visio.export_json` / `visio.export_mermaid` / `visio.render` 支持分页导出、DPI、预览和结构反导；`visio.import_json` / `visio.import_csv` / `visio.import_mermaid` / `visio.import_bpmn` 支持从常用格式导入基础流程结构；`visio.check_flow` / `visio.check_lanes` / `visio.check_links` / `visio.flow_diff` 提供结构、泳道、连接和版本差异分析；`visio.flow_extract` / `visio.flow_extract_subflow` / `visio.flow_merge` 支持按泳道、子流程提取和结构合并；`visio.shape_data_get` / `visio.shape_data_set` 读写结构化 flow 中 nodes[].data 的节点自定义属性；`visio.set_alt_text` 读写节点/连线 alt 和 lane_alt；`visio.add_comment` / `visio.add_link` 当前把批注和链接保存在 flow 的 comments/links 元数据中，`visio.inspect` 和 `visio.audit` 会读取这些元数据。`visio.check_contrast` 基于 VSDX 形状的 FillForegnd 和文字颜色计算对比度，`visio.check_reading_order` 比较节点存储顺序与空间阅读顺序。原生文件会附带 `prism/flow.json` 语义部件和 alt 文本，供回读、校验和无障碍检查。
+- Visio 读取首页，编辑和导出仅适用于本工具创建的简单矩形及连线图。nodes 按顺序编号，edges 是起点和终点编号对。tasks 使用 label、start、duration，时间单位为天。Mermaid 输出源码。`visio.create_flow` 接受 lanes/nodes/edges，节点 kind 支持 start、end、task、decision，边可带 label；它生成可编辑的泳道、判断节点和分支标签。`visio.flow_read` 可以读回同一份结构化 flow，`visio.flow_validate` 检查节点、泳道、连线和判断条件；结构化 flow 的导出保留泳道和边标签。旧版 add_shape/connect/layout 只适用于简单图，遇到结构化文件会拒绝编辑以避免丢失泳道。Windows 上安装 Microsoft Visio 时，`visio.create_native_flow` 会优先生成原生泳道容器、动态连接线和自动布线；`visio.create_native_flow_pages` 支持多页，`visio.flow_patch` 支持按节点/边增量修改，`visio.page_add` / `visio.page_delete` / `visio.page_rename` / `visio.page_reorder` / `visio.page_duplicate` 支持原生多页的增删、改名、排序和复制；节点/连线/泳道的常见原子编辑（`visio.node_delete`、`visio.edge_delete`、`visio.node_rename`、`visio.lane_*`）会复用增量修改逻辑并重新生成文件。`visio.export_pdf` / `visio.export_png` / `visio.export_svg` / `visio.export_json` / `visio.export_mermaid` / `visio.render` 支持分页导出、DPI、预览和结构反导；`visio.import_json` / `visio.import_csv` / `visio.import_mermaid` / `visio.import_bpmn` 支持从常用格式导入基础流程结构；`visio.check_flow` / `visio.check_lanes` / `visio.check_links` / `visio.flow_diff` 提供结构、泳道、连接和版本差异分析；`visio.flow_extract` / `visio.flow_extract_subflow` / `visio.flow_merge` 支持按泳道、子流程提取和结构合并；`visio.shape_data_get` / `visio.shape_data_set` 读写结构化 flow 中 nodes[].data 的节点自定义属性；`visio.set_alt_text` 读写节点/连线 alt 和 lane_alt；`visio.add_comment` / `visio.add_link` 当前把批注和链接保存在 flow 的 comments/links 元数据中，`visio.inspect` 和 `visio.audit` 会读取这些元数据。`visio.check_contrast` 基于 VSDX 形状的 FillForegnd 和文字颜色计算对比度，`visio.check_reading_order` 比较节点存储顺序与空间阅读顺序。对原生 VSDX，`visio.add_comment` / `visio.add_link` 会同时写入 Visio 原生批注和超链接；`visio.add_page_link` 用页名写入跨页超链接。`visio.layer_*` 写入 Visio 图层，`visio.stencil_list` / `visio.master_list` / `visio.master_use` 和 `visio.template_list` / `visio.template_use` 读取或使用本机 Visio Content 中的 Stencil、Master 和模板。原生文件会附带 `prism/flow.json` 语义部件和 alt 文本，供回读、校验和无障碍检查。
 - Visio 导入格式：JSON 可直接传 flow 对象或 `{"pages":[...]}`；CSV 使用 `type,lane,id,text,kind,from,to,label` 表头，节点行填写 id/text/lane，连线行填写 from/to，`type` 可省略；Mermaid 解析 `flowchart/graph`、`subgraph` 泳道和 `-->`/`-.->`/`==>` 边；BPMN 解析 laneSet、流程节点和 sequenceFlow。Node kind 映射为 start/end/task/decision，无法确定时按 task 处理。
 - 格式转换仅保留基础结构，HTML 不加载外部资源，RTF、ODT 和 EPUB 输出以文字为主。图片去背景针对纯色，像素化仅为视觉效果。
 
@@ -120,7 +120,17 @@
 | `visio.check_reading_order` | 检查节点阅读顺序 | path | 只读 |
 | `visio.add_comment` | 添加流程批注 | path annotations | 产物 |
 | `visio.add_link` | 添加流程超链接 | path links | 产物 |
+| `visio.add_page_link` | 添加跨页超链接 | path page node to_page text | 产物 |
 | `visio.audit` | 输出无障碍、结构、连接和页面设置报告 | path | 只读 |
+| `visio.layer_list` | 列出页面图层 | path | 只读 |
+| `visio.layer_add` | 新增图层 | path name | 产物 |
+| `visio.layer_assign` | 将形状分配到图层 | path name targets | 产物 |
+| `visio.layer_delete` | 删除图层 | path name | 产物 |
+| `visio.stencil_list` | 列出可用原生Stencil | query | 只读 |
+| `visio.master_list` | 列出Stencil或文档中的Master | stencil | 只读 |
+| `visio.master_use` | 用指定Master创建VSDX | stencil master | 产物 |
+| `visio.template_list` | 列出可用Visio模板 | query | 只读 |
+| `visio.template_use` | 用指定模板创建VSDX | template | 产物 |
 | `visio.check_flow` | 检查开始/结束、可达性和判断分支 | path | 只读 |
 | `visio.check_lanes` | 检查泳道分配和跨泳道连线 | path | 只读 |
 | `visio.check_links` | 检查悬空、重复和未吸附连接线 | path | 只读 |

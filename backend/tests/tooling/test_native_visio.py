@@ -82,6 +82,81 @@ def test_native_visio_styles_and_positions():
     assert submit["text_color"].upper() == "#FFFFFF"
 
 
+def test_native_visio_layers_and_native_annotations(monkeypatch):
+    flow = _flow("原生批注")
+    _, body = native_visio.create_flow(flow)
+    bodies = {"a.vsdx": body}
+    monkeypatch.setattr(pro_local, "read_local_bytes", lambda path, grant_key: bodies[path])
+    _, commented = pro_local.process(
+        "visio",
+        "add_comment",
+        {"path": "a.vsdx", "annotations": [{"target": "node", "id": "start", "text": "批注"}]},
+        "grant",
+    )
+    assert native_visio.is_native(commented)
+    bodies["b.vsdx"] = commented
+    _, linked = pro_local.process(
+        "visio",
+        "add_link",
+        {
+            "path": "b.vsdx",
+            "links": [{"target": "node", "id": "start", "url": "https://example.com", "label": "链接"}],
+        },
+        "grant",
+    )
+    read = pro_graph.visio("flow_read", {}, [linked])
+    assert read["comments"][0]["text"] == "批注"
+    assert read["links"][0]["url"] == "https://example.com"
+    inspected = pro_graph.visio("inspect", {}, [linked])
+    hyperlinks = [
+        hyperlink
+        for shape in inspected["pages"][0]["shapes"]
+        for hyperlink in shape.get("hyperlinks", [])
+    ]
+    assert any(hyperlink["cells"].get("Address") == "https://example.com" for hyperlink in hyperlinks)
+    bodies["c.vsdx"] = linked
+    _, layered = pro_local.process(
+        "visio", "layer_add", {"path": "c.vsdx", "name": "测试层"}, "grant"
+    )
+    assert "测试层" in native_visio.list_layers(layered)["pages"][0]["layers"]
+    _, assigned = native_visio.assign_layer(
+        layered, "测试层", [{"target": "node", "id": "start"}]
+    )
+    assert "测试层" in native_visio.list_layers(assigned)["pages"][0]["layers"]
+
+
+def test_native_visio_cross_page_link():
+    _, body = native_visio.create_flow_pages([_flow("第一页"), _flow("第二页")])
+    _, linked = native_visio.add_page_link(body, 1, "start", 2, "转到第二页")
+    inspected = pro_graph.visio("inspect", {}, [linked])
+    hyperlinks = [
+        hyperlink
+        for shape in inspected["pages"][0]["shapes"]
+        for hyperlink in shape.get("hyperlinks", [])
+    ]
+    assert any(hyperlink["cells"].get("SubAddress") for hyperlink in hyperlinks)
+
+
+def test_native_visio_library():
+    stencils = native_visio.list_stencils("BASIC_M")["stencils"]
+    assert any(item["name"] == "BASIC_M" for item in stencils)
+    masters = native_visio.list_masters("BASIC_M.VSSX")["masters"]
+    assert any(item["name_u"] == "Rectangle" for item in masters)
+    _, master_body = native_visio.use_master("BASIC_M", "Rectangle")
+    assert master_body.startswith(b"PK")
+    _, template_body = native_visio.use_template("CFF_VERTICAL_M")
+    assert template_body.startswith(b"PK")
+
+
+def test_native_visio_library_tools():
+    stencils = pro_local.process("visio", "stencil_list", {"query": "BASIC_M"}, "grant")
+    assert any(item["name"] == "BASIC_M" for item in stencils["stencils"])
+    templates = pro_local.process("visio", "template_list", {"query": "CFF_VERTICAL"}, "grant")
+    assert templates["templates"]
+    masters = pro_local.process("visio", "master_list", {"stencil": "BASIC_M.VSSX"}, "grant")
+    assert any(item["name_u"] == "Rectangle" for item in masters["masters"])
+
+
 def test_native_visio_supports_multiple_pages():
     _, body = native_visio.create_flow_pages([_flow("主流程"), _flow("异常流程")])
     with ZipFile(io.BytesIO(body)) as archive:

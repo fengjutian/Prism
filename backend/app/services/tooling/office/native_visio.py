@@ -11,6 +11,7 @@ from __future__ import annotations
 import ctypes
 import io
 import json
+import os
 import shutil
 import sys
 import tempfile
@@ -565,6 +566,382 @@ def _add_connectors(page, flow, doc, shapes) -> None:
         if edge.get("label"):
             connector.Text = edge["label"]
         _apply_native_edge_style(connector, edge)
+
+
+def _read_document(body: bytes, callback):
+    if not available():
+        raise VisioUnavailable("未检测到 Microsoft Visio")
+    win32com = _load_win32com()
+    folder = Path(tempfile.mkdtemp(prefix="prism-read-"))
+    doc = None
+    visio = None
+    pid = None
+    try:
+        source = folder / "source.vsdx"
+        source.write_bytes(body)
+        visio = win32com.DispatchEx("Visio.Application")
+        pid = _process_id(visio)
+        visio.Visible = False
+        visio.AlertResponse = 7
+        doc = visio.Documents.Open(str(source))
+        return callback(doc)
+    finally:
+        if doc is not None:
+            try:
+                doc.Close()
+            except Exception:
+                pass
+            doc = None
+        if visio is not None:
+            try:
+                visio.Quit()
+            except Exception:
+                pass
+            visio = None
+        _wait_for_process(pid)
+        time.sleep(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def _master_name(shape) -> str:
+    try:
+        master = shape.Master
+        return master.NameU if master is not None else ""
+    except Exception:
+        return ""
+
+
+def _node_shapes(page):
+    shapes = []
+    for shape in page.Shapes:
+        name = shape.NameU or ""
+        master = _master_name(shape)
+        if name.startswith(("Process", "Decision", "Start/End")) or master in {"Process", "Decision", "Start/End"}:
+            shapes.append(shape)
+    return shapes
+
+
+def _connector_shapes(page):
+    shapes = []
+    for shape in page.Shapes:
+        name = shape.NameU or ""
+        master = _master_name(shape)
+        if name.startswith("Dynamic connector") or master == "Dynamic connector":
+            shapes.append(shape)
+    return shapes
+
+
+def _lane_shapes(page):
+    shapes = []
+    for shape in page.Shapes:
+        name = shape.NameU or ""
+        master = _master_name(shape)
+        if name.startswith("Swimlane") or "Swimlane" in master:
+            shapes.append(shape)
+    return sorted(shapes, key=lambda shape: shape.CellsU("PinX").ResultIU)
+
+
+def _target_shape(page, flow, item):
+    target = item.get("target")
+    if target == "node":
+        shapes = _node_shapes(page)
+        ids = [node.get("id") for node in flow.get("nodes") or []]
+        node_id = item.get("id")
+        if node_id not in ids:
+            raise ValueError(f"节点不存在：{node_id}")
+        index = ids.index(node_id)
+        if index >= len(shapes):
+            raise ValueError("无法定位节点形状")
+        return shapes[index]
+    if target == "edge":
+        shapes = _connector_shapes(page)
+        edges = [(edge.get("from"), edge.get("to")) for edge in flow.get("edges") or []]
+        pair = (item.get("from"), item.get("to"))
+        if pair not in edges:
+            raise ValueError("连线不存在")
+        index = edges.index(pair)
+        if index >= len(shapes):
+            raise ValueError("无法定位连线形状")
+        return shapes[index]
+    if target == "lane":
+        shapes = _lane_shapes(page)
+        index = item.get("index")
+        if not isinstance(index, int) or not 1 <= index <= len(shapes):
+            raise ValueError("泳道序号超出范围")
+        return shapes[index - 1]
+    raise ValueError("target 必须是 node、edge 或 lane")
+
+
+def _find_layer(page, name):
+    for layer in page.Layers:
+        if layer.Name == name:
+            return layer
+    return None
+
+
+def add_annotations(body: bytes, field: str, items, payload):
+    pages = _flow_pages(body)
+    if len(pages) != 1:
+        raise ValueError("批注和超链接当前仅支持单页 flow")
+    flow = pages[0]
+
+    def action(doc):
+        page = doc.Pages.Item(1)
+        for item in items:
+            if item.get("target") == "page":
+                continue
+            shape = _target_shape(page, flow, item)
+            if field == "comments":
+                shape.Comments.Add(item.get("text") or "")
+            else:
+                hyperlink = shape.AddHyperlink()
+                hyperlink.Address = item.get("url") or ""
+                hyperlink.SubAddress = item.get("subaddress") or ""
+                hyperlink.Description = item.get("label") or item.get("url") or ""
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, payload)
+
+
+def add_page_link(body: bytes, source_page: int, node_id: str, target_page: int, label: str):
+    pages = _flow_pages(body)
+    if len(pages) < 2:
+        raise ValueError("跨页链接需要多页 VSDX")
+    if not isinstance(source_page, int) or not 1 <= source_page <= len(pages):
+        raise ValueError("来源页码超出范围")
+    if not isinstance(target_page, int) or not 1 <= target_page <= len(pages):
+        raise ValueError("目标页码超出范围")
+    flow = pages[source_page - 1]
+    ids = [node.get("id") for node in flow.get("nodes") or []]
+    if node_id not in ids:
+        raise ValueError(f"节点不存在：{node_id}")
+    index = ids.index(node_id)
+
+    def action(doc):
+        shapes = _node_shapes(doc.Pages.Item(source_page))
+        if index >= len(shapes):
+            raise ValueError("无法定位节点形状")
+        hyperlink = shapes[index].AddHyperlink()
+        hyperlink.Address = ""
+        hyperlink.SubAddress = doc.Pages.Item(target_page).Name
+        hyperlink.Description = label or f"转到第 {target_page} 页"
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def list_layers(body: bytes):
+    return _read_document(
+        body,
+        lambda doc: {
+            "pages": [
+                {"name": page.Name, "layers": [layer.Name for layer in page.Layers]}
+                for page in doc.Pages
+            ]
+        },
+    )
+
+
+def add_layer(body: bytes, name: str):
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("图层名不能为空")
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page in doc.Pages:
+            if _find_layer(page, name) is None:
+                page.Layers.Add(name)
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def assign_layer(body: bytes, name: str, targets):
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("图层名不能为空")
+    pages = _flow_pages(body)
+    flow = pages[0]
+
+    def action(doc):
+        page = doc.Pages.Item(1)
+        layer = _find_layer(page, name)
+        if layer is None:
+            layer = page.Layers.Add(name)
+        for target in targets:
+            layer.Add(_target_shape(page, flow, target), 1)
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def delete_layer(body: bytes, name: str):
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("图层名不能为空")
+    pages = _flow_pages(body)
+
+    def action(doc):
+        for page in doc.Pages:
+            layer = _find_layer(page, name)
+            if layer is not None:
+                layer.Delete(0)
+
+    updated = _modify_document(body, action)
+    return "vsdx", _inject_flow(updated, _flow_payload(pages))
+
+
+def _visio_content_dirs():
+    if sys.platform != "win32":
+        return []
+    roots = []
+    for env in ("ProgramFiles", "ProgramFiles(x86)"):
+        base = os.environ.get(env)
+        if base:
+            roots.extend(Path(base).glob("Microsoft Office/root/Office*/Visio Content/*"))
+    return [root for root in roots if root.is_dir()]
+
+
+def list_stencils(query: str = ""):
+    needle = (query or "").lower()
+    items = []
+    for directory in _visio_content_dirs():
+        for path in sorted(directory.glob("*.vssx")):
+            if needle and needle not in path.name.lower() and needle not in path.stem.lower():
+                continue
+            items.append({"name": path.stem, "file": path.name, "path": str(path)})
+    return {"stencils": items[:200]}
+
+
+def list_templates(query: str = ""):
+    needle = (query or "").lower()
+    items = []
+    for directory in _visio_content_dirs():
+        for path in sorted(directory.glob("*.vstx")):
+            if needle and needle not in path.name.lower() and needle not in path.stem.lower():
+                continue
+            items.append({"name": path.stem, "file": path.name, "path": str(path)})
+    return {"templates": items[:200]}
+
+
+def _resolve_library_file(value: str, suffix: str) -> Path:
+    path = Path(value)
+    if path.exists():
+        return path
+    needle = path.name.lower()
+    stem = path.stem.lower()
+    for directory in _visio_content_dirs():
+        for candidate in sorted(directory.glob(f"*{suffix}")):
+            if candidate.name.lower() in {needle, stem, f"{stem}{suffix}"}:
+                return candidate
+    raise ValueError(f"未找到 {value}")
+
+
+def list_masters(stencil: str):
+    path = _resolve_library_file(stencil, ".vssx")
+    if not path.exists():
+        raise ValueError(f"未找到 {stencil}")
+    with zipfile.ZipFile(path) as archive:
+        if "visio/masters/masters.xml" not in archive.namelist():
+            raise ValueError("Stencil 中没有 Master")
+        root = fromstring(archive.read("visio/masters/masters.xml"))
+    masters = [
+        {"name": item.get("Name"), "name_u": item.get("NameU")}
+        for item in root.findall("./{*}Master")
+    ]
+    return {"name": path.stem, "path": str(path), "masters": masters}
+
+
+def _use_document(path: Path):
+    if not available():
+        raise VisioUnavailable("未检测到 Microsoft Visio")
+    win32com = _load_win32com()
+    folder = Path(tempfile.mkdtemp(prefix="prism-library-"))
+    doc = None
+    visio = None
+    pid = None
+    try:
+        visio = win32com.DispatchEx("Visio.Application")
+        pid = _process_id(visio)
+        visio.Visible = False
+        visio.AlertResponse = 7
+        doc = visio.Documents.Add(str(path))
+        output = folder / "output.vsdx"
+        doc.SaveAs(str(output))
+        doc.Saved = True
+        return output.read_bytes()
+    finally:
+        if doc is not None:
+            try:
+                doc.Close()
+            except Exception:
+                pass
+            doc = None
+        if visio is not None:
+            try:
+                visio.Quit()
+            except Exception:
+                pass
+            visio = None
+        _wait_for_process(pid)
+        time.sleep(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
+
+
+def use_template(template: str) -> tuple[str, bytes]:
+    path = _resolve_library_file(template, ".vstx")
+    return "vsdx", _use_document(path)
+
+
+def use_master(stencil: str, master: str) -> tuple[str, bytes]:
+    path = _resolve_library_file(stencil, ".vssx")
+    if not available():
+        raise VisioUnavailable("未检测到 Microsoft Visio")
+    win32com = _load_win32com()
+    folder = Path(tempfile.mkdtemp(prefix="prism-master-"))
+    doc = None
+    stencil_doc = None
+    visio = None
+    pid = None
+    try:
+        visio = win32com.DispatchEx("Visio.Application")
+        pid = _process_id(visio)
+        visio.Visible = False
+        visio.AlertResponse = 7
+        doc = visio.Documents.Add("")
+        stencil_doc = visio.Documents.OpenEx(str(path), 74)
+        master_obj = stencil_doc.Masters.ItemU(master)
+        page = doc.Pages.Item(1)
+        width = page.PageSheet.CellsU("PageWidth").ResultIU
+        height = page.PageSheet.CellsU("PageHeight").ResultIU
+        page.Drop(master_obj, width / 2, height / 2)
+        master_obj = None
+        page = None
+        output = folder / "output.vsdx"
+        doc.SaveAs(str(output))
+        doc.Saved = True
+        binary = output.read_bytes()
+        return "vsdx", binary
+    finally:
+        if stencil_doc is not None:
+            try:
+                stencil_doc.Close()
+            except Exception:
+                pass
+            stencil_doc = None
+        if doc is not None:
+            try:
+                doc.Close()
+            except Exception:
+                pass
+            doc = None
+        if visio is not None:
+            try:
+                visio.Quit()
+            except Exception:
+                pass
+            visio = None
+        _wait_for_process(pid)
+        time.sleep(0.2)
+        shutil.rmtree(folder, ignore_errors=True)
 
 
 def _inject_flow(body: bytes, payload: Any) -> bytes:

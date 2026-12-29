@@ -19,6 +19,8 @@ _DOCUMENTS = (
             "visio.import_csv",
             "visio.import_mermaid",
             "visio.import_bpmn",
+            "visio.master_use",
+            "visio.template_use",
         ),
     ),
     (r"word|docx", ("word.create",)),

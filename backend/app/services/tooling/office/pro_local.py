@@ -187,6 +187,30 @@ def process(kind, op, a, grant):
         return _native_page("page_rename", data[0], (a["page"], a["page_name"]))
     if kind == "visio" and op == "page_duplicate":
         return _native_page("page_duplicate", data[0], a["page"])
+    if kind == "visio" and op == "add_page_link":
+        return _native_page(
+            "add_page_link",
+            data[0],
+            (a["page"], a["node"], a["to_page"], a["text"]),
+        )
+    if kind == "visio" and op == "layer_list":
+        return _native_page("layer_list", data[0], None)
+    if kind == "visio" and op == "layer_add":
+        return _native_page("layer_add", data[0], a["name"])
+    if kind == "visio" and op == "layer_assign":
+        return _native_page("layer_assign", data[0], (a["name"], a["targets"]))
+    if kind == "visio" and op == "layer_delete":
+        return _native_page("layer_delete", data[0], a["name"])
+    if kind == "visio" and op == "stencil_list":
+        return native_visio.list_stencils(a.get("query", ""))
+    if kind == "visio" and op == "master_list":
+        return _library_call(native_visio.list_masters, a["stencil"])
+    if kind == "visio" and op == "master_use":
+        return _library_call(native_visio.use_master, a["stencil"], a["master"])
+    if kind == "visio" and op == "template_list":
+        return native_visio.list_templates(a.get("query", ""))
+    if kind == "visio" and op == "template_use":
+        return _library_call(native_visio.use_template, a["template"])
     if kind == "visio" and op == "import_json":
         return _import_pages(_import_call(visio_imports.import_json, data[0]))
     if kind == "visio" and op == "import_csv":
@@ -306,11 +330,34 @@ def _native_page(action, body, value):
             return native_visio.rename_page(body, *value)
         if action == "page_duplicate":
             return native_visio.duplicate_page(body, value)
+        if action == "add_page_link":
+            return native_visio.add_page_link(body, *value)
+        if action == "layer_list":
+            return native_visio.list_layers(body)
+        if action == "layer_add":
+            return native_visio.add_layer(body, value)
+        if action == "layer_assign":
+            return native_visio.assign_layer(body, *value)
+        if action == "layer_delete":
+            return native_visio.delete_layer(body, value)
         return native_visio.reorder_pages(body, value)
     except native_visio.VisioUnavailable:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
-            "页面管理需要安装 Microsoft Visio。",
+            "该操作需要安装 Microsoft Visio。",
+            status_code=422,
+        ) from None
+    except ValueError as exc:
+        raise AppError(ErrorCode.VALIDATION_ERROR, str(exc), status_code=422) from exc
+
+
+def _library_call(func, *args):
+    try:
+        return func(*args)
+    except native_visio.VisioUnavailable:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "该操作需要安装 Microsoft Visio。",
             status_code=422,
         ) from None
     except ValueError as exc:
@@ -643,7 +690,13 @@ def _add_annotations(field, items, body):
     result = pro_graph._validate_flow(flow)
     if not result["valid"]:
         raise AppError(ErrorCode.VALIDATION_ERROR, "；".join(result["errors"]), status_code=422)
-    return _generate_flow(flow, body)
+    generated = _generate_flow(flow, body)
+    if native_visio.is_native(generated[1]) and native_visio.available():
+        try:
+            return native_visio.add_annotations(generated[1], field, items, flow)
+        except (native_visio.VisioUnavailable, ValueError):
+            pass
+    return generated
 
 
 def _audit(body):

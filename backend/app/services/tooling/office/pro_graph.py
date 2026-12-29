@@ -1,7 +1,9 @@
 """Compatibility exports for the shared prism-tools engine."""
 
+from prism_tools.engines.pro_graph import _LINE_PATTERNS as _LINE_PATTERNS
 from prism_tools.engines.pro_graph import _NS as _NS
 from prism_tools.engines.pro_graph import _REL as _REL
+from prism_tools.engines.pro_graph import _arrow_cells as _arrow_cells
 from prism_tools.engines.pro_graph import _cells as _cells
 from prism_tools.engines.pro_graph import _graph as _graph
 from prism_tools.engines.pro_graph import _label as _label

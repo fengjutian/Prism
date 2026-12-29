@@ -72,9 +72,22 @@ _LINK = {
         "index": _int(1, 12),
         "page": _int(1, 500),
         "url": _str(512),
+        "subaddress": _str(240, 0),
         "label": _str(240, 0),
     },
     "required": ["target", "url"],
+    "additionalProperties": False,
+}
+_TARGET = {
+    "type": "object",
+    "properties": {
+        "target": {"type": "string", "enum": ["node", "edge", "lane"]},
+        "id": _str(40, 0),
+        "from": _str(40, 0),
+        "to": _str(40, 0),
+        "index": _int(1, 12),
+    },
+    "required": ["target"],
     "additionalProperties": False,
 }
 _FLOW_NODE = {
@@ -223,6 +236,12 @@ FIELDS = {
         "type": "string",
         "enum": ["left", "center", "right", "top", "middle", "bottom"],
     },
+    "name": _str(120),
+    "targets": _items(_TARGET, 1, 100),
+    "stencil": _str(240),
+    "master": _str(120),
+    "template": _str(240),
+    "to_page": _int(1, 500),
     "edge": {
         "type": "object",
         "properties": {"from": _str(40), "to": _str(40)},
