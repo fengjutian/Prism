@@ -157,4 +157,5 @@ def configure(name, schema):
         )
     if name == "ppt.finalize":
         props.update(expected_pages=PAGE, require_notes={"type": "boolean"}, aspect_ratio=RATIO)
+    schema["required"] = list(dict.fromkeys(required))
     return schema

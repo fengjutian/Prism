@@ -176,12 +176,12 @@ def _parse_skills(raw: object) -> tuple[str, ...]:
     return tuple(names)
 
 
-def _parse_tools(raw: object) -> tuple[str, ...]:
+def _parse_tools(raw: object, limit: int = MAX_BUNDLED_TOOLS) -> tuple[str, ...]:
     """解析专家声明的工具能力契约；工具可暂未注册，运行时诊断会明确报告。"""
     if not isinstance(raw, list):
         return ()
     names: list[str] = []
-    for item in raw[:MAX_BUNDLED_TOOLS]:
+    for item in raw[:limit]:
         name = _as_text(item, 120)
         if name and name not in names:
             names.append(name)
@@ -221,7 +221,7 @@ def parse_expert_meta(slug: str, raw: object) -> ExpertMeta | None:
         quick_prompts=_parse_quick_prompts(raw.get("quick_prompts")),
         task_examples=_parse_task_examples(raw.get("task_examples")),
         skills=_parse_skills(raw.get("skills")),
-        tools=_parse_tools(raw.get("tools")),
+        tools=_parse_tools(raw.get("tools"), 50 if slug == "deck-builder" else MAX_BUNDLED_TOOLS),
         subagents=_parse_subagents(raw.get("subagents")),
         default_expert=raw.get("default_expert") is True,
     )

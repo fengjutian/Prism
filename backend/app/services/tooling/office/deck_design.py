@@ -108,7 +108,7 @@ def extract(deck):
                     for f in [p.font, *(r.font for r in p.runs)]:
                         if f.name:
                             fonts.append(f.name)
-                        (accent if s == slide.shapes.title else ink).append(_rgb(f.color))
+                        (accent if s == getattr(slide.shapes,"title",None) else ink).append(_rgb(f.color))
 
     def common(values, fallback):
         counts = Counter(v for v in values if v and len(v) == 6 and all(c in "0123456789ABCDEFabcdef" for c in v))
@@ -121,7 +121,7 @@ def extract(deck):
             for a, b, c in zip((background, ink, accent), fallback, THEMES["business"].split(), strict=True)
         ],
         "fonts": [key for key, _ in Counter(fonts).most_common(12)],
-        "masters": [s.name for s in deck.slide_masters],
+        "masters": [s._element.cSld.get("name","") for s in deck.slide_masters],
         "layouts": [s.name for s in deck.slide_layouts],
         "brand_image_candidates": images,
         "footers": footers,
