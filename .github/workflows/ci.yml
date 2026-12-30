@@ -166,6 +166,7 @@ jobs:
             backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
       - name: MySQL dialect and live migration tests
+        if: ${{ !cancelled() }}
         env:
           TEST_MYSQL_DSN: mysql+pymysql://root:root@127.0.0.1:3306/prism_test
         run: pytest tests/platform/test_mysql_dialect.py
@@ -203,12 +204,14 @@ jobs:
             backend/requirements/*.txt
       - run: pip install -r requirements/dev.txt
       - name: PostgreSQL dialect and live migration tests
+        if: ${{ !cancelled() }}
         env:
           TEST_POSTGRES_DSN: postgresql+psycopg://prism:prism@127.0.0.1:5432/prism_test
         run: pytest tests/platform/test_postgres_dialect.py
       # 记忆库的 PG 分支靠 DATABASE_URL 判定后端；测试夹具默认把库改成临时 SQLite，
       # 所以这里用 PRISM_TEST_DATABASE_URL 走逃生口（见 tests/conftest.py）。
       - name: PostgreSQL memory backend tests
+        if: ${{ !cancelled() }}
         env:
           PRISM_TEST_DATABASE_URL: postgresql+psycopg://prism:prism@127.0.0.1:5432/prism_test
         run: pytest tests/knowledge/test_memory_maintenance.py -k pg
@@ -388,6 +391,7 @@ jobs:
       - name: Install package test dependencies
         run: pip install -e "packages/sqlite-write-queue[test]"
       - name: Test package
+        if: ${{ !cancelled() }}
         run: pytest packages/sqlite-write-queue/tests
 
   quality-gates:
@@ -454,6 +458,7 @@ jobs:
       - run: pip install playwright==1.58.0 pillow==13.0.0
       - run: python -m playwright install --with-deps chromium
       - name: Build candidate and baseline
+        if: ${{ !cancelled() }}
         run: |
           npm --prefix frontend ci
           npm --prefix frontend run ui:verify
@@ -462,6 +467,7 @@ jobs:
           mkdir -p ui-baseline/frontend/packages/ui/demo
           cp frontend/packages/ui/demo/* ui-baseline/frontend/packages/ui/demo/
       - name: Compare playground screenshots
+        if: ${{ !cancelled() }}
         env:
           ACCEPT_UI_DIFF: ${{ contains(github.event.pull_request.labels.*.name, 'ui-visual-approved') }}
         run: |
@@ -531,6 +537,7 @@ jobs:
           python -m http.server 5173 --directory frontend/dist &
           sleep 1
       - name: Browser smoke
+        if: ${{ !cancelled() }}
         run: python frontend/e2e/smoke.py e2e-artifacts
       - uses: actions/upload-artifact@v4
         if: always()
@@ -553,11 +560,14 @@ jobs:
       - run: cargo build --locked --manifest-path rust-executor/Cargo.toml
       # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
       # 不跑测试等于没有这道防线。
-      - run: cargo test --locked --manifest-path rust-executor/Cargo.toml
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked --manifest-path rust-executor/Cargo.toml
       # 独立沙箱包先于执行器接入；包内单测锁住隔离参数与 supervisor 行为。
-      - run: cargo test --locked --manifest-path packages/sandbox/Cargo.toml
+      - if: ${{ !cancelled() }}
+        run: cargo test --locked --manifest-path packages/sandbox/Cargo.toml
       # 真实执行器 + bwrap + 出口代理 + 每任务规则；fake systemd-run 避免依赖 CI 的 user bus。
       - name: bwrap proxy E2E
+        if: ${{ !cancelled() }}
         run: python3 scripts/e2e_bwrap_proxy.py
 
   compose:
