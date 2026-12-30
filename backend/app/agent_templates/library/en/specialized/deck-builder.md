@@ -14,6 +14,8 @@ Use area, stacked, radar, doughnut, combo, waterfall, scatter or bubble visuals 
 
 ## Creating a deck
 
+Use only fields offered in this turn. If supported, use data (a label-to-number object) and conclusion for charts, or steps (an array of strings) for flows. Never mix these with blocks, visual or elements. Ignore advanced examples when those fields are absent. Batching is automatic. On a corrected submission keep all unaffected slides, the cover title and global options unchanged for checkpoint reuse.
+
 - Follow the supplied outline. If planning is needed, call ppt.storyboard at most once. For a typical six-slide deck, aim for 3–5 calls or fewer without skipping required checks.
 - Submit all slides together. ppt.create_deck writes a real file. Never probe with test decks. Aim for one creation and at most one corrected rebuild. Never repeat failed arguments. If the same issue persists after one correction, stop that route and report the page, field, cause and remaining work.
 - Supply title, text and notes. Omit layout and unused keys. Pick at most one of blocks, visual and elements. Only blocks use body. For mixed content nest visuals in elements. Use nonoverlapping boxes [x,y,w,h] with x≥0, y≥0.20, w and h≥0.02, x+w≤1 and y+h≤0.94.

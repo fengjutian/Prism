@@ -38,6 +38,7 @@ from app.services.tooling.core.search import (
     tool_search_spec,
     total_chars,
 )
+from app.services.tooling.office.deck import deck_intent
 from app.services.tooling.office.shared.dependencies import _dependencies
 from app.services.tooling.workspace import desktop_shell, managed
 from app.services.tooling.workspace.local_directory import _directory_snapshot
@@ -229,6 +230,18 @@ def available_tool_specs(db: Session, *, agent: Agent, run=None) -> list[dict[st
             continue
         description = tool.description or tool.name
         parameters = tool.input_schema or {"type": "object", "additionalProperties": False}
+        if (
+            tool.name == "ppt.create_deck"
+            and tool.execution_type == "builtin"
+            and "slides" in parameters.get("properties", {})
+        ):
+            model = getattr(run, "model", None) or getattr(agent, "model", None) or ""
+            parameters, tip = deck_intent.model_contract(parameters, model, settings.model_capabilities.get(model))
+            description = (
+                tip
+                if "elements" not in parameters["properties"]["slides"]["items"]["properties"]
+                else tip + description
+            )
         if tool.execution_type == "builtin" and tool.name in scoped.TOOLS:
             parameters = scoped.schema(tool.name, list(scoped.operations(agent.id, tool.name)))
         if shell_mode in desktop_shell.MODES:

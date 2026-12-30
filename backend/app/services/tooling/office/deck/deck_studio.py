@@ -12,6 +12,7 @@ from app.services.tooling.office.deck import (
     deck_catalog,
     deck_composition,
     deck_direction,
+    deck_intent,
     deck_planner,
     deck_visuals,
 )
@@ -96,7 +97,11 @@ OPTIONS = {
 
 
 def _chart_number(value):
-    if not isinstance(value, str) or len(value) > 64 or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value):
+    if (
+        not isinstance(value, str)
+        or len(value) > 64
+        or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value)
+    ):
         return value
     try:
         number = json.loads(value)
@@ -113,8 +118,10 @@ def _normalize_canvas(slide, elements):
         slide["design"] = "auto"
     for element in elements:
         box = element.get("box") if isinstance(element, dict) else None
-        if not isinstance(box, list) or len(box) != 4 or not all(
-            type(v) in (int, float) and 0 <= v <= 1 for v in box
+        if (
+            not isinstance(box, list)
+            or len(box) != 4
+            or not all(type(v) in (int, float) and 0 <= v <= 1 for v in box)
         ):
             return
         x, y, w, h = box
@@ -146,6 +153,7 @@ def normalize_diagrams(args):
     for slide in result["slides"]:
         if not isinstance(slide, dict):
             continue
+        deck_intent.compile_slide(slide)
         elements = slide.get("elements")
         if slide.get("visual") or slide.get("blocks"):
             slide.setdefault("text", "")

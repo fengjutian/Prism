@@ -21,8 +21,10 @@ from prism_tools.engines.deck import slide_design
 from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError, ErrorCode
+from app.services.tooling.core.work_progress import current
 from app.services.tooling.office.deck import (
     deck_actions,
+    deck_batches,
     deck_canvas,
     deck_catalog,
     deck_composition,
@@ -270,6 +272,8 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
                     if args.get("require_notes") and not analysis["notes_excerpt"].strip():
                         issues.append(["missing_notes"])
                     content = deck_delivery.consistency(slide)
+                    if work := current.get():
+                        work.update("review", n, count)
                     pages.append(
                         {
                             "page": n,
@@ -350,12 +354,13 @@ def run(name, args, read):
                 template = deck_actions._deck(deck_actions._file(args["template"], read, "pptx"))
                 args = deck_professional.deck_theme(deck, template, args)
             _style(deck, args.get("theme", "business"))
-        for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
+
+        def build(deck, slide, spec, index):
             if name == "ppt.create_deck" and "elements" in spec:
                 notes = deck_canvas.canvas(deck, slide, spec, args, read)
                 if notes:
                     slide.notes_slide.notes_text_frame.text = notes
-                continue
+                return
             if name == "ppt.create_deck" and "visual" in spec:
                 if "blocks" in spec:
                     raise ValueError
@@ -364,7 +369,7 @@ def run(name, args, read):
                 )
                 if notes:
                     slide.notes_slide.notes_text_frame.text = notes
-                continue
+                return
             if name == "ppt.create_deck" and ("layout" not in spec or "design" in spec or "blocks" in spec):
                 preferred = args.get("brand", {}).get("preferred_design")
                 if preferred and index and spec.get("design", "auto") == "auto":
@@ -374,11 +379,17 @@ def run(name, args, read):
                 )
                 if notes:
                     slide.notes_slide.notes_text_frame.text = notes
-                continue
+                return
             if "layout" in spec:
                 deck_design.position(deck, slide, spec["layout"])
             if "notes" in spec:
                 slide.notes_slide.notes_text_frame.text = spec["notes"]
+
+        if name == "ppt.create_deck":
+            deck = deck_batches.generate(deck, args, build)
+        else:
+            for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
+                build(deck, slide, spec, index)
         if name == "ppt.create_deck":
             deck_canvas.apply_brand(deck, args, read)
             if template is not None:

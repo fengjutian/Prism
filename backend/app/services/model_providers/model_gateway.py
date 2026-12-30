@@ -200,7 +200,7 @@ def _tool_calls_from_raw(
         name = function.get("name") or ""
         if upstream_to_canonical:
             name = upstream_to_canonical.get(name, name)
-        raw_arguments = function.get("arguments") or "{}"
+        raw_arguments = function.get("arguments", "{}")
         try:
             arguments = json.loads(raw_arguments) if isinstance(raw_arguments, str) else raw_arguments
         except json.JSONDecodeError as exc:
@@ -208,12 +208,14 @@ def _tool_calls_from_raw(
                 ErrorCode.MODEL_PROVIDER_ERROR,
                 "模型返回的工具参数不是合法 JSON",
                 status_code=502,
+                details={"invalid_tool_arguments": True},
             ) from exc
         if not isinstance(arguments, dict) or not name:
             raise AppError(
                 ErrorCode.MODEL_PROVIDER_ERROR,
                 "模型返回了无法解析的工具调用",
                 status_code=502,
+                details={"invalid_tool_arguments": True},
             )
         tool_calls.append(ToolCall(id=raw.get("id") or f"call_{index}", name=name, arguments=arguments))
     return tuple(tool_calls)
@@ -426,7 +428,11 @@ class OpenAICompatibleProvider(ModelProvider):
                     yield event
                 return
             except AppError as exc:
-                if not adapted.tools or retried_markup or exc.details != {"invalid_tool_markup": True}:
+                if (
+                    not adapted.tools
+                    or retried_markup
+                    or exc.details not in ({"invalid_tool_markup": True}, {"invalid_tool_arguments": True})
+                ):
                     raise
                 retried_markup = True
                 payload["messages"] = [
@@ -434,7 +440,8 @@ class OpenAICompatibleProvider(ModelProvider):
                     {
                         "role": "user",
                         "content": "Retry the pending step using native tool_calls only. "
-                        "Use only supplied tools. Never put tool markup in content.",
+                        "Use only supplied tools with a complete JSON object for arguments. "
+                        "Never put tool markup in content.",
                     },
                 ]
             except _UsageFieldRejected:

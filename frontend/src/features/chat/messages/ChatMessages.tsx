@@ -223,12 +223,36 @@ export function ReasoningBlock({text, streaming = false}: {text: string; streami
 /** 执行日志：折叠块里按 stdout / stderr 分色显示容器实时输出。 */
 export function StreamLogBlock({logs}: {logs: readonly string[]}) {
   const {t} = usePreferences();
+  const stages: Record<string, string> = {
+    plan: t("准备制作"),
+    build: t("生成页面"),
+    resume: t("复用已完成页面"),
+    fallback: t("调整页面布局"),
+    failed: t("该页待修正"),
+    review: t("渲染检查"),
+    repair: t("修复页面"),
+    ready: t("验收通过"),
+    draft: t("草稿待复核"),
+  };
+  const entries = logs.map(decodeStreamLog);
+  const lines = entries.flatMap(({tool, text, stream}) => {
+    if (tool !== "ppt.create_deck" || !text.startsWith("progress:")) return [{tool, text, stream}];
+    return Array.from(text.matchAll(/progress:([a-z]+):(\d+):(\d+)/g), ([, stage, page, total]) => ({
+      tool,
+      stream,
+      text: t("PPT · {0} · {1}/{2} 页", stages[stage] ?? stage, page, total),
+    }));
+  });
+  const latest = lines[lines.length - 1];
   return (
     <Collapsible className="stream-log" defaultOpen={logs.length <= 2}>
-      <CollapsibleTrigger>{t("执行日志")}</CollapsibleTrigger>
+      <CollapsibleTrigger>
+        {latest?.tool === "ppt.create_deck" && entries[entries.length - 1]?.text.startsWith("progress:")
+          ? latest.text
+          : t("执行日志")}
+      </CollapsibleTrigger>
       <CollapsibleContent className="stream-log-body">
-        {logs.map((entry, index) => {
-          const {stream, tool, text} = decodeStreamLog(entry);
+        {lines.map(({stream, tool, text}, index) => {
           return (
             <div key={index} className={`stream-log-entry ${stream === "stderr" ? "stderr" : "stdout"}`}>
               {tool && <span className="stream-log-tool">{tool}</span>}

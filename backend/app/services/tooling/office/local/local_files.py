@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import shutil
 import tempfile
+from contextlib import suppress
 from datetime import datetime
 from functools import lru_cache
 from io import BytesIO
@@ -28,6 +29,7 @@ from app.services.tooling import (
     site_review,
     workflow_review,
 )
+from app.services.tooling.core.work_progress import current
 from app.services.tooling.office.advanced import advanced_catalog, advanced_local
 from app.services.tooling.office.deck import (
     deck_actions,
@@ -204,6 +206,13 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             else:
                 page_count = len(args["slides"])
             deck_delivery.gate(metadata[0], page_count, require_visual=bool(args.get("independent")))
+            if name == "ppt.create_deck" and (work := current.get()):
+                metadata[0]["generation"] = {
+                    "built_pages": sorted(work.built),
+                    "resumed_pages": sorted(work.resumed),
+                    "fallback_pages": sorted(work.simplified),
+                    "batches": deck_delivery.batches(page_count),
+                }
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:
@@ -239,6 +248,13 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         )
     if not rows:
         raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "文件未能保存到产物中心", status_code=422)
+    if name == "ppt.create_deck" and (work := current.get()):
+        ready = metadata[0].get("passed", False)
+        work.update("ready" if ready else "draft", page_count, page_count)
+        if ready:
+            for snapshot in work.snapshots:
+                with suppress(OSError):
+                    snapshot.unlink(missing_ok=True)
     output = {"artifact_id": rows[0].id, "filename": filename, "size": len(body)}
     if metadata:
         output["review_request" if name == "ppt.ai_review" else "validation"] = metadata[0]

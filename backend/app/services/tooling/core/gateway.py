@@ -130,6 +130,7 @@ from app.services.tooling.builtin.voice import (
     run_voice_transcribe,
 )
 from app.services.tooling.builtin.web import WEB_TOOL_NAMES, ensure_web_tools, run_web_tool
+from app.services.tooling.core import work_progress
 from app.services.tooling.core.executor import execute_tool
 from app.services.tooling.core.offload import (
     ARTIFACT_LIST_TOOL_NAME,
@@ -948,9 +949,13 @@ class ToolGateway:
                 if tool.name in api_examples.LIVE:
                     result = await asyncio.to_thread(api_lab.execute, agent_id, grant, tool.name, arguments)
                 else:
-                    result = await local_files.execute(
-                        self._db, invocation.id, run_id, tool.name, arguments, grant
-                    )
+                    scope = ()
+                    if tool.name == "ppt.create_deck" and actor and arguments == template:
+                        scope = (actor.tenant_id, actor.id, conversation_id or run_id)
+                    with work_progress.track(scope, on_log):
+                        result = await local_files.execute(
+                            self._db, invocation.id, run_id, tool.name, arguments, grant
+                        )
             elif tool.execution_type == "builtin" and tool.name in sqlite_tools.TOOLS:
                 grant = project_shell.grant_for(self._db, agent_id or "")
                 result = await asyncio.wait_for(

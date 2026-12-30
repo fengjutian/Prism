@@ -1,4 +1,6 @@
 {
+  "PPT 参数预检失败，请一次修正以下字段：{summary}": "PPT preflight failed. Correct these fields together: {summary}",
+  "以下页面无法安全生成，请修正后继续：{pages}": "These pages could not be generated safely. Correct them to continue: {pages}",
   "模板引用的工具包不存在，请检查模板配置。": "The template references an unknown tool package.",
   "模板或工具包不可用，请重新选择。": "The template or package is unavailable. Choose another one.",
   "能力配置已变化，请重新检查后再保存。": "Capability settings changed. Review them before saving.",

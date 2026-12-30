@@ -10,6 +10,7 @@ from pptx import Presentation
 from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError
+from app.services.tooling.core.work_progress import current
 from app.services.tooling.office.deck import deck_catalog, deck_delivery, deck_pipeline, deck_review
 
 
@@ -160,6 +161,21 @@ def refine(body, requests):
 
 
 async def repair(body, report, rows, locked, inspect):
+    repairs = {}
+    for _ in range(2):
+        revised, after, applied = await _repair_once(body, report, rows, locked, inspect)
+        if not applied:
+            break
+        repairs.update(applied)
+        body, report = revised, after
+        if report.get("passed"):
+            break
+        # Visual scores describe the old bytes. Only use freshly measured geometry on pass two.
+        rows = [{} for _ in rows]
+    return body, report, repairs
+
+
+async def _repair_once(body, report, rows, locked, inspect):
     requests = {}
     for i, (page, row) in enumerate(zip(report["pages"], rows, strict=True)):
         if i in locked:
@@ -173,6 +189,9 @@ async def repair(body, report, rows, locked, inspect):
             requests[i + 1] = "fit"
     if not requests:
         return body, report, {}
+    if work := current.get():
+        for page in requests:
+            work.update("repair", page, len(rows))
     revised = await asyncio.to_thread(refine, body, requests)
     try:
         after = await asyncio.to_thread(inspect, revised)

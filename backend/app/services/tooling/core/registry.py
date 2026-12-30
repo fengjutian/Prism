@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition
+from app.services.tooling.office.deck import deck_intent
 
 # 参数没有任何结构声明时，退化为「必须是对象」，避免 schema 为空导致校验形同虚设。
 _EMPTY_OBJECT_SCHEMA: dict[str, Any] = {"type": "object", "additionalProperties": False}
@@ -68,7 +69,24 @@ class ToolRegistry:
         schema = tool.input_schema or _EMPTY_OBJECT_SCHEMA
         validator = build_validator(schema)
 
-        error = jsonschema.exceptions.best_match(validator.iter_errors(arguments))
+        errors = validator.iter_errors(arguments)
+        if tool.name == "ppt.create_deck":
+            errors = list(errors)
+            issues = [(e.json_path, e.validator) for e in errors]
+            if isinstance(arguments.get("slides"), list):
+                issues.extend(
+                    (f"$.slides[{n - 1}].{field}", reason)
+                    for n, field, reason in deck_intent.preflight(arguments["slides"])
+                )
+            if len(issues) > 1 or (issues and not errors):
+                summary = ", ".join(f"{path} ({reason})" for path, reason in issues[:30])
+                raise AppError(
+                    ErrorCode.TOOL_ARGUMENTS_INVALID,
+                    f"PPT 参数预检失败，请一次修正以下字段：{summary}",
+                    status_code=422,
+                    details={"issues": issues},
+                )
+        error = jsonschema.exceptions.best_match(errors)
         if error is not None:
             path_parts = list(error.absolute_path)
             if (

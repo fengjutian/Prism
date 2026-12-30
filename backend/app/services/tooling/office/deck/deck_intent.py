@@ -1,0 +1,132 @@
+"""Model-facing shortcuts. The gateway validates the expanded native contract."""
+
+import math
+from copy import deepcopy
+
+
+def model_contract(schema, model, capabilities):
+    contract = deepcopy(schema)
+    item = contract["properties"]["slides"]["items"]
+    fields = item["properties"]
+    limit = getattr(capabilities, "max_input_tokens", None)
+    compact = "minimax" in (model or "").lower() or bool(limit and limit <= 32768)
+    if compact:
+        fields.pop("elements", None)
+        fields.pop("visual", None)
+        fields.pop("layout", None)
+    elif "layout" in fields:
+        fields["layout"] = {"anyOf": [fields["layout"], {"enum": ["图表加结论", "chart", "flow", "流程图"]}]}
+    fields.update(
+        data={
+            "type": "object",
+            "minProperties": 2,
+            "maxProperties": 24,
+            "additionalProperties": {"type": "number"},
+        },
+        steps={"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string", "maxLength": 80}},
+        conclusion={"type": "string", "maxLength": 600},
+    )
+    item["required"] = [key for key in item.get("required", []) if key != "text"]
+    tip = "图表传 data（标签到数值的对象），流程传 steps（字符串数组），二选一。结论用 conclusion，普通页传 text。"
+    if compact:
+        tip += "只用简化结构或 blocks，不要传坐标、visual、elements 或 layout。"
+    return contract, tip
+
+
+def compile_slide(slide):
+    """Leave ambiguous or malformed input untouched so schema validation rejects it."""
+    blocks = slide.get("blocks")
+    if (
+        "visual" in slide
+        and "elements" not in slide
+        and isinstance(blocks, list)
+        and 1 <= len(blocks) <= 6
+        and not any(k in slide for k in ("data", "steps", "conclusion"))
+        and all(
+            isinstance(b, dict)
+            and b.keys() <= {"heading", "body"}
+            and isinstance(b.get("body"), str)
+            and 0 < len(b["body"]) <= 500
+            and isinstance(b.get("heading", ""), str)
+            and len(b.get("heading", "")) <= 60
+            for b in blocks
+        )
+    ):
+        caption = "\n".join(" ".join(filter(None, [b.get("heading"), b["body"]])) for b in blocks)
+        if len(caption) <= 900:
+            slide.pop("blocks")
+            slide["elements"] = [
+                {"kind": "visual", "visual": slide.pop("visual"), "box": [0.04, 0.22, 0.48, 0.68]},
+                {"kind": "text", "text": caption, "box": [0.54, 0.22, 0.42, 0.68], "size": 18},
+            ]
+            slide.setdefault("text", "")
+    if not ("data" in slide or "steps" in slide):
+        return
+    if any(k in slide for k in ("visual", "elements", "blocks")) or ("steps" in slide and "data" in slide):
+        return
+    if "data" in slide:
+        values = slide["data"]
+        if not isinstance(values, dict) or slide.get("layout") not in (None, "图表加结论", "chart"):
+            return
+        visual = {
+            "kind": "auto",
+            "categories": list(values),
+            "series": [
+                {
+                    "name": slide.get("title", "")[:60] if isinstance(slide.get("title"), str) else "",
+                    "values": list(values.values()),
+                }
+            ],
+        }
+    else:
+        if slide.get("layout") not in (None, "flow", "流程图"):
+            return
+        visual = {"kind": "flow", "items": slide["steps"]}
+    text, conclusion = slide.get("text", ""), slide.get("conclusion", "")
+    if not isinstance(text, str) or not isinstance(conclusion, str):
+        return
+    caption = "\n".join(dict.fromkeys(t for t in (text, conclusion) if t))
+    for k in ("layout", "steps", "data", "conclusion"):
+        slide.pop(k, None)
+    slide["text"] = ""
+    if caption:
+        slide["elements"] = [
+            {"kind": "visual", "visual": visual, "box": [0.05, 0.21, 0.9, 0.48]},
+            {"kind": "text", "text": caption, "box": [0.05, 0.72, 0.9, 0.21], "size": 18},
+        ]
+    else:
+        slide["visual"] = visual
+
+
+def preflight(slides):
+    """Collect cross-field issues after type validation, without including source data."""
+    issues = []
+    for page, slide in enumerate(slides, 1):
+        if not isinstance(slide, dict):
+            continue
+        keys = [k for k in ("elements", "visual", "blocks") if k in slide]
+        if len(keys) > 1:
+            issues.append((page, "+".join(keys), "mutually_exclusive"))
+        elements = slide.get("elements", [])
+        if not isinstance(elements, list):
+            continue
+        for i, item in enumerate([slide, *elements]):
+            if not isinstance(item, dict):
+                continue
+            visual = item.get("visual", {})
+            if (
+                not isinstance(visual, dict)
+                or not isinstance(visual.get("series"), list)
+                or not isinstance(visual.get("categories"), list)
+            ):
+                continue
+            path = f"elements[{i - 1}]." if i else ""
+            for j, series in enumerate(visual.get("series", [])):
+                if not isinstance(series, dict) or not isinstance(series.get("values"), list):
+                    continue
+                nums = series["values"]
+                if len(nums) != len(visual["categories"]):
+                    issues.append((page, f"{path}visual.series[{j}].values", "category_count"))
+                if any(isinstance(v, float) and not math.isfinite(v) for v in nums):
+                    issues.append((page, f"{path}visual.series[{j}].values", "non_finite"))
+    return issues
