@@ -81,7 +81,6 @@ def render(deck, slide, spec, args):
     caption = spec.get("text", "")
     ph = slide.placeholders[1]
     if caption:
-        deck_design.locate(deck, ph, (style.margin, 0.79, 1 - 2 * style.margin, 0.14))
         ph.text = caption
         for p in ph.text_frame.paragraphs:
             p.font.size = Pt(style.body_pt)
@@ -95,6 +94,10 @@ def render(deck, slide, spec, args):
         raise ValueError
     scale = min(1.35, cap / sum(heights))
     y = deck.slide_height * 0.22 + (cap - sum(heights) * scale) * Pt(1) * 0.22
+    if caption:
+        bottom = (y + Pt(sum(heights) * scale)) / deck.slide_height
+        top = bottom + 0.03 if len(caption.splitlines()) > 2 else 0.79
+        deck_design.locate(deck, ph, (style.margin, top, 1 - 2 * style.margin, 0.93 - top))
     rows = [table["columns"], *table["rows"]]
     shape = slide.shapes.add_table(
         len(rows), len(widths), round(deck.slide_width * style.margin), round(y), Pt(width), Pt(cap)

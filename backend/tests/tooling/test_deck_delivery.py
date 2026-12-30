@@ -7,8 +7,14 @@ import pytest
 from pptx import Presentation
 
 from app.services.artifacts.service import ArtifactStore
-from app.services.tooling.office.deck import deck_delivery, deck_pipeline, deck_quality
+from app.services.tooling.office.deck import deck_delivery, deck_design, deck_pipeline, deck_quality
 from app.services.tooling.office.local import local_files
+
+
+def test_low_contrast_brand_palette():
+    assert deck_design.palette({"palette": ["1F4E79", "2E75B6", "F2A900"]}) == deck_design.palette({})
+    codes = ["FFFFFF", "102030", "006655"]
+    assert [str(c) for c in deck_design.palette({"palette": codes})] == codes
 
 
 def test_topic_sanitizes_cover_and_keeps_timestamp_out_of_stem():
@@ -23,6 +29,8 @@ def test_topic_sanitizes_cover_and_keeps_timestamp_out_of_stem():
     [
         ("明天就能开始的三件事", "A\nB\nC\nD", [["item_count", 3, 4]]),
         ("Four steps", "A\nB\nC\nD", []),
+        ("课后行动：本周做一件事", "整理脱敏材料\n让 AI 起草\n负责人核对后发送", []),
+        ("只需一步", "A\nB", [["item_count", 1, 2]]),
         ("执行顺序", "1. A\n3. B", [["list_sequence", 1, 3]]),
         ("工期", "2026-12-31 至 2026-12-01", [["reversed_dates", "2026-12-31", "2026-12-01"]]),
         ("三项建议 (1/2)", "A\nB", []),

@@ -21,9 +21,21 @@ from prism_tools.engines.deck import slide_design
 from app.services.tooling.office.deck.deck_catalog import GRIDS, THEMES, VARIANTS
 
 
+def _luminance(color):
+    channels = [value / 255 for value in color]
+    linear = [v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4 for v in channels]
+    return sum(a * b for a, b in zip(linear, (0.2126, 0.7152, 0.0722), strict=True))
+
+
 def palette(args):
     codes = args.get("palette") or THEMES[args.get("theme", "business")].split()
-    return [RGBColor.from_string(c.upper()) for c in codes]
+    colors = [RGBColor.from_string(c.upper()) for c in codes]
+    if args.get("palette"):
+        # Brand colors are sometimes supplied in logo order instead of background, ink, accent.
+        bg, ink, accent = [_luminance(c) + 0.05 for c in colors]
+        if max(bg, ink) / min(bg, ink) < 4.5 or max(bg, accent) / min(bg, accent) < 3:
+            return [RGBColor.from_string(c) for c in THEMES["business"].split()]
+    return colors
 
 
 def rect(deck, box):

@@ -105,6 +105,9 @@ def consistency(slide):
     if len(matches) != 1 or any(s.name == "Subtitle" for s in shapes):
         return issues
     expected = number(matches[0][1] or matches[0][2])
+    # One task can contain several steps. An explicit "one step" still counts.
+    if expected == 1 and matches[0][0].endswith(("件事", "任务")):
+        return issues
     actual = len(arrows or labels) or (len(lines) if len(shapes) == 1 and len(lines) > 1 else 0)
     if actual and expected is not None and actual != expected:
         issues.append(["item_count", expected, actual])

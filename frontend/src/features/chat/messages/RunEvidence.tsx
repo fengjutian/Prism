@@ -1,5 +1,5 @@
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal, Tag} from "@prism/ui";
-import {Download, Eye, File, FileCode2, FileImage, FileText, Workflow} from "lucide-react";
+import {Download, Eye, File, FileCode2, FileImage, FileText, Presentation, Workflow} from "lucide-react";
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -184,6 +184,8 @@ function SvgPreview({data, filename}: {data: {source: string; url: string}; file
 }
 
 const fileIcons = new Map([
+  ["ppt", Presentation],
+  ["pptx", Presentation],
   ["vsdx", Workflow],
   ["svg", FileCode2],
   ["png", FileImage],
