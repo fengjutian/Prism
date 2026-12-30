@@ -1,18 +1,18 @@
 {
-  "ref": "v1.0.3b9 / 1fad0751",
+  "ref": "v1.0.3 / ba107b30",
   "metrics": {
-    "src_files": 757,
-    "src_lines": 195068,
-    "router_files": 99,
-    "endpoints": 693,
-    "test_files": 669,
-    "test_lines": 141208,
-    "test_funcs": 5853,
+    "src_files": 804,
+    "src_lines": 218934,
+    "router_files": 103,
+    "endpoints": 722,
+    "test_files": 721,
+    "test_lines": 163695,
+    "test_funcs": 6537,
     "plugin_dirs": 6
   },
   "composition": {
-    "接入与端": 49416,
-    "内容与运营": 7100,
-    "内核（其余）": 139046
+    "接入与端": 55483,
+    "内容与运营": 7292,
+    "内核（其余）": 156822
   }
 }
