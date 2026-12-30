@@ -1,4 +1,5 @@
 import asyncio
+import re
 from datetime import datetime
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -39,9 +40,14 @@ def test_document_schema_upgrade(client):
 @pytest.mark.parametrize(
     ("tool", "expected"),
     [
-        ("ppt.create_deck", "Title_2026-12-30_0805.pptx"),
-        ("ppt.create", "Title_2026-12-30_0805.pptx"),
-        ("word.create", "word-create.docx"),
+        # PPT 产物的文件名是「主题_交付标签_时间戳」：主题取自首页标题，
+        # 标签由交付体检的结论决定（草稿 / 正式版），时间戳精确到秒。
+        # 标签**不钉死具体值**：它取决于整套交付体检在当前环境下的结论
+        # （字体、locale 都会影响），钉死就又变成「本地绿、CI 红」。
+        ("ppt.create_deck", r"^Title_(?:草稿|正式版)_2026-12-30_080500\.pptx$"),
+        ("ppt.create", r"^Title_(?:草稿|正式版)_2026-12-30_080500\.pptx$"),
+        # Word 走的是另一条命名：不带标签也不带时间戳。
+        ("word.create", r"^word-create\.docx$"),
     ],
 )
 def test_ppt_artifact_filename(monkeypatch, tool, expected):
@@ -57,7 +63,8 @@ def test_ppt_artifact_filename(monkeypatch, tool, expected):
         args = {"title": "Title", "text": "Example"}
     result = asyncio.run(local_files.execute(None, "call", "run", tool, args, None))
     artifact = persist.call_args.kwargs["artifacts"][0]
-    assert result["filename"] == artifact.relative_path == artifact.source.name == expected
+    assert result["filename"] == artifact.relative_path == artifact.source.name
+    assert re.fullmatch(expected, result["filename"]), result["filename"]
 
 
 def test_document_chain(tmp_path, monkeypatch):

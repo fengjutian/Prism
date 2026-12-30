@@ -37,7 +37,11 @@ def upgrade() -> None:
         sa.Column("min_interval_minutes", sa.Integer(), nullable=False, server_default="240"),
         sa.Column("daily_limit", sa.Integer(), nullable=False, server_default="2"),
         sa.Column("dedupe_window_minutes", sa.Integer(), nullable=False, server_default="1440"),
-        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.text("0")),
+        # 必须写 sa.false()（渲染成 DEFAULT false），不能写 sa.text("0")：
+        # 后者渲染成 DEFAULT 0，是**整数**字面量，PostgreSQL 严格类型系统直接
+        # 拒绝（boolean 列的默认值必须是 boolean 表达式）。SQLite 宽松所以
+        # 本地测不出来，真 PG 一升级就炸。
+        sa.Column("enabled", sa.Boolean(), nullable=False, server_default=sa.false()),
         sa.Column("created_by", sa.String(120), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.Column("updated_at", sa.DateTime(timezone=True), nullable=False),

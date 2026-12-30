@@ -17,9 +17,9 @@
 | API 端点 | 722（103 个路由文件） | 580（149 个文件、98 个 router） |
 | 前端 | dashboard（React）+ desktop + mobile | 480 个 ts/tsx、148,362 行、32 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 65 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / code_mode.run / computer.analyze / computer.authorize / computer.click / computer.key / computer.list_windows / computer.revoke / computer.screenshot / computer.type / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
-| 测试 | 721 个测试文件、6,537 个用例函数、163,695 行（`Octop/tests/`，不计入上面的后端行数） | 397 个测试文件、4,105 个用例函数（参数化展开前）+ 97 条 Rust 单测 |
+| 测试 | 721 个测试文件、6,537 个用例函数、163,695 行（`Octop/tests/`，不计入上面的后端行数） | 397 个测试文件、4,106 个用例函数（参数化展开前）+ 97 条 Rust 单测 |
 
-**结论先行**：后端代码是对方的 66%（218,934 vs 145,366 行，差 1.5 倍），API 端点 80%（722 vs 580），用例数 63%（6,537 vs 4,105）。
+**结论先行**：后端代码是对方的 66%（218,934 vs 145,366 行，差 1.5 倍），API 端点 80%（722 vs 580），用例数 63%（6,537 vs 4,106）。
 差距**不在产品内容**（旧口径「44% 是内容与生态」已随 v1.0.3b9 失效，见 §0.1），而在 Agent 运行时的广度、API 面与测试厚度——这三样只能逐条补，不能靠搬运。
 <!-- inventory-metrics:end -->
 

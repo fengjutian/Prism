@@ -5,6 +5,13 @@ __pycache__/
 *.db
 node_modules/
 dist/
+# 例外：插件自带的单文件 ESM 界面是**插件内容**，不是构建产物。
+# 协议（docs/features/tools/plugin-protocol.md §3.8）规定它就在 ui/dist/ 下，
+# 且「不需要构建」——是手写源码，随插件一起发布。
+# 被上面那条 dist/ 吞掉的后果是：全新检出的仓库里 chart_card / weather_card
+# 的清单会因为「ui.entry 指向的文件不存在」而**整包被拒**，市场里就少了
+# 这两个插件（CI 上表现为 8 条用例红）。
+!backend/market/plugins/*/ui/dist/
 target/
 *.tsbuildinfo
 .DS_Store

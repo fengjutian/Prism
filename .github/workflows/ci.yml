@@ -12,6 +12,14 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      # Secret 与渠道凭据用的 AES-256-GCM 密钥（base64 的 32 字节）。
+      # 不配的话 Secret 相关接口一律 503——那是产品设计（不降级成明文），
+      # 但 CI 上没有它，「切运行时开关后注册工具」「渠道创建」这类用例
+      # 必然红：那是环境没配，不是代码坏了。
+      # 这是**仅供 CI 的一次性测试密钥**，只保护 runner 上那份临时库，
+      # 不要用在任何真实部署里。
+      SECRETS_KEY: MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=
     steps:
       - uses: actions/checkout@v4
         with:
@@ -29,6 +37,12 @@ jobs:
         with:
           node-version: "24"
       - run: pip install -r requirements/dev.txt
+      # 预览与浏览器检查类用例（test_site_review / test_workspace_actions）
+      # 要真的拉起 Chromium。playwright 这个 Python 包在 requirements 里，
+      # 但浏览器二进制要另外下——不装的话这些用例不是「跳过」，而是直接
+      # 报「Executable doesn't exist」，CI 上等于没有这道防线。
+      - name: Install Playwright Chromium
+        run: python -m playwright install --with-deps chromium
       # 下面每一道门禁都带 `if: !cancelled()`：以前第一步失败就把后面十几步
       # 全部 skip，于是 CI 每次只报一个原因，「400 次连续全红」里根本没人
       # 看得见其余门禁的状态。带这个条件后，每道门禁各自给出结论——job 仍然
@@ -408,7 +422,10 @@ jobs:
         # 各包用 >=0.6 浮动），版本一变默认规则集就变（0.17 起默认启用
         # RUF100 / EXE001），于是同一份代码「本地绿、CI 红」。
         # 与 backend/requirements/dev.txt 保持同一个版本。
-        run: pip install -e ".[test]" ruff==0.12.3
+        # 注意路径：这个 job 没有 working-directory，落在仓库根目录，
+        # 而仓库根目录没有 pyproject.toml——写 `.[test]` 装的是根目录那个
+        # 不存在的项目，装完 ruff/pytest 也没进来，后面的 lint 与测试全红。
+        run: pip install -e "packages/quality-gates[test]" ruff==0.12.3
       - name: Lint package and compatibility entrypoint
         if: ${{ !cancelled() }}
         run: ruff check packages/quality-gates scripts/check_all.py
@@ -557,7 +574,30 @@ jobs:
       # bwrap 真实执行与白名单中继测试需要 bwrap 和 socat；
       # 没有它们时包内相应测试会跳过，CI 必须让它们真正跑起来。
       - run: sudo apt-get update && sudo apt-get install -y bubblewrap socat
-      - run: cargo build --locked --manifest-path rust-executor/Cargo.toml
+      # Ubuntu 24.04 起 AppArmor 默认限制非特权 user namespace
+      # （kernel.apparmor_restrict_unprivileged_userns=1），bubblewrap 因此
+      # 建不起沙箱：报「setting up uid map: Permission denied」与
+      # 「loopback: Failed RTM_NEWADDR: Operation not permitted」。
+      # 后果不是「测试红」而是更糟的「测试假绿」：沙箱包的单测全都因为
+      # 「bwrap 不可用」被跳过，E2E 则直接报 sandbox_unavailable——
+      # 这道隔离防线在 CI 上从来没真跑过。
+      # 官方 runner 镜像明确保留这个限制（community/discussions#213269），
+      # 同类项目的通行解法就是把它放开（devspace、pi-permission-modes 等）。
+      - name: Allow bubblewrap to create user namespaces
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          if [ -f /etc/apparmor.d/bwrap-userns-restrict ]; then
+            sudo apparmor_parser -R /etc/apparmor.d/bwrap-userns-restrict || true
+          fi
+      # 沙箱起不来的话，后面的单测会**静默跳过**而不是报错——那还是假绿。
+      # 所以这里先探一次：起不来就直接让 job 失败。
+      - name: Verify bubblewrap can create a sandbox
+        run: |
+          bwrap --unshare-user --unshare-pid --unshare-net \
+            --ro-bind / / --proc /proc --dev /dev true
+          echo "bwrap sandbox ok"
+      - if: ${{ !cancelled() }}
+        run: cargo build --locked --manifest-path rust-executor/Cargo.toml
       # 隔离参数（--network none / --cap-drop ALL / 只读根等）由单元测试锁住，
       # 不跑测试等于没有这道防线。
       - if: ${{ !cancelled() }}

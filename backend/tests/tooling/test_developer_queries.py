@@ -417,7 +417,11 @@ def test_protected_archive(client, agent, root, monkeypatch, kind, ext):
     assert run("verify", path=path, password_ref="{{secret:WrongKey}}")["status"] != "succeeded"
     assert run("extract", path=path)["status"] != "succeeded"
     assert run("read_text", path=path, password_ref=ref, member=member)["result"]["text"] == "hello"
-    extracted = run("extract", path=path, password_ref=ref, members=[member])["result"]["items"]
+    # 断言带上返回值：工具失败时 result 是 None，直接下标会抛
+    # TypeError，把真正的错误信息（状态与错误码）吞掉。
+    extracted_call = run("extract", path=path, password_ref=ref, members=[member])
+    assert extracted_call["status"] == "succeeded", extracted_call
+    extracted = extracted_call["result"]["items"]
     assert extracted[0]["filename"] == member
     with SessionLocal() as db:
         db.get(Agent, agent["id"]).secret_names = []

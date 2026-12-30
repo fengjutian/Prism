@@ -8,6 +8,7 @@
 """
 
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -39,7 +40,12 @@ TABLES = [
 ]
 
 
-def test_migrations_render_for_postgres():
+def _render_postgres_sql() -> str:
+    """把整条迁移链按 PostgreSQL 方言渲染成 SQL（离线，不连库）。
+
+    渲染走的是真的 PG 编译器，所以「这条 DDL 在 PG 上能不能跑」是渲染器
+    说了算，不是我们自己猜。结果缓存一次，两条用例共用。
+    """
     env = {
         **os.environ,
         "DATABASE_URL": "postgresql+psycopg://user:password@localhost:5432/agent_platform",
@@ -51,12 +57,18 @@ def test_migrations_render_for_postgres():
         cwd=BACKEND_ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
         timeout=180,
     )
 
     assert result.returncode == 0, result.stderr[-2000:]
-    sql = result.stdout
+    return result.stdout
+
+
+def test_migrations_render_for_postgres():
+    sql = _render_postgres_sql()
 
     for table in TABLES:
         assert f"CREATE TABLE {table}" in sql, f"{table} 未在 PostgreSQL SQL 中出现"
@@ -65,6 +77,27 @@ def test_migrations_render_for_postgres():
     assert "VARCHAR(36)" in sql
     assert "JSONB" not in sql and "JSON" in sql
     assert "batch_alter_table" not in sql
+
+
+def test_postgres_sql_has_no_integer_default_for_boolean_column():
+    """布尔列的默认值必须是 boolean 表达式，不能是**裸**整数。
+
+    PostgreSQL 是严格类型系统：``BOOLEAN DEFAULT 0`` 直接报
+    「column "x" is of type boolean but default expression is of type integer」
+    （psycopg.errors.DatatypeMismatch），迁移在真 PG 上当场失败。
+    SQLite 宽松，所以本地跑一百遍也测不出来——2026-12-30 就是这么把
+    postgres job 拖成红的。
+
+    修法：``server_default=sa.false()``（渲染成 ``DEFAULT false``）或
+    ``server_default="0"``（渲染成 ``DEFAULT '0'``——字符串字面量，PG 会
+    强制转成 boolean，是合法的）。**不能**写 ``sa.text("0")``：那渲染出来
+    是裸的 ``DEFAULT 0``。
+    """
+    sql = _render_postgres_sql()
+    offenders = re.findall(r"BOOLEAN DEFAULT (?!')\d+", sql)
+    assert not offenders, (
+        f"这些布尔列的默认值是裸整数字面量，在 PostgreSQL 上会直接失败: {offenders}；改用 sa.false() / sa.true()"
+    )
 
 
 def test_postgres_url_does_not_use_sqlite_batch_mode(monkeypatch):
@@ -96,6 +129,8 @@ def test_migrations_apply_and_match_models_on_postgres():
         cwd=BACKEND_ROOT,
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         env=env,
         timeout=300,
     )

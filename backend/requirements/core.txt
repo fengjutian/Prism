@@ -16,6 +16,11 @@ tree-sitter-javascript==0.25.0
 tree-sitter-typescript==0.23.2
 # PostgreSQL 驱动（DATABASE_URL 用 postgresql+psycopg://）
 psycopg[binary]==3.3.9
+# 记忆库的 PG 后端用连接池（vendored prism-memory 的 postgres extra 声明
+# psycopg-pool>=3.2）。后端把 prism-memory 按 `-e ../packages/memory` 装，
+# **不带 extra**，所以池子不会自动进来——缺了它 PG 记忆分支直接
+# ModuleNotFoundError: psycopg_pool，那条分支在真 PG 上永远跑不起来。
+psycopg-pool==3.3.4
 # MySQL 驱动（DATABASE_URL 用 mysql+pymysql://；纯 Python，无需编译 mysqlclient）
 PyMySQL==1.1.2
 # Redis 限流后端（RATE_LIMIT_BACKEND=redis）

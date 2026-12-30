@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from app.services.memory_store.library import open_memory
 from scripts import memory_maintenance
 
 
@@ -48,6 +49,13 @@ pg_only = pytest.mark.skipif(not settings.database_url.startswith("postgresql"),
 
 @pg_only
 def test_pg_report_reads_shared_schema_counts():
+    # PG 记忆库的表是**后端打开时**才建出来的（CREATE SCHEMA IF NOT EXISTS
+    # prism_memory + CREATE TABLE IF NOT EXISTS ...），不是 alembic 迁移建的。
+    # 全新 PG 实例上不先打开一次记忆库就没有这些表，体检脚本只会报
+    # 「找不到 memory_nodes」——这条用例以前在真实 PG 上根本没跑过。
+    with open_memory("default", None):
+        pass
+
     info = memory_maintenance.pg_report("default")
     assert info["backend"] == "postgres"
     assert set(info["counts"]) == set(memory_maintenance._TABLES)

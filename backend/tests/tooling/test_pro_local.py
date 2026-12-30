@@ -1,5 +1,6 @@
 import io
 import json
+import shutil
 from zipfile import ZipFile
 
 import jsonschema
@@ -16,6 +17,25 @@ from app.services.tooling.office.advanced import advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
 from app.services.tooling.office.pro import native_visio, pro_catalog, pro_local, pro_visual
 
+#: 这些工具要把文档转成 PDF 再渲染，**需要系统里装了 LibreOffice**。
+#: CI 的后端 job 不装 LibreOffice（几百 MB），所以按仓库既有惯例
+#: （PyMuPDF / 本地 OCR 缺失即跳过）在这里跳过，并写明原因——
+#: 不能让「没装 soffice」变成一条红，那会让人误以为工具本身坏了。
+_SOFFICE_TOOLS = {
+    "convert.office_pdf",
+    "word.export_pdf",
+    "word.finalize",
+    "word.layout_check",
+    "word.preview",
+    "word.render",
+}
+
+#: 逐工具覆盖样例值（理由见调用处）。
+_TOOL_OVERRIDES = {
+    "word.reference_style": {"baseline": "a.docx"},
+    "word.track_changes": {"old": "Zulu", "new": "Yankee"},
+}
+
 
 @pytest.fixture(scope="module")
 def samples():
@@ -29,6 +49,9 @@ def samples():
     doc = Document()
     doc.add_paragraph("Alpha")
     doc.add_table(1, 1).cell(0, 0).text = "Alpha"
+    # 唯一命中的修订样本：word.track_changes 要求 old 在全文只出现一次，
+    # 而 "Alpha" 同时出现在段落和表格单元格里，命中两处会被判歧义。
+    doc.add_paragraph("Zulu")
     deck = Presentation()
     for title in ["Alpha", "Bravo"]:
         deck.slides.add_slide(deck.slide_layouts[0]).shapes.title.text = title
@@ -94,6 +117,8 @@ def test_pro(name, samples, monkeypatch):
     }.get(source, source)
     if ext == "pdf" and "a.pdf" not in samples:
         pytest.skip("optional PyMuPDF unavailable")
+    if name in _SOFFICE_TOOLS and not shutil.which("soffice"):
+        pytest.skip("optional LibreOffice unavailable")
     path = "a." + ext
     values = {
         "files": ["a.txt", "b.txt"],
@@ -159,6 +184,11 @@ def test_pro(name, samples, monkeypatch):
         "metric": 3,
         "cutoff": 2,
         "title": "Example",
+        # 报告类工具（word.create_report / word.write_chapter）的新参数。
+        "report_type": "technical",
+        "chapter_number": 1,
+        "chapter_title": "概述",
+        "chapter_body": "本章正文。",
         "color": "#ffffff",
         "amounts": [4, 5],
         "steps": ["Alpha", "Bravo"],
@@ -217,6 +247,10 @@ def test_pro(name, samples, monkeypatch):
     }
     _, keys, ro = local_catalog.TOOLS[name]
     args = {k: values[k] for k in keys.split()}
+    # 少数工具没法共用同一份样例值：
+    # - 参考文档必须是 Word（共享的 baseline 是 ZIP，给 file/Visio 工具用）；
+    # - 修订必须命中**唯一**一段正文（样例里的 "Alpha" 同时出现在段落和表格里）。
+    args.update(_TOOL_OVERRIDES.get(name, {}))
     props = {k: local_catalog.FIELDS[k] for k in args}
     pro_catalog.constrain(name, props)
     jsonschema.validate(args, local_catalog._object(props))
@@ -267,7 +301,7 @@ def test_pro(name, samples, monkeypatch):
         if name == "visio.read":
             assert result["total"] == 3
         return
-    ext, body = result
+    ext, body, *metadata = result
     assert body
     stream = io.BytesIO(body)
     if ext == "zip":
