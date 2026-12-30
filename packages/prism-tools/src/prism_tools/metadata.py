@@ -5,6 +5,7 @@ from collections import Counter
 from . import (
     advanced_catalog,
     api_examples,
+    business_catalog,
     developer_catalog,
     extensions,
     host_catalog,
@@ -17,6 +18,8 @@ from .tool_family import ToolFamily
 
 # Classification is shared across tiers. Kit membership is specific to a catalog.
 CATEGORIES = {
+    "finance": "data",
+    "document": "office",
     "workspace": "workspace",
     "local_directory": "workspace",
     "browser": "browser",
@@ -108,6 +111,7 @@ def _families(**kits: str) -> dict[str, ToolFamily]:
 
 
 CATALOGS = (
+    (business_catalog.TOOLS, "Business", {}),
     (developer_catalog.BROWSER, _families(browser="pageAudit"), {}),
     (developer_catalog.WINDOWS, _families(desktop="nativeWindow"), {}),
     (

@@ -4,6 +4,7 @@ from functools import partial
 from importlib import import_module
 
 from . import advanced_catalog, developer_catalog, extensions, local_catalog, pro_catalog, quality_catalog
+from .business_catalog import TOOLS as BUSINESS
 from .engines import bundle, git_ops, insights, sqlite_tools, workflow_review
 from .engines.local import local_zip, secure_archive
 from .files import inspect_files
@@ -14,6 +15,7 @@ _LOADERS = {
     name: partial(import_module, path)
     for name, path in {
         "base": "prism_tools.engines.shared.base",
+        "business": "prism_tools.engines.business",
         "inspection": "prism_tools.engines.inspection",
         "advanced_local": "prism_tools.engines.advanced.advanced_local",
         "pro_local": "prism_tools.engines.pro.pro_local",
@@ -35,6 +37,7 @@ def _load(module, extra):
 def portable(name):
     return (
         name in extensions.TOOLS
+        or name in BUSINESS
         or name in local_catalog.BASE_TOOLS
         or name in advanced_catalog.TOOLS
         or (name in pro_catalog.TOOLS and name not in pro_catalog.HOST_TOOLS)
@@ -59,6 +62,10 @@ def _check_files(name, a):
 
 def dispatch(name, a, reader, repository, secret, embed=None, embedding_name=None, knowledge_index=None):
     kind, op = name.split(".", 1)
+    if name in BUSINESS:
+        if set(a) != set(BUSINESS[name][1].split()):
+            raise ValueError("Check required fields with --describe")
+        return _load("business", "office").run(kind, op, a, reader, embed, embedding_name, knowledge_index)
     if name in extensions.TOOLS:
         if set(a) != set(extensions.TOOLS[name][1].split()):
             raise ValueError("Check required fields with --describe")

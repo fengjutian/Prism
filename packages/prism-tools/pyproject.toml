@@ -18,8 +18,9 @@ developer = ["Pillow>=11", "pypdf>=6", "defusedxml>=0.7", "jsonschema>=4", "tree
 browser = ["Pillow>=11", "pypdf>=6", "playwright>=1.50"]
 workflow = ["PyYAML>=6"]
 knowledge = ["jieba>=0.42.1"]
+parquet = ["pyarrow>=18"]
 mcp = ["mcp>=2.3,<3"]
-all = ["prism-tools[office,ocr,developer,browser,workflow,knowledge,mcp]"]
+all = ["prism-tools[office,ocr,developer,browser,workflow,knowledge,mcp,parquet]"]
 
 [project.scripts]
 prism-tools = "prism_tools.cli:main"
