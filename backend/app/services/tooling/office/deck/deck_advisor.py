@@ -210,18 +210,23 @@ async def choose(args, generate, inspect, sheet, route):
                 {
                     "design": design,
                     "technical": page["score"],
+                    "quality": result.get("quality_score", page["score"]),
                     "visual": scores.get(i + 1),
                     "action": actions.get(i + 1),
                     "fit": fit,
                     "score": round(0.5 * page["score"] + 0.5 * value, 1),
-                    "blocked": bool(deck_review._issues(page)),
+                    "blocked": bool(deck_review._issues(page) or page.get("content_issues")),
                 }
             )
         trials.append((attempt, body, result, rows))
         if args.get("auto_redesign"):
             for i, row in enumerate(rows):
                 acceptable = not route or (row["visual"] >= deck_delivery.PASS_SCORE and row["action"] == "none")
-                if acceptable and row["technical"] >= deck_delivery.PASS_SCORE and not row["blocked"]:
+                if (
+                    acceptable
+                    and min(row["technical"], row["quality"]) >= deck_delivery.PASS_SCORE
+                    and not row["blocked"]
+                ):
                     resolved.add(i)
                     if not k:
                         options[i] = []
@@ -238,6 +243,7 @@ async def choose(args, generate, inspect, sheet, route):
                 key=lambda k: (
                     not trials[k][3][i]["blocked"],
                     trials[k][3][i]["technical"] if automatic else 0,
+                    trials[k][3][i]["quality"] if automatic else 0,
                     trials[k][3][i]["score"],
                 ),
             )
@@ -257,7 +263,7 @@ async def choose(args, generate, inspect, sheet, route):
                 raise
             _, body, report, _ = trials[0]
             selected = [0] * len(specs)
-    if any(
+    if report.get("quality_score", 0) < trials[0][2].get("quality_score", 0) or any(
         deck_review._issues(b) - deck_review._issues(a) or b["score"] < a["score"]
         for a, b in zip(trials[0][2]["pages"], report["pages"], strict=True)
     ):

@@ -33,7 +33,10 @@
 ## 第五至九阶段的调用方式
 
 - `ppt.content_reduce` 接收 text、max_points，返回原文摘句和完整 notes。数字、风险和限制可能使结果超出目标条数，检查 exceeds_target。设置 independent=true 可请求独立模型摘句。
-- `ppt.create_deck` 默认不拆页。auto_split=true 按文字长度和块数分页，保护指定的 cover、visual 和 elements 页。需要固定页数时先提炼内容。自由排版仍填 title 和 text，可将 text 设为空字符串。每个元素 box 依次为相对页面的左、上、宽、高，最多 20 个，不能重叠，纵向范围 0.20 到 0.94。
+- `ppt.create_deck` 默认按页面比例和 brand.density 拆分过密的自动布局文字页。auto_split=false 固定页数，true 显式按文字长度和块数分页。cover、visual、layout、elements 与 preserve_layout 受保护。自由排版的 box 依次为相对页面的左、上、宽、高，最多 20 个，不能重叠，纵向范围 0.20 到 0.94。
+- `ppt.storyboard` 的 narrative 表示叙事结构。image_jobs 给出封面和案例配图的生成参数，授权的 media.generate_image 返回图片产物后，将其 ID 绑定到 brand.assets.page_1 等对应键。图片服务不可用时使用原生版式。ppt.template_list.styles 列出八种风格，consulting 和 analytics 支持四象限版式。
+- 创建、校验与定稿的 reference_text 可按行提供“2026收入：30万元”等依据，按指标、单位、时间范围匹配文本和分类图表。evidence.unverified 表示未匹配，缺少参考资料时不推断真伪。dimensions 和 dimension_weights 给出八项规则评分和权重，不代表人工或外部事实背书。
+- 从整稿预览进入全页缩略图，选页后将要求填入聊天框，确认后发送。ppt.regenerate_slide.edits 支持纯文本页传入 redesign 和完整 text，例如 [{"page":2,"redesign":"steps","text":"准备\\n执行"}]。复杂页用 replacements 保留原图表。修改输出新副本。
 - `ppt.icon_library` 支持 query、offset、limit。更新 Lucide 依赖后在仓库根运行 `node scripts/build_ppt_icons.mjs`。插图用授权的 `media.generate_image` 生成后引用，素材别名通过 brand.assets 映射到图片产物 ID。读取时重新校验权限。
 - `ppt.layout_candidates` 仅预估版式。create_deck 传 variants=2 或 3 会通过 LibreOffice 实际渲染。封面和固定图文布局不参与换版。validation.selected 按页返回从 0 起的方案编号，技术评分下降或出现新阻断问题时回退。
 - 以租户 ID 为键配置环境变量 `PPT_REVIEW_MODELS='{"default":"vision-route"}'`，值为有视觉能力且区别于执行模型的路由。independent=true 会将预览图或摘句原文提交给该模型，遵守租户的数据使用要求。未指定 variants 时尝试为低分、存在阻断或建议修改的页面重新选版。未配置时仅做技术和适配度评分。候选评审不替代最终文件验收。

@@ -93,6 +93,13 @@ def test_deck_score(heading, data, kind):
     )
     chart = next(s.chart for s in Presentation(io.BytesIO(body)).slides[1].shapes if s.has_chart)
     assert len(chart.series[0].values) == 2
+    rows = [{"page": 2, "content_issues": [], "score": 100}]
+    deck_intelligence.audit_deck(Presentation(io.BytesIO(body)), rows, "2025收入：30万元\n2026收入：41万元")
+    if kind == "line":
+        assert rows[0]["evidence"]["matched"] == 1
+        assert rows[0]["content_issues"][0][0] == "reference_mismatch"
+    elif kind == "column":
+        assert rows[0]["content_issues"][0][0] == "invalid_share"
     assert deck_direction.native_visual({"title": "收入", "text": "A: 1元\nB: 2万元"}) is None
 
 

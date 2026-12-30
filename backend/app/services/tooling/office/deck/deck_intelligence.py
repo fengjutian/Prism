@@ -130,6 +130,35 @@ def audit_deck(deck, pages, reference):
                 lines.append(f"{left.text}:{right.text}")
         issues = row["content_issues"]
         initial = len(issues)
+        for shape in slide.shapes:
+            if not shape.has_chart:
+                continue
+            try:
+                chart = shape.chart
+                for plot in chart.plots:
+                    labels = [str(category.label) for category in plot.categories]
+                    for series in plot.series:
+                        values = series.values
+                        if len(labels) != len(values):
+                            continue
+                        name = series.name or heading
+                        suffix = re.search(r"[(（](%|万元|亿元|元|万|亿|人|台|件|次|天|小时)[)）]$", name)
+                        unit = suffix[1] if suffix else ""
+                        metric = name[: suffix.start()].strip() if suffix else name
+                        if (
+                            unit == "%"
+                            and re.search(r"占比|份额|构成|share|breakdown", metric, re.I)
+                            and not re.search(r"部分|前\d|top\s*\d|selected|partial", metric, re.I)
+                            and all(v is not None for v in values)
+                            and abs(sum(values) - 100) > 0.1
+                        ):
+                            issues.append(["invalid_share", round(sum(values), 4)])
+                        for label, value in zip(labels, values, strict=True):
+                            if value is not None:
+                                fact = f"{label}{metric}" if _SCOPE.search(label) else f"{metric} {label}"
+                                lines.append(f"{fact}:{value}{unit}")
+            except (AttributeError, IndexError, KeyError, ValueError, TypeError, NotImplementedError):
+                row["chart_check"] = "unsupported"
         checked = 0
         missing = []
         for line in dict.fromkeys(lines):
@@ -141,13 +170,12 @@ def audit_deck(deck, pages, reference):
             label, raw, unit = match.groups()
             value = Decimal(raw)
             key = (label.casefold(), unit)
-            if reference:
-                if key not in known or len(known[key]) != 1:
-                    missing.append(label)
-                elif value not in known[key]:
-                    issues.append(["reference_mismatch", label, str(next(iter(known[key]))), raw])
-                else:
-                    checked += 1
+            if key not in known or len(known[key]) != 1:
+                missing.append(label)
+            elif value not in known[key]:
+                issues.append(["reference_mismatch", label, str(next(iter(known[key]))), raw])
+            else:
+                checked += 1
             if not _SCOPE.search(label) and not _SCOPE.search(heading):
                 continue
             scope = "" if _SCOPE.search(label) else heading.casefold()
@@ -178,6 +206,10 @@ def score_deck(report):
     for page in pages:
         codes = {i[0] for i in page.get("issues", [])}
         content = {i[0] for i in page.get("content_issues", [])}
+        if page.get("evidence", {}).get("unverified"):
+            scores["accuracy"] = min(scores["accuracy"], 80)
+        if page.get("chart_check") == "unsupported":
+            scores["data"] = min(scores["data"], 75)
         if content & {"reference_mismatch", "placeholder", "invalid_dates", "reversed_dates", "conflicting_value"}:
             scores["accuracy"] = 0
         if content & {"item_count", "list_sequence"}:

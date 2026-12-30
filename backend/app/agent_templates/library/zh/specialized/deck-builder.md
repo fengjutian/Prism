@@ -12,6 +12,10 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 素材、版式与择优
 
+- 先用 ppt.storyboard 按场合、听众和时长规划。需要生成插图时检查 image_jobs，先剔除敏感信息，逐项将 arguments 交给已授权的 media.generate_image，将返回的真实 artifact_id 填到 ppt.create_deck 的 brand.assets 对应 asset 键，例如 page_2。保留该页的短正文，不要同时指定 blocks、visual、elements 或 layout。生成失败时改用原生图表，不报告不存在的图片。
+- 用户提供的数字依据可按每行“2026收入：30万元”整理到 reference_text，在创建、校验及定稿时使用相同依据。核对 evidence.unverified 与 content_issues，缺少依据时明确说明。禁止自行编造参考数据。
+- 用户通过缩略图选页后，读取对应页面，调用 ppt.regenerate_slide 的 edits，仅指定所选 page。纯文字页可用 redesign 和完整 text 重排，图表和图片页使用 replacements 保留对象。固定页数时传 auto_split=false。
+
 - 长稿先用 ppt.content_reduce 提炼，核对数字、条件和风险，将完整原文留在 notes。仅页数可变时给 ppt.create_deck 传 auto_split=true。明确要求固定页数时先规划每页容量。
 - 用 ppt.icon_library 按中英文关键词找图标。自由排版用 slides[].elements，每项 box 为归一化的 [左,上,宽,高]，纵向限 0.20 到 0.94，元素不要重叠。kind 为 text 时填 text，为 icon 时填 icon，为 visual 时嵌套 visual。AI 配图沿用已授权的 media.generate_image，凭真实产物 ID 引用。
 - ppt.layout_candidates 预估适配度。重要稿件可传 variants=3 实际渲染比较。允许独立模型评审时传 independent=true。检查 validation.delivery_status、revision_pages 和 needs_vision。draft 只能作为草稿，先修正 content_issues 和排版问题，重新验收通过后再交付。技术评分不能代替看图，定稿仍需复核。

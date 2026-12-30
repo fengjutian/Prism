@@ -82,10 +82,10 @@ def _plan(args):
                 "notes": prompt,
                 "seconds": end - elapsed,
                 "image_brief": (
-                    f"Illustrate {title}, {theme} palette, {direction['imagery']}, "
+                    f"Illustrate {topic} — {title}, {theme} palette, {direction['imagery']}, "
                     "centered subject, no lettering, portrait crop"
                     if en
-                    else f"以{title}为主题，{direction['imagery']}，{theme}配色，"
+                    else f"围绕{topic}表现{title}，{direction['imagery']}，{theme}配色，"
                     "主体居中，竖幅，无文字、商标或水印"
                 )[:900],
             }
