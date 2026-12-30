@@ -11,17 +11,21 @@
   color-scheme: light;
   color: var(--ink);
   background: var(--subtle);
-  --ink: #17221f;
-  --muted: #667873;
-  --surface: #fff;
+}
+
+:root,
+.prism-palette {
+  --ink: #1e2b1c;
+  --muted: #55644f;
+  --surface: #fbfef7;
   --preview-surface: #fff;
-  --subtle: #f3f7f5;
-  --line: #dce5e1;
-  --accent: #087f5b;
-  --accent-soft: #e7f5f0;
-  --accent-hover: #066747;
+  --subtle: #eff5e9;
+  --line: #d8e3d1;
+  --accent: #386735;
+  --accent-soft: #dcefd1;
+  --accent-hover: #2a5028;
   --on-accent: #fff;
-  --input-line: #a9bdb6;
+  --input-line: #9aac91;
   --danger: #ad3026;
   --success: #15803d;
   --error-surface: #fff0ee;
@@ -41,9 +45,9 @@
   --shadow-sm: 0 8px 20px rgba(0, 0, 0, 0.2);
   --shadow-md: 0 16px 40px rgba(24, 52, 44, 0.16);
   --shadow-lg: 0 24px 64px rgba(11, 31, 25, 0.24);
-  --card-line: #e4e9e8;
+  --card-line: #dbe5d5;
   --card-shadow: 0 1px 2px rgba(20, 37, 53, 0.05);
-  --focus-ring: rgba(8, 127, 91, 0.12);
+  --focus-ring: rgba(56, 103, 53, 0.18);
 }
 
 :root[data-font="inter"] {
@@ -60,17 +64,17 @@
   color-scheme: dark;
 }
 
-:root[data-theme="dark"] {
+:is(:root, .prism-palette)[data-theme="dark"] {
   --ink: #e1eae8;
   --muted: #a4b6b2;
-  --surface: #1b2626;
+  --surface: #1e281e;
   --preview-surface: #fff;
-  --subtle: #121b1c;
-  --line: #354645;
-  --accent: #78d3b7;
-  --accent-soft: #233e37;
-  --accent-hover: #a0e5d0;
-  --on-accent: #122a23;
+  --subtle: #141c14;
+  --line: #384836;
+  --accent: #a5d993;
+  --accent-soft: #30482b;
+  --accent-hover: #bcebac;
+  --on-accent: #142e10;
   --input-line: #597470;
   --danger: #ffa298;
   --success: #57c99a;
@@ -97,7 +101,7 @@
 }
 
 /* 深黑蓝：近黑的藏青底 + 亮蓝强调色。和「深色」同属深色系（同走 data-scheme=dark）。 */
-:root[data-theme="midnight"] {
+:is(:root, .prism-palette)[data-theme="midnight"] {
   --ink: #dbe6f8;
   --muted: #93a6c4;
   --surface: #0d1420;
@@ -134,7 +138,7 @@
 }
 
 /* 石墨黑：中性、低干扰的开发者主题。 */
-:root[data-theme="graphite"] {
+:is(:root, .prism-palette)[data-theme="graphite"] {
   --ink: #e6e8ec;
   --muted: #9ba1aa;
   --surface: #181a1f;
@@ -171,7 +175,7 @@
 }
 
 /* 暖阳米白：适合长时间阅读的低冷光浅色主题。 */
-:root[data-theme="warm"] {
+:is(:root, .prism-palette)[data-theme="warm"] {
   --ink: #352f27;
   --muted: #786d60;
   --surface: #fffaf0;
@@ -208,7 +212,7 @@
 }
 
 /* 深邃紫：突出 Prism 品牌与 AI 创作氛围。 */
-:root[data-theme="deep-purple"] {
+:is(:root, .prism-palette)[data-theme="deep-purple"] {
   --ink: #eee8ff;
   --muted: #aaa0c4;
   --surface: #171322;
@@ -245,7 +249,7 @@
 }
 
 /* 高对比：强化文字、边界和焦点可见性。 */
-:root[data-theme="high-contrast"] {
+:is(:root, .prism-palette)[data-theme="high-contrast"] {
   --ink: #fff;
   --muted: #d8d8d8;
   --surface: #000;
@@ -336,7 +340,7 @@
   --purple-ink: #cfbdf4;
 }
 
-:root[data-theme="solarized-light"] {
+:is(:root, .prism-palette)[data-theme="solarized-light"] {
   --ink: #586e75;
   --muted: #839496;
   --surface: #fdf6e3;
@@ -357,7 +361,7 @@
   --focus-ring: #268bd238;
 }
 
-:root[data-theme="solarized-dark"] {
+:is(:root, .prism-palette)[data-theme="solarized-dark"] {
   --ink: #93a1a1;
   --muted: #839496;
   --surface: #073642;
@@ -378,7 +382,7 @@
   --focus-ring: #2aa19847;
 }
 
-:root[data-theme="nord"] {
+:is(:root, .prism-palette)[data-theme="nord"] {
   --ink: #eceff4;
   --muted: #aeb9cc;
   --surface: #3b4252;
@@ -399,7 +403,7 @@
   --focus-ring: #88c0d052;
 }
 
-:root[data-theme="dracula"] {
+:is(:root, .prism-palette)[data-theme="dracula"] {
   --ink: #f8f8f2;
   --muted: #b7b3c9;
   --surface: #282a36;
@@ -420,7 +424,7 @@
   --focus-ring: #bd93f952;
 }
 
-:root[data-theme="tokyo-night"] {
+:is(:root, .prism-palette)[data-theme="tokyo-night"] {
   --ink: #c0caf5;
   --muted: #9aa5ce;
   --surface: #1a1b26;
@@ -441,7 +445,7 @@
   --focus-ring: #7aa2f752;
 }
 
-:root[data-theme="catppuccin-latte"] {
+:is(:root, .prism-palette)[data-theme="catppuccin-latte"] {
   --ink: #4c4f69;
   --muted: #7c7f93;
   --surface: #eff1f5;
@@ -462,7 +466,7 @@
   --focus-ring: #8839ef33;
 }
 
-:root[data-theme="catppuccin-mocha"] {
+:is(:root, .prism-palette)[data-theme="catppuccin-mocha"] {
   --ink: #cdd6f4;
   --muted: #a6adc8;
   --surface: #1e1e2e;
@@ -483,7 +487,7 @@
   --focus-ring: #cba6f752;
 }
 
-:root[data-theme="forest"] {
+:is(:root, .prism-palette)[data-theme="forest"] {
   --ink: #e2f0e8;
   --muted: #9eb8aa;
   --surface: #182820;
@@ -504,7 +508,7 @@
   --focus-ring: #72d6a052;
 }
 
-:root[data-theme="ocean"] {
+:is(:root, .prism-palette)[data-theme="ocean"] {
   --ink: #def4ff;
   --muted: #93b7c8;
   --surface: #0d2938;
@@ -525,7 +529,7 @@
   --focus-ring: #55d5e852;
 }
 
-:root[data-theme="sakura"] {
+:is(:root, .prism-palette)[data-theme="sakura"] {
   --ink: #4d3942;
   --muted: #846d77;
   --surface: #fff7fa;
@@ -546,7 +550,7 @@
   --focus-ring: #c7437738;
 }
 
-:root[data-theme="terminal"] {
+:is(:root, .prism-palette)[data-theme="terminal"] {
   --ink: #7cff8a;
   --muted: #55b862;
   --surface: #050805;
@@ -567,7 +571,7 @@
   --focus-ring: #52ff6d66;
 }
 
-:root[data-theme="oled"] {
+:is(:root, .prism-palette)[data-theme="oled"] {
   --ink: #f5f5f5;
   --muted: #aaa;
   --surface: #050505;
@@ -588,7 +592,7 @@
   --focus-ring: #5eb5ff52;
 }
 
-:root[data-theme="paper"] {
+:is(:root, .prism-palette)[data-theme="paper"] {
   --ink: #332f28;
   --muted: #71695d;
   --surface: #fbf7ec;
@@ -610,7 +614,7 @@
 }
 
 /* Okabe-Ito 色系：成功用蓝色、危险用橙色，避免红绿成为唯一线索。 */
-:root[data-theme="colorblind-safe"] {
+:is(:root, .prism-palette)[data-theme="colorblind-safe"] {
   --ink: #202124;
   --muted: #62666d;
   --surface: #fff;
@@ -647,7 +651,7 @@
 }
 
 /* 翡翠绿：白卡片 + 薄荷底 + 深翡翠强调色，取自 Kamra PMS 的绿白配色。 */
-:root[data-theme="emerald"] {
+:is(:root, .prism-palette)[data-theme="emerald"] {
   --ink: #10271f;
   --muted: #5e7a70;
   --surface: #fff;
