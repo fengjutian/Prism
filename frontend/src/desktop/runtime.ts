@@ -47,5 +47,7 @@ export async function onWindowResized(handler: () => void): Promise<() => void> 
 export async function loadClientInfo(): Promise<NativeClientInfo | null> {
   if (!isTauri()) return null;
   const {invoke} = await import("@tauri-apps/api/core");
-  return invoke<NativeClientInfo>("client_info");
+  const info = await invoke<NativeClientInfo>("client_info");
+  // Cargo stores the fourth numeric version component as SemVer build metadata.
+  return {...info, version: info.version.replace(/^(\d+\.\d+\.\d+)\+(\d+)$/, "$1.$2")};
 }
