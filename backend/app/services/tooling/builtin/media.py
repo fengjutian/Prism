@@ -9,6 +9,7 @@ import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
 
+from PIL import Image
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -17,12 +18,14 @@ from app.core.errors import AppError, ErrorCode
 from app.models.entities import ToolDefinition
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
 from app.services.media.image import configured, generate_image
+from app.services.tooling.office.deck import deck_optics
 
 MEDIA_IMAGE_TOOL = "media.generate_image"
 
 MEDIA_IMAGE_SCHEMA: dict[str, object] = {
     "type": "object",
     "properties": {
+        "ppt_quality": {"type": "string", "enum": ["check", "retry_once"]},
         "prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
         "size": {
             "type": "string",
@@ -39,8 +42,20 @@ def ensure_media_tools(db: Session) -> list[str]:
     """Register media tools only when their provider is configured."""
     if not configured():
         return []
-    existing = db.scalar(select(ToolDefinition.id).where(ToolDefinition.name == MEDIA_IMAGE_TOOL))
+    existing = db.scalar(select(ToolDefinition).where(ToolDefinition.name == MEDIA_IMAGE_TOOL))
     if existing is not None:
+        if existing.execution_type == "builtin" and "ppt_quality" not in (existing.input_schema or {}).get(
+            "properties", {}
+        ):
+            schema = existing.input_schema or MEDIA_IMAGE_SCHEMA
+            existing.input_schema = {
+                **schema,
+                "properties": {
+                    **schema.get("properties", {}),
+                    "ppt_quality": MEDIA_IMAGE_SCHEMA["properties"]["ppt_quality"],
+                },
+            }
+            db.flush()
         return []
     db.add(
         ToolDefinition(
@@ -71,7 +86,32 @@ async def run_media_image(
     size = str(arguments.get("size") or "1024x1024")
     if not prompt:
         raise AppError(ErrorCode.VALIDATION_ERROR, "prompt 不能为空", status_code=422)
-    image, suffix = await asyncio.to_thread(generate_image, prompt, size=size)
+    mode = arguments.get("ppt_quality")
+    checks = []
+    limit = 2 if mode == "retry_once" and os.getenv("PRISM_PPT_IMAGE_RETRY") == "1" else 1
+    for attempt in range(limit):
+        request = (
+            prompt
+            if not attempt
+            else prompt[:3800] + "\nUse clear subject separation, sharp details, strong contrast and no lettering."
+        )
+        image, suffix = await asyncio.to_thread(generate_image, request, size=size)
+        if not mode:
+            break
+        try:
+            info = await asyncio.to_thread(deck_optics.inspect_image, image)
+            checks.append(info["issues"])
+        except (ValueError, OSError, Image.DecompressionBombError):
+            checks.append(["invalid_image"])
+        if not checks[-1]:
+            break
+    else:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED,
+            "配图未通过质量检查，请改用其他素材或原生图形。",
+            status_code=422,
+            details={"picture_checks": checks},
+        )
     digest = hashlib.sha256(image).hexdigest()
     fd, raw_path = tempfile.mkstemp(suffix=suffix)
     os.close(fd)
@@ -98,6 +138,7 @@ async def run_media_image(
     row = rows[0]
     return {
         "artifact_id": row.id,
+        **({"picture_checks": checks} if checks else {}),
         "path": row.path,
         "sha256": row.sha256,
         "size": row.size_bytes,

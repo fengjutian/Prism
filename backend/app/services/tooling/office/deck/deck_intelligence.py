@@ -59,7 +59,7 @@ def image_jobs(slides, direction):
             {
                 "page": n,
                 "tool": "media.generate_image",
-                "arguments": {"prompt": slide["image_brief"], "size": "1024x1536"},
+                "arguments": {"prompt": slide["image_brief"], "size": "1024x1536", "ppt_quality": "check"},
                 "asset": f"page_{n}",
             }
         )
