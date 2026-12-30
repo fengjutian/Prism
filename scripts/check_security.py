@@ -93,14 +93,14 @@ def check_security(
                 continue
             priority, advice = RULES[rule]
             findings.append(
-                dict(
-                    path=row["filename"],
-                    row=row["location"]["row"],
-                    column=row["location"]["column"],
-                    rule=rule,
-                    priority=priority,
-                    advice=advice,
-                )
+                {
+                    "path": row["filename"],
+                    "row": row["location"]["row"],
+                    "column": row["location"]["column"],
+                    "rule": rule,
+                    "priority": priority,
+                    "advice": advice,
+                }
             )
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
         errors.append("ruff: unavailable or invalid output")
@@ -116,14 +116,14 @@ def check_security(
                     re.I,
                 ):
                     findings.append(
-                        dict(
-                            path=str(npmrc),
-                            row=number,
-                            column=1,
-                            rule="NPMRC001",
-                            priority="high",
-                            advice="Enable strict-ssl and configure trusted CAs.",
-                        )
+                        {
+                            "path": str(npmrc),
+                            "row": number,
+                            "column": 1,
+                            "rule": "NPMRC001",
+                            "priority": "high",
+                            "advice": "Enable strict-ssl and configure trusted CAs.",
+                        }
                     )
         except (OSError, UnicodeError):
             errors.append("npmrc: unreadable file")
@@ -138,13 +138,13 @@ def check_security(
                 errors.append("pip: skipped dependencies")
             if count:
                 findings.append(
-                    dict(
-                        path=str(path),
-                        rule=source.upper() + "001",
-                        count=count,
-                        priority=AUDIT[0],
-                        advice=AUDIT[1],
-                    )
+                    {
+                        "path": str(path),
+                        "rule": source.upper() + "001",
+                        "count": count,
+                        "priority": AUDIT[0],
+                        "advice": AUDIT[1],
+                    }
                 )
         except (OSError, ValueError, KeyError, TypeError, RecursionError):
             errors.append(f"{source}: unreadable or invalid audit report")
@@ -152,12 +152,12 @@ def check_security(
     if as_json:
         print(
             json.dumps(
-                dict(
-                    complete=not errors,
-                    sources=sources,
-                    errors=errors,
-                    findings=findings,
-                )
+                {
+                    "complete": not errors,
+                    "sources": sources,
+                    "errors": errors,
+                    "findings": findings,
+                }
             )
         )
     else:

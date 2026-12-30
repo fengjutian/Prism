@@ -59,8 +59,11 @@ def _word_layout(doc):
     page.left_margin = page.right_margin = Mm(25)
     page.top_margin = page.bottom_margin = Mm(23)
     for name, size, color in (
-        ("Normal", 11, "263747"), ("Title", 24, "123759"),
-        ("Heading 1", 18, "16466C"), ("Heading 2", 15, "175777"), ("Heading 3", 13, "246C75"),
+        ("Normal", 11, "263747"),
+        ("Title", 24, "123759"),
+        ("Heading 1", 18, "16466C"),
+        ("Heading 2", 15, "175777"),
+        ("Heading 3", 13, "246C75"),
     ):
         style = doc.styles[name]
         style.font.name = "Calibri"

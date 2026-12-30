@@ -53,7 +53,10 @@ jobs:
       - name: Deterministic release checks
         if: success() || failure()
         env:
-          DATABASE_URL: sqlite:///./.runtime/tests/reliability/reliability.db
+          # 评测库放在固定路径而不是临时目录：下一步要读它核对
+          # tool_invocations 里的拒绝记录（policy_denied / tool_arguments_invalid）。
+          # 跑完库留在原地可查；app.evals 仍要求这是全新库（文件已存在就拒绝跑）。
+          PRISM_EVAL_DATABASE_PATH: ./.runtime/tests/reliability/reliability.db
           WEB_MAINTENANCE_ENABLED: "false"
           MODEL_PROVIDER: mock
           MODEL_RETRY_MAX_ATTEMPTS: "2"
@@ -61,6 +64,7 @@ jobs:
           LOCAL_MODEL_CATALOG_PATH: ${{ runner.temp }}/empty-catalog.db
         run: |
           mkdir -p .runtime/tests/reliability
+          rm -f .runtime/tests/reliability/reliability.db
           python -m app.evals --suite evals/baseline.json --suite evals/tools.json \
             --suite evals/reliability.json --suite evals/model_recovery.json --json evaluation.json
       - name: Verify reports and summarize
@@ -90,9 +94,13 @@ jobs:
                       valid &= len(results) == 5 and all(r["model_attempts"] == 2 for r in results)
                   print(f"- {name}: {suite['passed']}/{len(cases)} ({suite['duration_ms']} ms)", file=summary)
           db = sqlite3.connect("file:.runtime/tests/reliability/reliability.db?mode=ro", uri=True)
+          # 按 error_code 查，不按 status 查：参数不合法（tool_arguments_invalid）
+          # 记的是 failed 而不是 denied——两者都是「没执行」，只是原因不同。
+          # 按 status='denied' 查会漏掉参数不合法这一条。
           denials = db.execute(
-              "SELECT error_code FROM tool_invocations WHERE status = 'denied' AND run_id IN (?, ?)",
-              [r["run_id"] for r in reports[2]["results"][1:3]],
+              "SELECT error_code FROM tool_invocations WHERE error_code IN (?, ?) AND run_id IN (?, ?)",
+              ["policy_denied", "tool_arguments_invalid",
+               *[r["run_id"] for r in reports[2]["results"][1:3]]],
           ).fetchall()
           valid &= sorted(denials) == [("policy_denied",), ("tool_arguments_invalid",)]
           if not valid:

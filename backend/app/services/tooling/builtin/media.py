@@ -8,6 +8,7 @@ import os
 import tempfile
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from PIL import Image
 from sqlalchemy import select
@@ -22,17 +23,19 @@ from app.services.tooling.office.deck import deck_optics
 
 MEDIA_IMAGE_TOOL = "media.generate_image"
 
-MEDIA_IMAGE_SCHEMA: dict[str, object] = {
-    "type": "object",
-    "properties": {
-        "ppt_quality": {"type": "string", "enum": ["check", "retry_once"]},
-        "prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
-        "size": {
-            "type": "string",
-            "enum": ["1024x1024", "1536x1024", "1024x1536"],
-            "default": "1024x1024",
-        },
+MEDIA_IMAGE_PROPERTIES: dict[str, Any] = {
+    "ppt_quality": {"type": "string", "enum": ["check", "retry_once"]},
+    "prompt": {"type": "string", "minLength": 1, "maxLength": 4000},
+    "size": {
+        "type": "string",
+        "enum": ["1024x1024", "1536x1024", "1024x1536"],
+        "default": "1024x1024",
     },
+}
+
+MEDIA_IMAGE_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": MEDIA_IMAGE_PROPERTIES,
     "required": ["prompt"],
     "additionalProperties": False,
 }
@@ -52,7 +55,7 @@ def ensure_media_tools(db: Session) -> list[str]:
                 **schema,
                 "properties": {
                     **schema.get("properties", {}),
-                    "ppt_quality": MEDIA_IMAGE_SCHEMA["properties"]["ppt_quality"],
+                    "ppt_quality": MEDIA_IMAGE_PROPERTIES["ppt_quality"],
                 },
             }
             db.flush()

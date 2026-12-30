@@ -43,8 +43,11 @@ TOOLS = {
     "word.layout_check": ("逐页检查 Word 空白页、贴边内容、孤立标题和未填占位符", "path", True),
     "word.create_report": ("按企业模板创建有章节占位符的 Word 报告", "report_type title", False),
     "word.reference_style": ("按 baseline 参考文档的字体、段落、主题和标题层级仿排副本", "path baseline", False),
-    "word.write_chapter": ("填写未完成章节或在末尾新增一章，返回可续写副本",
-                           "path chapter_number chapter_title chapter_body", False),
+    "word.write_chapter": (
+        "填写未完成章节或在末尾新增一章，返回可续写副本",
+        "path chapter_number chapter_title chapter_body",
+        False,
+    ),
     "word.report_status": ("读取章节进度、待填项、重复标题与指标冲突", "path", True),
     "word.finalize": ("渲染并修复标题分页、过宽表格和图片，复检并保留较优版本", "path", False),
     "word.export_pdf": ("将 Word 导出为 PDF 副本", "path", False),

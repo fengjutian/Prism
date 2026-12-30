@@ -63,8 +63,15 @@ def upgrade() -> None:
 
     # 升级前只有引导密钥可能是「平台级」的，把它们标成超管，
     # 否则升级后第一个管理员也看不到跨租户用量，等于把功能锁死。
+    #
+    # 这里必须写 `true` 而不是 `1`：该列是 sa.Boolean()，PostgreSQL 是严格
+    # 类型系统——`SET is_platform_admin = 1` 会报
+    # 「column "is_platform_admin" is of type boolean but expression is of
+    # type integer」（psycopg.errors.DatatypeMismatch），迁移直接失败。
+    # SQLite 宽松所以本地测不出来，但真实 PG 实例一升级就炸。
+    # `true` 在 SQLite / PostgreSQL / MySQL 上语义一致。
     op.execute(
-        "UPDATE api_keys SET is_platform_admin = 1 "
+        "UPDATE api_keys SET is_platform_admin = true "
         "WHERE role = 'admin' AND name LIKE 'bootstrap-admin-%'"
     )
 

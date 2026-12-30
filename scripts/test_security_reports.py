@@ -21,19 +21,19 @@ class SecurityReportTests(unittest.TestCase):
             )
             pip = root / "pip.json"
             npm = root / "npm.json"
-            counts = dict(info=0, low=0, moderate=1, high=1, critical=0, total=2)
+            counts = {"info": 0, "low": 0, "moderate": 1, "high": 1, "critical": 0, "total": 2}
             npm.write_text(
                 json.dumps(
-                    dict(auditReportVersion=2, metadata=dict(vulnerabilities=counts))
+                    {"auditReportVersion": 2, "metadata": {"vulnerabilities": counts}}
                 ),
                 encoding="utf8",
             )
-            packages = [dict(name="private-value", vulns=[dict(id="example")])]
+            packages = [{"name": "private-value", "vulns": [{"id": "example"}]}]
             for status in (1, 2):
                 if status == 2:
-                    packages.append(dict(name="example", skip_reason="private-value"))
+                    packages.append({"name": "example", "skip_reason": "private-value"})
                     npm.write_text("private-value", encoding="utf8")
-                pip.write_text(json.dumps(dict(dependencies=packages)), encoding="utf8")
+                pip.write_text(json.dumps({"dependencies": packages}), encoding="utf8")
                 result = subprocess.run(
                     [
                         sys.executable,

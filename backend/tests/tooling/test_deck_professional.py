@@ -1,5 +1,6 @@
 import io
 import shutil
+from typing import Any
 from zipfile import ZipFile
 
 import pytest
@@ -19,7 +20,9 @@ from app.services.tooling.office.local import local_catalog, local_files
 from app.services.tooling.office.shared import document_inputs
 
 SERIES = [{"name": "Actual", "values": [12, 14, 18]}, {"name": "Plan", "values": [14, 15, 16]}]
-VISUALS = [
+# 显式标注类型：VISUALS 里每个 dict 的键集不同，mypy 会把它们 join 成
+# object，于是 `v["kind"]` 变成「对 object 取下标」而报错。
+VISUALS: list[dict[str, Any]] = [
     {
         "kind": kind,
         "categories": [1, 2, 3] if kind in ("bubble", "scatter") else ["A", "B", "C"],
@@ -33,7 +36,7 @@ VISUALS = [
     }
     for kind in deck_charts.KINDS
 ]
-ARCH = {
+ARCH: dict[str, Any] = {
     "kind": "architecture",
     "layers": [["Gateway"], ["API", "Worker"], ["Store"]],
     "links": [
@@ -43,7 +46,7 @@ ARCH = {
         {"source": "Worker", "target": "Store"},
     ],
 }
-SLIDES = [{"title": v["kind"], "text": "", "visual": v} for v in [*VISUALS, ARCH]]
+SLIDES: list[dict[str, Any]] = [{"title": v["kind"], "text": "", "visual": v} for v in [*VISUALS, ARCH]]
 
 
 def test_pro_registry(client):

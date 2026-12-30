@@ -63,3 +63,13 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 - If `@prism/ui` does not support a required behavior or HTML attribute, extend or add the component in `frontend/packages/ui` first, add coverage there, export it through the package public API, and only then consume it from application code.
 - Native elements may be used inside `frontend/packages/ui` to implement the design-system primitives. Semantic non-interactive layout/content elements such as `<main>`, `<section>`, `<div>`, `<span>`, headings, paragraphs, and lists remain allowed where appropriate.
 - When modifying an existing application component, do not copy nearby raw controls. Replace any raw interactive control touched by the change with the corresponding `@prism/ui` component.
+
+## Pre-commit gates
+
+- **MUST run `python scripts/check_all.py --fast` from the repository root before every commit** and fix everything it reports. The gate is red or green locally; CI is not the place to find out.
+- Run the full `python scripts/check_all.py` when the change touches `backend/app`, the frontend API contract, or the documentation inventory.
+- **Never let one failing gate hide the others.** From 2026-12-02 to 2026-12-30 the `ci` workflow failed 400 times in a row while its `Test` step never ran even once: the first failing gate short-circuited every later step, so the repository looked broken without a single failing test. Each gate must report its own verdict.
+- The backend gate is `pytest --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=85` from `backend/`. The coverage floor is 85 and it may only rise.
+- mypy has a ratchet, not a budget: `python scripts/mypy_ratchet.py` (app) and `python scripts/mypy_ratchet.py --scope tests` (tests) must report no new errors against `scripts/mypy-ratchet-baseline.json` and `scripts/mypy-ratchet-baseline-tests.json`. Never make an error disappear by relaxing the baseline or adding an exclude.
+- Ruff is pinned to `0.12.3` in CI because a newer default rule set turns the same code from green to red. The repository root carries `ruff.toml` so `scripts/` does not depend on the default rule set of whatever Ruff is installed; keep that pin when adding a job.
+- The delivery gate is evidence-based: a file counts as delivered only when this run wrote it or produced a managed artifact for it. When adding a new write path, add the matching evidence channel in `app/services/agents/delivery/` or the run will loop until the turn budget is gone and end as `delivery_incomplete`.

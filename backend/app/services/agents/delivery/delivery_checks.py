@@ -10,7 +10,7 @@ from app.services.agents.delivery.completion_gate import (
     completion_state,
     executed_check,
     requested_checks,
-    verified_readbacks,
+    verified_output_names,
 )
 from app.services.agents.delivery.feature_audit import findings, observe_audit
 from app.services.agents.delivery.project_watch import project_terms, suggestions, track_project
@@ -272,6 +272,32 @@ def guidance(state, ctx, names):
     return tips
 
 
+def written_file(call, result):
+    """本轮写入授权工作区的文件：写入成功本身就是「文件已落地」的证据。
+
+    只有报告了 bytes_written 的工具才看字节数——写了个空文件不算交付。
+    没有 path 的写入工具（如 managed_write）不记：它产出的是托管产物，
+    走的是另一条证据链。
+    """
+    arguments = getattr(call, "arguments", None) or {}
+    path = arguments.get("destination") if call.name == "local_directory.move" else arguments.get("path")
+    if not isinstance(path, str) or not path.strip():
+        return None
+    written = result.get("bytes_written")
+    if isinstance(written, int) and written <= 0:
+        return None
+    name = path.replace("\\", "/").rsplit("/", 1)[-1]
+    if not name:
+        return None
+    return {
+        "name": name,
+        "path": path,
+        "tool": call.name,
+        "call_id": getattr(call, "id", None),
+        "bytes_written": written,
+    }
+
+
 def record(ctx, call, outcome, bad, recorder):
     d = ctx.data.get("delivery")
     if not d:
@@ -323,6 +349,8 @@ def record(ctx, call, outcome, bad, recorder):
         if call.name.startswith("workspace.managed_") and d["script"] and not d["checks"]:
             d["tool"] = MANAGED
         d["writes"] += 1
+        if (item := written_file(call, result)) is not None:
+            d.setdefault("written_files", {})[item["name"]] = item
         receipts.clear()
         receipts["files"] = receipt
         d.pop("visual_difference", None)
@@ -455,7 +483,7 @@ def delivery_report(ctx, state, work):
     if d.get("unsupported") or d.get("failed_command") or d.get("visual") or d.get("children"):
         reasons.append("evidence_gap")
     gate = completion_state(d, work.open_steps if work else 0)
-    verified = d.get("verified_outputs", {}).keys() | verified_readbacks(d).keys()
+    verified = verified_output_names(d)
     missing = [name for name in d.get("expected_outputs", []) if name not in verified]
     if missing:
         reasons.append("missing_requested_outputs")

@@ -76,6 +76,74 @@ class TemplateSync(BaseModel):
     version: str = Field(max_length=16)
 
 
+class TemplateBaseline(BaseModel):
+    """Agent 从模板继承的那份原始配置（snapshot 的 baseline 部分）。
+
+    字段必须**精确**而不是 `dict[str, Any]`：前端的 `Agent.template_state`
+    按这套形状声明，后端松散就等于契约两端对不上——类型断言会红，
+    生成的 schema.d.ts 也会把这条契约抹掉。
+    """
+
+    model_config = ConfigDict(extra="allow")
+    description: str | None
+    system_prompt: str
+    skill_names: list[str]
+    tool_names: list[str]
+    welcome_message: str | None
+    quick_prompts: list[QuickPromptRead]
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill_missing(cls, value: Any) -> Any:
+        """旧数据可能少几个键：补齐后再校验，别让读取接口 500。"""
+        if not isinstance(value, dict):
+            return value
+        filled = dict(value)
+        defaults: dict[str, Any] = {
+            "description": None,
+            "system_prompt": "",
+            "skill_names": [],
+            "tool_names": [],
+            "welcome_message": None,
+            "quick_prompts": [],
+        }
+        for key, default in defaults.items():
+            if filled.get(key) is None:
+                filled[key] = default
+        return filled
+
+
+class TemplateState(BaseModel):
+    """Agent 与模板的绑定状态：snapshot 的结果，加上之后的工具同步记录。"""
+
+    model_config = ConfigDict(extra="allow")
+    slug: str
+    locale: str
+    version: str
+    synced_at: str
+    mode: Literal["manual"] = "manual"
+    baseline: TemplateBaseline
+
+    @model_validator(mode="before")
+    @classmethod
+    def _fill_missing(cls, value: Any) -> Any:
+        if not isinstance(value, dict):
+            return value
+        filled = dict(value)
+        defaults: dict[str, Any] = {
+            "slug": "",
+            "locale": "zh",
+            "version": "",
+            "synced_at": "",
+            "mode": "manual",
+            "baseline": {},
+        }
+        for key, default in defaults.items():
+            if filled.get(key) is None:
+                filled[key] = default
+        return filled
+
+
 class ToolSyncPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
     packages: list[str] | None = Field(default=None, max_length=50)
@@ -179,7 +247,7 @@ class AgentRead(BaseModel):
     persona_code: str | None = None
     # 该 Agent 绑定的工具名列表。空 = 不额外限制。
     tool_names: list[str] = Field(default_factory=list)
-    template_state: dict[str, Any] | None = None
+    template_state: TemplateState | None = None
     tool_scope: Literal["all_allowed", "allowlist", "none"] = "all_allowed"
     # 资源级授权属性：归属人与自由标签
     owner_id: str | None = None

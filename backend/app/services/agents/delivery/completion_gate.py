@@ -52,6 +52,20 @@ def verified_readbacks(delivery):
     return {path: receipts[path] for path in paths}
 
 
+def verified_output_names(delivery):
+    """已核实的交付文件：托管产物、批量计划的回读、本轮写入授权工作区的文件。
+
+    第三种来源最容易被漏掉：普通 Agent 的交付路径是 local_directory.create，
+    它不产生 ToolArtifact，只在工作区落文件。漏了它，「文件存在」这条验收条件
+    就永远缺证据——补跑几轮后运行被判成未交付，而文件其实就在那儿。
+    """
+    delivery = delivery or {}
+    names = set(delivery.get("verified_outputs", {}).keys())
+    names |= set(verified_readbacks(delivery).keys())
+    names |= set((delivery.get("written_files") or {}).keys())
+    return names
+
+
 def completion_state(d, pending):
     available = set(d.get("available_tools", ())) - d["failures"].keys()
     receipts = d.get("receipts", {})
@@ -72,13 +86,19 @@ def completion_state(d, pending):
             steps.append(instruction)
 
     local = verified_readbacks(d)
+    written = d.get("written_files") or {}
     for name in d.get("expected_outputs", []):
         artifact = d.get("verified_outputs", {}).get(name)
-        check("output:" + name, bool(artifact or name in local), WRITE_TOOLS, "补齐并校验用户要求的文件")
+        delivered = bool(artifact or name in local or name in written)
+        check("output:" + name, delivered, WRITE_TOOLS, "补齐并校验用户要求的文件")
         if artifact:
             criteria[-1]["evidence"] = [{"artifact_id": artifact}]
         elif name in local:
             criteria[-1]["evidence"] = [{"call_id": local[name], "path": name}]
+        elif name in written:
+            criteria[-1]["evidence"] = [
+                {"call_id": written[name].get("call_id"), "path": written[name].get("path", name)}
+            ]
     if d.get("replica"):
         wrote = d["writes"] > d.get("goal_writes", 0)
         check("files", wrote, WRITE_TOOLS, "在授权工作区交付网站文件")

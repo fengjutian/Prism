@@ -11,7 +11,7 @@ class RegistryTests(unittest.TestCase):
         self.registry = ToolRegistry()
 
     def test_memberships(self):
-        self.assertEqual(len(self.registry.list()), 849)
+        self.assertEqual(len(self.registry.list()), 860)
         self.assertEqual(len(KIT_SIZES), 72)
         for kit, size in KIT_SIZES.items():
             self.assertEqual(len(self.registry.list(kit=kit)), size)

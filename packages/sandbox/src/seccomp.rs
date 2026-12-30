@@ -247,6 +247,67 @@ fn push_insn(program: &mut Vec<u8>, code: u16, jt: u8, jf: u8, k: u32) {
 mod tests {
     use super::*;
 
+    /// 沙箱参数：先按生产用的 `--unshare-all` 试；宿主不允许建网络 namespace
+    /// 时退到不隔离网络的那一组——这条用例验的是 seccomp 过滤器的架构分发，
+    /// 跟网络隔离无关。
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    const SANDBOX_ARGS: [&[&str]; 2] = [
+        &[
+            "--unshare-all",
+            "--ro-bind",
+            "/",
+            "/",
+            "--dev",
+            "/dev",
+            "--proc",
+            "/proc",
+        ],
+        &[
+            "--unshare-user",
+            "--unshare-pid",
+            "--unshare-ipc",
+            "--unshare-uts",
+            "--ro-bind",
+            "/",
+            "/",
+            "--dev",
+            "/dev",
+            "--proc",
+            "/proc",
+        ],
+    ];
+
+    /// 在 bwrap 沙箱里跑 i386 探针，返回退出码。
+    /// `filter` 是 None 时不带 seccomp 过滤器（对照组）。
+    #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
+    fn run_probe(
+        binary: &std::path::Path,
+        filter: Option<&std::path::Path>,
+        sandbox: &[&str],
+    ) -> Option<i32> {
+        use std::process::Command;
+        let mut command = Command::new("/bin/sh");
+        command.arg("-c");
+        match filter {
+            Some(path) => {
+                command.arg("exec 3< \"$1\"; shift; exec \"$@\"");
+                command.arg("prism-test");
+                command.arg(path);
+            }
+            None => {
+                command.arg("exec \"$@\"");
+                command.arg("prism-test");
+            }
+        }
+        command.arg("bwrap");
+        command.args(sandbox);
+        if filter.is_some() {
+            command.arg("--seccomp").arg("3");
+        }
+        command.arg("--").arg(binary);
+        command.status().ok().and_then(|status| status.code())
+    }
+
     #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
     #[test]
     fn i386_compat_process_is_not_killed_and_unshare_is_denied() {
@@ -283,35 +344,31 @@ void _start(void) {
             return;
         }
 
+        // 对照组：不带 seccomp 过滤器跑同一个探针。i386 的 unshare(0) 没有
+        // 过滤器时成功 → 探针退出码 0。
+        // bwrap 自己起不来沙箱时（宿主不给建网络 namespace 之类），退出码说明
+        // 不了过滤器的事：那是环境不具备，跳过并说明原因，而不是报假红。
+        let mut chosen = None;
+        for args in SANDBOX_ARGS {
+            if run_probe(&binary, None, args) == Some(0) {
+                chosen = Some(args);
+                break;
+            }
+        }
+        let Some(args) = chosen else {
+            eprintln!("skip: bwrap 在本机无法创建沙箱，跳过 i386 兼容验证");
+            let _ = std::fs::remove_dir_all(&dir);
+            return;
+        };
+
         let filter = write_filter().unwrap();
-        let status = Command::new("/bin/sh")
-            .arg("-c")
-            .arg("exec 3< \"$1\"; shift; exec \"$@\"")
-            .arg("prism-test")
-            .arg(&filter)
-            .arg("bwrap")
-            .args([
-                "--unshare-all",
-                "--ro-bind",
-                "/",
-                "/",
-                "--dev",
-                "/dev",
-                "--proc",
-                "/proc",
-                "--seccomp",
-                "3",
-                "--",
-            ])
-            .arg(&binary)
-            .status()
-            .unwrap();
+        let code = run_probe(&binary, Some(&filter), args);
         let _ = std::fs::remove_file(&filter);
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(
-            status.code(),
+            code,
             Some(255),
-            "i386 compat probe was killed or allowed: {status:?}"
+            "i386 compat probe was killed or allowed: exit code {code:?}"
         );
     }
 

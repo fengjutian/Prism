@@ -26,6 +26,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import gzip
 import hashlib
 import ipaddress
@@ -36,7 +37,7 @@ import sys
 import time
 from collections import deque
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from html import unescape
 from html.parser import HTMLParser
 from pathlib import Path
@@ -194,10 +195,7 @@ def canonicalize_url(url: str) -> str:
         raise CrawlError("URL 端口非法") from exc
     if port == _default_port(scheme):
         port = None
-    if ":" in host:
-        netloc = f"[{host}]"
-    else:
-        netloc = host
+    netloc = f"[{host}]" if ":" in host else host
     if port is not None:
         netloc = f"{netloc}:{port}"
 
@@ -584,10 +582,8 @@ class Fetcher:
         if truncated:
             raw = raw[: self.max_bytes]
         if content_encoding == "gzip" or raw[:2] == b"\x1f\x8b":
-            try:
+            with contextlib.suppress(OSError, EOFError):
                 raw = gzip.decompress(raw)
-            except (OSError, EOFError):
-                pass
         if len(raw) > self.max_bytes:
             raw = raw[: self.max_bytes]
             truncated = True
@@ -597,7 +593,7 @@ class Fetcher:
             status=status,
             content_type=content_type,
             body=raw,
-            fetched_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            fetched_at=datetime.now(UTC).isoformat(timespec="seconds"),
             truncated=truncated,
         )
 
@@ -719,9 +715,7 @@ def _matches_patterns(
 ) -> bool:
     if any(pattern.search(url) for pattern in exclude):
         return False
-    if include and not any(pattern.search(url) for pattern in include):
-        return False
-    return True
+    return not (include and not any(pattern.search(url) for pattern in include))
 
 
 def crawl(
@@ -821,10 +815,8 @@ def crawl(
             continue
 
         summary.bytes += len(page.body)
-        try:
+        with contextlib.suppress(CrawlError):
             visited.add(canonicalize_url(page.final_url))
-        except CrawlError:
-            pass
         content_type = page.content_type.lower()
         is_html = any(item in content_type for item in _TEXT_TYPES)
         is_plain = content_type.startswith("text/plain")

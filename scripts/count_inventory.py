@@ -186,7 +186,7 @@ def _resolve_tool_names(root: Path) -> list[str]:
             continue
         consts: dict[str, str] = {}
         for node in tree.body:
-            if isinstance(node, (ast.Assign, ast.AnnAssign)):
+            if isinstance(node, ast.Assign | ast.AnnAssign):
                 targets = node.targets if isinstance(node, ast.Assign) else [node.target]
                 if len(targets) != 1:
                     continue
@@ -195,7 +195,7 @@ def _resolve_tool_names(root: Path) -> list[str]:
                         and isinstance(node.value.value, str):
                     consts[target.id] = node.value.value
         for node in tree.body:
-            if not isinstance(node, (ast.Assign, ast.AnnAssign)):
+            if not isinstance(node, ast.Assign | ast.AnnAssign):
                 continue
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             if len(targets) != 1 or not isinstance(targets[0], ast.Name):
@@ -204,7 +204,7 @@ def _resolve_tool_names(root: Path) -> list[str]:
             if target.id.endswith("_TOOL_NAME") and isinstance(node.value, ast.Constant) \
                     and isinstance(node.value.value, str):
                 names.add(node.value.value)
-            elif target.id.endswith("_TOOL_NAMES") and isinstance(node.value, (ast.Tuple, ast.List)):
+            elif target.id.endswith("_TOOL_NAMES") and isinstance(node.value, ast.Tuple | ast.List):
                 for elt in node.value.elts:
                     if isinstance(elt, ast.Constant) and isinstance(elt.value, str):
                         names.add(elt.value)

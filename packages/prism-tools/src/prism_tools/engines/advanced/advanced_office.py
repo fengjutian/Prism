@@ -119,8 +119,12 @@ def _place_figure(doc, image):
     limits = [(Inches(6.3), Inches(8))]
     for s in doc.sections:
         if s.page_width and s.page_height:
-            limits.append((s.page_width - (s.left_margin or 0) - (s.right_margin or 0),
-                           s.page_height - (s.top_margin or 0) - (s.bottom_margin or 0) - Inches(0.8)))
+            limits.append(
+                (
+                    s.page_width - (s.left_margin or 0) - (s.right_margin or 0),
+                    s.page_height - (s.top_margin or 0) - (s.bottom_margin or 0) - Inches(0.8),
+                )
+            )
     scale = min(min(w / shape.width, h / shape.height) for w, h in limits)
     if scale <= 0:
         raise ValueError

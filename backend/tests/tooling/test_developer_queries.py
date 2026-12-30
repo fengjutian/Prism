@@ -637,8 +637,17 @@ def test_local_document_copies(root, agent):
     appended = run("word.append", path=formatted, text="## 新节\n* 内容\n3. 续项\n4. 后项")
     result = Document(root / appended)
     assert [p.style.name for p in result.paragraphs] == [
-        "Title", "Normal", "Heading 2", "Heading 3", "List Bullet", "List Bullet",
-        "List Number", "Heading 2", "List Bullet", "List Number", "List Number",
+        "Title",
+        "Normal",
+        "Heading 2",
+        "Heading 3",
+        "List Bullet",
+        "List Bullet",
+        "List Number",
+        "Heading 2",
+        "List Bullet",
+        "List Number",
+        "List Number",
     ]
     assert [p.text for p in result.paragraphs[7:]] == ["新节", "内容", "续项", "后项"]
     ids = [p._p.pPr.numPr.numId.val for p in result.paragraphs if p.style.name == "List Number"]

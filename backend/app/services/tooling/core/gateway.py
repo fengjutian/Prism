@@ -949,7 +949,10 @@ class ToolGateway:
                 if tool.name in api_examples.LIVE:
                     result = await asyncio.to_thread(api_lab.execute, agent_id, grant, tool.name, arguments)
                 else:
-                    scope = ()
+                    # 空元组 = 不带作用域；带上模板来源时才有三元组。
+                    # 显式标注为变长元组：写死 tuple[str, str, str] 时空元组
+                    # （tuple[()]）赋不进去，mypy 会反过来报 assignment 错。
+                    scope: tuple[str, ...] = ()
                     if tool.name == "ppt.create_deck" and actor and arguments == template:
                         scope = (actor.tenant_id, actor.id, conversation_id or run_id)
                     with work_progress.track(scope, on_log):

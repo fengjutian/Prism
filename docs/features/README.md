@@ -163,6 +163,7 @@
 | 企业任务总纲（四个任务的共用底座与分阶段） | ✅ P0–P3 已实现（任务入口与会话级任务预算已补） | [enterprise-tasks.md](tasks/enterprise-tasks.md) | 本次改动 |
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现，P1 已补（上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
+| PPT 批量制作与失败恢复（六页一批 + 断点续跑 + 局部修复） | ✅ 已实现 | [deck-recovery.md](tasks/deck-recovery.md) | 本次改动 |
 | 画图、做视频与生成语音（本地图表；生成式图/视频/音频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video`、`media.generate_audio` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、四件套渲染脚本、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
 | 执行验收、模型路由和截图对比（自动拆解 + 复核 + 覆盖编号） | ✅ 已实现（`AUTO_ACCEPTANCE=true` 默认开） | [acceptance-routing.md](execution/acceptance-routing.md) | `a158df14` |

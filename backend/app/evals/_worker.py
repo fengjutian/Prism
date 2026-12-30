@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from uuid import uuid4
@@ -14,6 +15,9 @@ from app.db.session import SessionLocal, engine
 from app.evals.runner import load_suite, run_suite
 from app.main import app
 from app.services.identity.api_keys import ApiKeyService
+
+#: 与入口约定同一个环境变量名：调用方指定的评测库路径。
+DATABASE_PATH_ENV = "PRISM_EVAL_DATABASE_PATH"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -75,7 +79,12 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    expected = Path(sys.argv.pop(1)) / "eval.db"
+    # 入口约定：argv[1] 是工作目录，评测库固定叫 <目录>/eval.db。
+    # 调用方指定过 PRISM_EVAL_DATABASE_PATH 时，库在别处（跑完留在原地可查），
+    # 这时按环境变量校验，而不是按目录推。
+    directory = Path(sys.argv.pop(1))
+    requested = os.environ.get(DATABASE_PATH_ENV, "").strip()
+    expected = Path(requested).resolve() if requested else directory / "eval.db"
     if (
         engine.url.get_backend_name() != "sqlite"
         or engine.url.database != expected.as_posix()

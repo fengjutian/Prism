@@ -1,0 +1,26 @@
+# 仓库根的 ruff 配置。
+#
+# **为什么需要它**：backend/ 与 packages/* 各自有 pyproject.toml 里的 [tool.ruff]，
+# 但 scripts/ 下的文件在这些门禁里是按 **ruff 的默认规则集** 被检查的
+# （CI 的 quality-gates job 跑 `ruff check packages/quality-gates scripts/check_all.py`）。
+# ruff 的默认规则集随版本变：0.17 起默认启用了 RUF100（未使用的 noqa）与
+# EXE001（有 shebang 但文件不可执行），0.12.3 则不启用。
+# 于是同一份代码本地绿（ruff 0.12.3）、CI 红（ruff 最新）——「本地过了 ≠ CI 会绿」。
+#
+# 这里把规则集显式钉住，并保持与 backend/pyproject.toml 一致，
+# 让 scripts/ 下的检查不再依赖 ruff 版本漂移。
+#
+# 生效范围：ruff 按文件就近找配置——backend/ 与 packages/* 有自己的 pyproject.toml，
+# 就近优先，这个文件只管「根目录这一层」（scripts/ 与根级脚本）。
+#
+# 注：仓库级的「import 不得写在函数里」那道门禁
+# （ruff check --isolated --target-version py312 --select PLC0415 --ignore-noqa .）
+# 用 --isolated 跑，不读任何配置文件，这里不重复声明 PLC0415。
+
+line-length = 115
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "I", "UP", "B", "C4", "SIM"]
+# FastAPI 的 Depends()/Query() 就是要在默认值里调用
+ignore = ["B008"]

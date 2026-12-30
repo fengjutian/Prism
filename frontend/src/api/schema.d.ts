@@ -1033,6 +1033,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/artifacts/{artifact_id}/location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Artifact Location
+         * @description Return only the relative storage key for the authorized artifact version.
+         */
+        get: operations["artifact_location_api_v1_artifacts__artifact_id__location_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/artifacts/{artifact_id}": {
         parameters: {
             query?: never;
@@ -9327,6 +9347,13 @@ export interface components {
             persona_code?: string | null;
             /** Tool Names */
             tool_names?: string[];
+            template_state?: components["schemas"]["TemplateState"] | null;
+            /**
+             * Tool Scope
+             * @default all_allowed
+             * @enum {string}
+             */
+            tool_scope: "all_allowed" | "allowlist" | "none";
             /** Owner Id */
             owner_id?: string | null;
             /** Labels */
@@ -9457,10 +9484,7 @@ export interface components {
              */
             truncated: boolean;
         };
-        /**
-         * AgentTemplateDetailRead
-         * @description 模板详情，含正文（预览用）。
-         */
+        /** AgentTemplateDetailRead */
         AgentTemplateDetailRead: {
             /** Slug */
             slug: string;
@@ -9503,6 +9527,11 @@ export interface components {
              * @default false
              */
             default_expert: boolean;
+            /**
+             * Version
+             * @default
+             */
+            version: string;
             /** Content */
             content: string;
             /** Locale */
@@ -14847,6 +14876,12 @@ export interface components {
             rerank: boolean;
             /** Max Input Tokens */
             max_input_tokens?: number | null;
+            /**
+             * Ppt Schema
+             * @default auto
+             * @enum {string}
+             */
+            ppt_schema: "auto" | "compact" | "full";
             /** Adapter */
             adapter?: ("openai_reasoning_effort" | "thinking" | "openrouter" | "anthropic_budget" | "dashscope" | "status_only" | "thinking_nested_effort") | null;
             /**
@@ -17157,6 +17192,65 @@ export interface components {
             /** Aggregation Strategy */
             aggregation_strategy?: string | null;
         };
+        /**
+         * TemplateBaseline
+         * @description Agent 从模板继承的那份原始配置（snapshot 的 baseline 部分）。
+         *
+         *     字段必须**精确**而不是 `dict[str, Any]`：前端的 `Agent.template_state`
+         *     按这套形状声明，后端松散就等于契约两端对不上——类型断言会红，
+         *     生成的 schema.d.ts 也会把这条契约抹掉。
+         */
+        TemplateBaseline: {
+            /** Description */
+            description: string | null;
+            /** System Prompt */
+            system_prompt: string;
+            /** Skill Names */
+            skill_names: string[];
+            /** Tool Names */
+            tool_names: string[];
+            /** Welcome Message */
+            welcome_message: string | null;
+            /** Quick Prompts */
+            quick_prompts: components["schemas"]["QuickPromptRead"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * TemplateState
+         * @description Agent 与模板的绑定状态：snapshot 的结果，加上之后的工具同步记录。
+         */
+        TemplateState: {
+            /** Slug */
+            slug: string;
+            /** Locale */
+            locale: string;
+            /** Version */
+            version: string;
+            /** Synced At */
+            synced_at: string;
+            /**
+             * Mode
+             * @default manual
+             * @constant
+             */
+            mode: "manual";
+            baseline: components["schemas"]["TemplateBaseline"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** TemplateSync */
+        TemplateSync: {
+            /** Slug */
+            slug: string;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "zh" | "en";
+            /** Version */
+            version: string;
+        };
         /** TenantCreate */
         TenantCreate: {
             /** Id */
@@ -17440,6 +17534,16 @@ export interface components {
              * @enum {string}
              */
             effect: "allow" | "deny";
+            /**
+             * Bind
+             * @default true
+             */
+            bind: boolean;
+            /**
+             * Bind Only
+             * @default false
+             */
+            bind_only: boolean;
         };
         /** ToolApprovalRead */
         ToolApprovalRead: {
@@ -22131,6 +22235,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Page_ToolArtifactRead_"];
+                };
+            };
+            /** @description 资源不存在 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 资源冲突 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 请求参数校验失败 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    artifact_location_api_v1_artifacts__artifact_id__location_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+                "x-api-key"?: string | null;
+            };
+            path: {
+                artifact_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string | null;
                 };
             };
             /** @description 资源不存在 */

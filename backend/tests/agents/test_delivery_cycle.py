@@ -8,6 +8,8 @@ from app.db.session import SessionLocal
 from app.models.entities import GoalPlan, Message, Run, RunEvent
 from app.services.agents.delivery.artifact_checks import requested_files, valid_content
 from app.services.agents.delivery.completion_gate import completion_state
+from app.services.agents.delivery.delivery_checks import written_file
+from app.services.agents.delivery.stage_acceptance import collect_evidence, decide
 from app.services.agents.models import execution_policy
 from app.services.agents.recovery.task_recovery import MARK
 
@@ -53,6 +55,56 @@ def test_original_goal_requires_every_output():
     assert completion_state(data, 0)["remaining"] == 1
     data["verified_outputs"]["b.csv"] = "ref2"
     assert completion_state(data, 0)["status"] == "verified"
+
+
+def test_workspace_write_counts_as_delivery_evidence():
+    """普通 Agent 走 local_directory.create 交付文件：写入成功本身就是落盘证据。
+
+    这条证据通道以前是空的——「X exists」永远缺证据，运行补跑几轮后被判成
+    未交付，而文件其实就在工作区里。
+    """
+    data = {
+        "expected_outputs": ["summary.json"],
+        "verified_outputs": {},
+        "failures": {},
+        "restricted": False,
+        "actionable": True,
+        "result": "",
+        "available_tools": ["local_directory.create"],
+    }
+    assert completion_state(data, 0)["remaining"] == 1
+
+    call = SimpleNamespace(name="local_directory.create", id="c1", arguments={"path": "summary.json"})
+    item = written_file(call, {"path": "summary.json", "bytes_written": 17})
+    assert item is not None
+    assert item["name"] == "summary.json"
+    data["written_files"] = {"summary.json": item}
+    state = completion_state(data, 0)
+    assert state["status"] == "verified"
+    assert state["acceptance_criteria"][0]["evidence"] == [{"call_id": "c1", "path": "summary.json"}]
+
+    # 写了 0 字节不算交付：验收条件仍然缺证据。
+    assert written_file(call, {"bytes_written": 0}) is None
+    # 没有路径的写入工具产出的是托管产物，走另一条证据链，不在这里记。
+    assert written_file(SimpleNamespace(name="workspace.managed_write", id="c2", arguments={}), {}) is None
+
+
+def test_stage_acceptance_sees_workspace_written_file():
+    ctx = SimpleNamespace(
+        data={
+            "delivery": {
+                "written_files": {
+                    "index.html": {"path": "out/index.html", "tool": "local_directory.create", "call_id": "c9"}
+                }
+            }
+        }
+    )
+    evidence = collect_evidence(ctx, stage={})
+    assert "index.html" in evidence["verified_paths"]
+    assert (
+        decide({"verdict": "pass", "covered": [1]}, criteria=["index.html exists"], evidence=evidence)["verdict"]
+        == "pass"
+    )
 
 
 def test_complex_route_obeys_restrictions(monkeypatch):

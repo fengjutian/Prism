@@ -29,49 +29,65 @@ jobs:
         with:
           node-version: "24"
       - run: pip install -r requirements/dev.txt
+      # 下面每一道门禁都带 `if: !cancelled()`：以前第一步失败就把后面十几步
+      # 全部 skip，于是 CI 每次只报一个原因，「400 次连续全红」里根本没人
+      # 看得见其余门禁的状态。带这个条件后，每道门禁各自给出结论——job 仍然
+      # 整体失败，但失败原因一次就能看全。
       - name: Check Python import placement across the repository
         working-directory: .
+        if: ${{ !cancelled() }}
         run: ruff check --isolated --target-version py312 --select PLC0415 --ignore-noqa .
       - uses: dtolnay/rust-toolchain@stable
+        if: ${{ !cancelled() }}
       - name: Build Rust executor
         working-directory: .
+        if: ${{ !cancelled() }}
         run: cargo build --locked --manifest-path rust-executor/Cargo.toml
       - name: Test Rust executor
         working-directory: .
+        if: ${{ !cancelled() }}
         run: cargo test --locked --manifest-path rust-executor/Cargo.toml
       - name: Lint
+        if: ${{ !cancelled() }}
         run: ruff check .
       - name: Format check
+        if: ${{ !cancelled() }}
         run: ruff format --check .
       # 主后端 app 的 mypy 基线已归零，继续用棘轮防止回退。
       # app 和 tests 各有一份基线，按文件记录允许的错误条数。
       # mypy 版本与 requirements/dev.txt 绑定，升级时用 --write 重新生成。
       # 平台已在 backend/pyproject.toml 里钉成 linux，否则 Windows 与 CI 的条数对不上。
       - name: Type check (mypy ratchet, app)
+        if: ${{ !cancelled() }}
         run: python ../scripts/mypy_ratchet.py
       # 测试代码单独一条基线：不这样的话，写测试时可以随便不写类型、
       # 而产品代码那边「越来越干净」的数字会掩盖它。
       - name: Type check (mypy ratchet, tests)
+        if: ${{ !cancelled() }}
         run: python ../scripts/mypy_ratchet.py --scope tests
       # §0 的规模指标由脚本实测生成（--write），这里比对是否已过期；
       # §15 的 ✅/🟡/❌ 合计与逐节打勾不一致时同样失败——防止文档再次漂移
       - name: Doc inventory consistency
         working-directory: .
+        if: ${{ !cancelled() }}
         run: python scripts/count_inventory.py --strict
       # 文档声称的端点/事件/代码位置必须真的存在——
       # 一次合并把「已实现」的功能吞掉了，而文档照旧写着已实现。
       - name: Docs match implementation
         working-directory: .
+        if: ${{ !cancelled() }}
         run: python scripts/check_docs_contract.py
       # 前端 types.ts 不能声明后端不返回的字段：TypeScript 不会报，
       # 运行时只会拿到 undefined。反向（后端多字段）是允许的。
       - name: Frontend types match backend contract
         working-directory: .
+        if: ${{ !cancelled() }}
         run: python scripts/check_api_types.py
       # 生成物（schema.d.ts / contract.ts）必须与后端契约一致：
       # 有人改了 schema 却没重新生成时，diff 非空即失败。
       - name: Generated API types are up to date
         working-directory: .
+        if: ${{ !cancelled() }}
         run: |
           python scripts/export_openapi.py
           cd frontend
@@ -84,10 +100,12 @@ jobs:
       # 2026-12-12 实测 87.6%（33053/37753 行），门槛取 85，留出平台差异与
       # 依赖 skip 的余量；真掉到 85 以下说明是删了测试或新增大块代码没测。
       - name: Test
+        if: ${{ !cancelled() }}
         run: pytest --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=85
       # 独立包有自己的契约测试与「不许 import FastAPI/SQLAlchemy」的边界检查。
       - name: Gateway package (lint + tests)
         working-directory: packages/gateway
+        if: ${{ !cancelled() }}
         run: |
           ruff check .
           mypy
@@ -95,19 +113,26 @@ jobs:
       # 画布的一致性 fixture 由前端生成（见 frontend/src/features/workflows/canvasSpecFixture.test.ts）。
       # 后端的一致性测试读它，所以前端那一步必须先跑——顺序反了就是拿旧 fixture 验新代码。
       - name: Generate canvas spec fixture
+        id: canvas-fixture
         working-directory: frontend
+        if: ${{ !cancelled() }}
         run: npm ci && npx vitest run src/features/workflows/canvasSpecFixture.test.ts
       - name: Check new translation gaps
         working-directory: .
+        if: ${{ !cancelled() }}
         env:
           I18N_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           node --test frontend/scripts/check-i18n.test.mjs
           python scripts/check_i18n.py
+      # 这一步依赖上一步生成的 fixture：fixture 没生成出来时用旧 fixture 验新代码
+      # 等于没验，所以这里额外要求上一步成功。
       - name: Re-test backend against generated canvas spec
         working-directory: backend
+        if: ${{ !cancelled() && steps.canvas-fixture.outcome == 'success' }}
         run: pytest tests/workflows/test_workflow_canvas_spec.py
       - name: Evaluation suites
+        if: ${{ !cancelled() }}
         run: python -m app.evals --suite evals/baseline.json --suite evals/tools.json --quiet
 
   mysql:
@@ -209,10 +234,12 @@ jobs:
           pip install -e ".[office,developer,mcp]"
           pip install pytest==9.0.3 pytest-timeout==2.4.0 ruff==0.12.3
       - name: Lint and format check
+        if: ${{ !cancelled() }}
         run: |
           ruff check src tests
           ruff format --check src tests
       - name: Test
+        if: ${{ !cancelled() }}
         run: pytest -q --timeout=300
 
   memory:
@@ -231,12 +258,15 @@ jobs:
           cache-dependency-glob: packages/memory/pyproject.toml
       - run: uv sync --locked
       - name: Lint and format check
+        if: ${{ !cancelled() }}
         run: |
           uv run ruff check src tests
           uv run ruff format --check src tests
       - name: Typecheck
+        if: ${{ !cancelled() }}
         run: uv run mypy
       - name: Test
+        if: ${{ !cancelled() }}
         # --with 只临时加一个依赖，不碰 vendored 目录里的任何文件
         # （packages/memory/ 是上游整包搬运，改它会破坏 zero-diff 规则）。
         # 300 秒是单条用例的上限：这条 job 没有别的超时保护，
@@ -251,12 +281,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install ruff pytest
+      # ruff 钉版本，理由同 quality-gates job：版本漂移会让同一份代码
+      # 在不同机器上得到不同的 lint 结论。
+      - run: pip install ruff==0.12.3 pytest
       - name: Lint and format
+        if: ${{ !cancelled() }}
         run: |
           ruff check sdk/python
           ruff format --check sdk/python
       - name: Install package and run SDK tests
+        if: ${{ !cancelled() }}
         # 用例在 backend/tests 下，但它们用 sys.path 直接指向 sdk/python，
         # 所以这里先真正装一遍，顺便验证打包元数据没坏。
         run: |
@@ -277,8 +311,10 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - name: Lint and format check
+        if: ${{ !cancelled() }}
         run: npx biome ci . --diagnostic-level=error
       - name: Test with coverage
+        if: ${{ !cancelled() }}
         run: npm test -- --coverage
       - uses: actions/upload-artifact@v4
         if: always()
@@ -286,7 +322,9 @@ jobs:
           name: frontend-coverage-summary
           path: frontend/coverage/coverage-summary.json
       - run: npm run build
+        if: ${{ !cancelled() }}
       - run: npm run ui:verify
+        if: ${{ !cancelled() }}
 
   harness:
     runs-on: ubuntu-latest
@@ -301,12 +339,16 @@ jobs:
           cache: pip
           cache-dependency-path: packages/harness/pyproject.toml
       - name: Install package test dependencies
-        run: pip install -e ".[test]"
+        # ruff 钉版本，理由同 quality-gates job：版本漂移会让同一份代码
+        # 在不同机器上得到不同的 lint 结论。
+        run: pip install -e ".[test]" ruff==0.12.3
       - name: Lint and type check
+        if: ${{ !cancelled() }}
         run: |
           ruff check .
           mypy
       - name: Test
+        if: ${{ !cancelled() }}
         run: pytest
 
   workflow-dsl:
@@ -322,12 +364,16 @@ jobs:
           cache: pip
           cache-dependency-path: packages/workflow-dsl/pyproject.toml
       - name: Install package test dependencies
-        run: pip install -e ".[test]"
+        # ruff 钉版本，理由同 quality-gates job：版本漂移会让同一份代码
+        # 在不同机器上得到不同的 lint 结论。
+        run: pip install -e ".[test]" ruff==0.12.3
       - name: Lint and type check
+        if: ${{ !cancelled() }}
         run: |
           ruff check .
           mypy
       - name: Test
+        if: ${{ !cancelled() }}
         run: pytest
 
   sqlite-write-queue:
@@ -354,10 +400,16 @@ jobs:
           cache: pip
           cache-dependency-path: packages/quality-gates/pyproject.toml
       - name: Install package test dependencies
-        run: pip install -e "packages/quality-gates[test]"
+        # ruff 必须钉版本：这个仓库里同时存在多套 ruff 配置（backend 钉 0.12.3、
+        # 各包用 >=0.6 浮动），版本一变默认规则集就变（0.17 起默认启用
+        # RUF100 / EXE001），于是同一份代码「本地绿、CI 红」。
+        # 与 backend/requirements/dev.txt 保持同一个版本。
+        run: pip install -e ".[test]" ruff==0.12.3
       - name: Lint package and compatibility entrypoint
+        if: ${{ !cancelled() }}
         run: ruff check packages/quality-gates scripts/check_all.py
       - name: Test package
+        if: ${{ !cancelled() }}
         run: pytest packages/quality-gates/tests
 
   dependency-audit:

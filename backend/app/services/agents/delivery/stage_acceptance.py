@@ -74,6 +74,14 @@ def collect_evidence(ctx: RunContext, *, stage: dict[str, Any]) -> dict[str, Any
     paths = ctx.data.get("artifact_paths", {})
     evidence["verified_paths"] = [paths[key] for key in evidence["verified_files"] if key in paths]
     evidence["file_paths"] = {key: paths[key] for key in evidence["verified_files"] if key in paths}
+    # 本轮写进授权工作区的文件同样算落地证据：普通 Agent 走的是
+    # local_directory.create，它不产生 ToolArtifact。没有这条，阶段验收里
+    # 「X exists」永远缺证据，补跑几轮后运行被判成未交付。
+    for name, item in (delivery.get("written_files") or {}).items():
+        path = str(item.get("path") or name)
+        key = str(item.get("call_id") or name)
+        evidence["file_paths"][key] = path
+        evidence["verified_paths"].extend([path, name])
     for path, call_id in verified_readbacks(delivery).items():
         evidence["file_paths"][call_id] = path
         evidence["verified_paths"].append(path)
