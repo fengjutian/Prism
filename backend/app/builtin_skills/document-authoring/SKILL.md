@@ -120,6 +120,8 @@ python3 /workspace/append.py
 
 - word.create_report 的 title 是文档标题，report_type 可选 official（公文）、technical（技术方案）、bid（投标书）、contract（合同）、research（研究报告）。先向用户核对合同主体、金额等关键事实，不补造条款。
 - word.write_chapter 使用上版 artifact_id、从 1 开始的 chapter_number、chapter_title 和 chapter_body。正文按换行分段，二三级标题以 ## 或 ### 开头。填写模板空位后可以顺序追加章节。保存每次返回的产物 ID 作为断点，跨会话用用户提供的最新稿恢复。不要覆盖已完成章节。
+- 技术方案、投标书和研究报告通过 word.create_report 自动生成封面和一级目录。每次写章会同步章名。无需再次插入目录。交付前预览并核对目录页码，必要时在 Word 中更新整个目录。公文和合同默认不加封面。
+- 图文报告先在目标位置独立写一段 {{picture:图 1 系统架构}}，再按顺序调用 word.picture，每次使用最新文档和一张已授权的配图。工具替换第一个图片占位符，保留冒号后的文字作为题注。没有占位符时图片追加到文末。缺图时说明原因，不交付带占位符的定稿。
 - word.report_status 读取章名、缺口和续写序号。逐章核对上一章结尾、术语和指标，找出相同标签下数值不一致的原因，不自动统一不同期间的数据。长文每次只生成当前章节，保留完整大纲，最后逐项核对总章数、图表和引用。
 - word.reference_style 的 artifact_id 为目标稿，baseline_artifact_id 为参考样稿。复制样式后检查封面、一级至三级标题和正文，保留当前稿文字和局部强调。word.finalize 返回 validation 中的前后检查结果，若已回退或仍有疑点，需要人工核对，不能声称全部已修复。
 

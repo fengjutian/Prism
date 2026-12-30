@@ -14,7 +14,7 @@ from docx.shared import Mm
 from docx.table import Table
 
 from prism_tools.engines.local import local_office, word_blocks
-from prism_tools.engines.pro import word_quality
+from prism_tools.engines.pro import word_front, word_quality
 
 TEMPLATES = {
     "official": ("default", "仿宋", 16, ("主送单位", "事项与依据", "执行要求", "落款与日期")),
@@ -38,13 +38,15 @@ def _create(args):
     section = doc.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
     word_quality.apply_theme(doc, {"theme": theme, "family": font, "points": size, "margin": 25})
-    doc.add_heading(args["title"], level=0)
+    title = doc.add_heading(args["title"], level=0)
+    word_front.report_cover(doc, title, args["report_type"])
     for index, heading in enumerate(headings, 1):
         doc.add_heading(heading, level=1)
         doc.add_paragraph(f"{{{{chapter_{index}}}}}")
     field = OxmlElement("w:fldSimple")
     field.set(qn("w:instr"), "PAGE")
     section.footer.paragraphs[0]._p.append(field)
+    word_front.refresh_contents(doc)
     return doc
 
 
@@ -79,6 +81,7 @@ def _write(doc, args):
         anchor = doc.add_paragraph()
     word_blocks.write_blocks(doc, body, anchor=anchor)
     anchor._p.getparent().remove(anchor._p)
+    word_front.refresh_contents(doc)
 
 
 def _status(doc):
@@ -204,6 +207,12 @@ def _finalize(doc, original):
             p.paragraph_format.keep_with_next = True
             p.paragraph_format.keep_together = True
             changes["headings"] += 1
+        elif p.style and p.style.style_id == "Caption" and p._p.getprevious() is not None:
+            previous = p._p.getprevious()
+            if previous.tag == qn("w:p") and previous.xpath(".//w:drawing"):
+                previous.get_or_add_pPr().get_or_add_keepNext().val = True
+                p.paragraph_format.keep_together = True
+                changes["captions"] += 1
     widths = [
         s.page_width - s.left_margin - s.right_margin
         for s in doc.sections

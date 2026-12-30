@@ -190,6 +190,7 @@ def publish(op, args, body):
         return {
             "page_count": len(pages),
             "flagged_pages": len(findings),
+            "unflagged_page_percent": round(100 * (len(pages) - len(findings)) / len(pages), 1),
             "findings": findings[:100],
             "truncated": len(findings) > 100,
         }

@@ -15,7 +15,7 @@ from pptx.util import Mm as SlideMm
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.deck import slide_design
 from prism_tools.engines.local import local_office, local_zip
-from prism_tools.engines.pro import word_quality, word_reports
+from prism_tools.engines.pro import word_front, word_quality, word_reports
 
 
 def _field(p, code):
@@ -78,6 +78,8 @@ def word(op, a, data):
                 raise ValueError
         return "zip", local_zip._pack(files)[0][1]
     if op == "toc":
+        if word_front.has_toc(doc):
+            return "docx", data[0]
         _field(
             paragraphs[0].insert_paragraph_before() if paragraphs else doc.add_paragraph(),
             r'TOC \o "1-3" \h \z \u',

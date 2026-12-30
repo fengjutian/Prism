@@ -5,9 +5,10 @@ import pytest
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.shared import Pt
+from PIL import Image
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.local import local_office
-from prism_tools.engines.pro import word_quality, word_reports
+from prism_tools.engines.pro import pro_documents, word_front, word_quality, word_reports
 
 TABLE = "| 指标及统计口径 | 数量 |\n| --- | ---: |\n| 甲\\|乙 | 123 |"
 SOURCE = (
@@ -78,3 +79,60 @@ def test_layout_check_detects_literal_headings():
     assert "possible_markdown_residue" in result["findings"][0]["issues"]
     fixed = local_office.word("create", {"title": "Report", "text": "## Heading\nExample"}, None)[1]
     assert word_quality.publish("layout_check", {}, fixed)["flagged_pages"] == 0
+
+
+@pytest.mark.parametrize("kind", ["technical", "bid", "research", "contract", "official"])
+def test_report_cover(kind):
+    doc = word_reports._create({"title": "项目评审", "report_type": kind})
+    assert doc.paragraphs[0].text == "项目评审"
+    if kind in {"contract", "official"}:
+        assert not word_front.has_toc(doc)
+        return
+    assert doc.sections[0].different_first_page_header_footer
+    word_reports._write(doc, {"chapter_title": "新版标题", "chapter_number": 1, "chapter_body": "正文"})
+    p = next(p for p in doc.paragraphs if p.style.name == "Prism Contents")
+    assert "新版标题" in p.text
+    assert len(doc.element.xpath(".//w:bookmarkStart")) == len(word_reports.TEMPLATES[kind][3])
+    data = local_office._save(doc, "docx")[1]
+    assert pro_documents.word("toc", {}, [data])[1] == data
+    assert word_front.has_toc(Document(BytesIO(data)))
+
+
+def test_figure_anchor_and_caption():
+    doc = Document()
+    doc.add_paragraph("{{picture:图 1 业务流程}}")
+    doc.add_paragraph("下一节")
+    doc.add_paragraph("{{picture}}")
+    buf = BytesIO()
+    Image.new("RGB", (100, 400), "white").save(buf, "PNG")
+    data = local_office._save(doc, "docx")[1]
+    result = advanced_office.word("picture", {}, [data, buf.getvalue()])[1]
+    out = Document(BytesIO(result))
+    assert [p.text for p in out.paragraphs] == ["", "图 1 业务流程", "下一节", "{{picture}}"]
+    assert out.paragraphs[0].paragraph_format.keep_with_next
+    assert out.paragraphs[1].style.name == "Caption"
+    shape = out.inline_shapes[0]
+    assert shape.height == pytest.approx(4 * shape.width, abs=4)
+    assert shape.height.inches <= 8.01
+    assert shape._inline.docPr.get("descr") == "图 1 业务流程"
+
+
+@pytest.mark.skipif(not shutil.which("soffice") or not word_quality.advanced_media.pymupdf, reason="No renderer")
+def test_pdf_contents_pages():
+    doc = word_reports._create({"title": "Annual review", "report_type": "technical"})
+    for i in range(1, 6):
+        word_reports._write(
+            doc, {"chapter_number": i, "chapter_title": f"Section {i}", "chapter_body": "Body text"}
+        )
+    for p in doc.paragraphs:
+        if p.style.name == "Heading 1":
+            p.paragraph_format.page_break_before = True
+    source = local_office._save(doc, "docx")[1]
+    pdf = word_quality.publish("export_pdf", {}, source)[1]
+    with word_quality.advanced_media.pymupdf.open(stream=pdf, filetype="pdf") as pages:
+        assert len(pages) == 7
+        contents = "".join(pages[1].get_text().replace(".", "").split())
+        for i in range(1, 6):
+            assert f"Section{i}{i + 2}" in contents
+            assert f"Section{i}" in "".join(pages[i + 1].get_text().split())
+    assert word_front.has_toc(Document(BytesIO(source)))

@@ -13,7 +13,8 @@ from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
 from docx import Document
-from docx.shared import Inches
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.shared import Inches, Pt
 from openpyxl import load_workbook
 from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.styles import Font, PatternFill
@@ -24,6 +25,7 @@ from pptx.util import Mm
 from pypdf import PdfReader
 
 from prism_tools.engines.local import local_office, local_visual, local_zip, word_blocks
+from prism_tools.engines.pro import word_front
 
 
 def _diff(left, right):
@@ -100,6 +102,39 @@ def _image(body):
     return buf
 
 
+def _place_figure(doc, image):
+    caption = ""
+    for p in doc.paragraphs:
+        marker = re.fullmatch(r"\{\{picture(?:[:：]([^{}\n]{1,90}))?\}\}", p.text.strip())
+        if marker and not p._p.xpath("./*[not(self::w:pPr or self::w:r)] | .//w:drawing | .//w:fldChar"):
+            caption = (marker[1] or "").strip()
+            p.clear()
+            break
+    else:
+        p = doc.add_paragraph()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.first_line_indent = Pt(0)
+    p.paragraph_format.line_spacing = 1.0
+    shape = p.add_run().add_picture(image)
+    limits = [(Inches(6.3), Inches(8))]
+    for s in doc.sections:
+        if s.page_width and s.page_height:
+            limits.append((s.page_width - (s.left_margin or 0) - (s.right_margin or 0),
+                           s.page_height - (s.top_margin or 0) - (s.bottom_margin or 0) - Inches(0.8)))
+    scale = min(min(w / shape.width, h / shape.height) for w, h in limits)
+    if scale <= 0:
+        raise ValueError
+    shape.width, shape.height = round(shape.width * scale), round(shape.height * scale)
+    if caption:
+        shape._inline.docPr.set("descr", caption)
+        p.paragraph_format.keep_with_next = True
+        note = doc.add_paragraph(caption, style="Caption" if "Caption" in doc.styles else None)
+        note.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        note.paragraph_format.keep_with_next = False
+        note.paragraph_format.keep_together = True
+        p._p.addnext(note._p)
+
+
 def word(op, a, inputs):
     doc = Document(local_office._source(inputs[0]))
     if op == "headings":
@@ -125,7 +160,7 @@ def word(op, a, inputs):
             section.header.paragraphs[0].text = a["header"]
             section.footer.paragraphs[0].text = a["footer"]
     elif op == "picture":
-        doc.add_picture(_image(inputs[1]), width=Inches(4))
+        _place_figure(doc, _image(inputs[1]))
     else:
         raise ValueError
     return local_office._save(doc, "docx")
@@ -237,12 +272,15 @@ def ppt(op, a, inputs):
 
 
 def _office_pdf(ext, body):
+    has_contents = False
     with ZipFile(local_office._source(body)) as archive:
         for key in archive.namelist():
             if any(x in key.lower() for x in ("embeddings/", "externallinks/", "connections.xml", "activex/")):
                 raise ValueError
             if key.endswith((".rels", ".xml")):
                 raw = archive.read(key).replace(b"\0", b"").lower()
+                if ext == ".docx" and key == "word/document.xml":
+                    has_contents = b"pageref prismchapter" in raw
                 if any(
                     tag in raw
                     for tag in (
@@ -255,6 +293,10 @@ def _office_pdf(ext, body):
                     )
                 ):
                     raise ValueError
+    if has_contents:
+        doc = Document(local_office._source(body))
+        if word_front.prepare_pdf(doc):
+            body = local_office._save(doc, "docx")[1]
     program = shutil.which("soffice")
     if not program:
         raise FileNotFoundError
