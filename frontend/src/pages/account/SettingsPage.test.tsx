@@ -151,6 +151,19 @@ describe("设置页的左侧目录", () => {
       expect(host.innerHTML).toContain('value="solarized-light"');
       expect(host.innerHTML).toContain('value="catppuccin-mocha"');
       expect(host.innerHTML).toContain('value="colorblind-safe"');
+      expect(host.querySelectorAll(".prism-palette")).toHaveLength(22);
+      const midnight = host.querySelector<HTMLElement>('.prism-palette[data-theme="midnight"]');
+      await act(async () => midnight?.click());
+      expect(document.documentElement.dataset.theme).toBe("midnight");
+      expect(localStorage.getItem("agent-platform.theme")).toBe("midnight");
+      expect(host.querySelector(".theme-canvas strong")?.textContent).toBe("深黑蓝");
+      const radio = host.querySelector<HTMLElement>('.theme-choice [role="radio"][data-checked]');
+      expect(radio).toBeTruthy();
+      await act(async () => {
+        radio?.focus();
+        radio?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+      });
+      expect(document.documentElement.dataset.theme).toBe("graphite");
     } finally {
       await act(async () => root.unmount());
       host.remove();

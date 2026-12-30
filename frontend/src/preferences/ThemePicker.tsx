@@ -40,22 +40,32 @@ export function ThemePicker() {
     {label: t("浅色主题"), Icon: Sun, options: lightThemes},
     {label: t("深色主题"), Icon: Moon, options: darkThemes},
   ];
-  const selected = [...lightThemes, ...darkThemes].find(option => option.value === theme);
+  const selected = [...lightThemes, ...darkThemes].find((option) => option.value === theme);
   return (
     <div className="theme-picker">
-      <RadioGroup className="theme-choices" aria-label={t("主题")} value={theme}
-        onValueChange={value => {
+      <RadioGroup
+        className="theme-choices"
+        aria-label={t("主题")}
+        value={theme}
+        onValueChange={(value) => {
           const next = parseTheme(value);
           if (next) setTheme(next);
-        }}>
+        }}
+      >
         <label className="theme-auto">
           <Monitor size={19} aria-hidden="true" />
-          <span>{t("跟随系统")}<small>{t("根据系统设置自动切换浅色或深色。")}</small></span>
+          <span>
+            {t("跟随系统")}
+            <small>{t("根据系统设置自动切换浅色或深色。")}</small>
+          </span>
           <RadioGroupItem value="system" />
         </label>
         {groups.map(({label, Icon, options}) => (
           <section key={label}>
-            <h3><Icon size={15} aria-hidden="true" />{label}</h3>
+            <h3>
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </h3>
             <div className="theme-row">
               {options.map(({value, label}) => (
                 <label key={value} className="theme-choice" title={label}>
@@ -71,13 +81,26 @@ export function ThemePicker() {
         ))}
       </RadioGroup>
       <div className="theme-preview" aria-hidden="true">
-        <div className="theme-bar"><i/><i/><i/><strong>Prism</strong></div>
+        <div className="theme-bar">
+          <i />
+          <i />
+          <i />
+          <strong>Prism</strong>
+        </div>
         <div className="theme-workspace">
-          <div className="theme-rail"><b/><b/><b/><b/></div>
+          <div className="theme-rail">
+            <b />
+            <b />
+            <b />
+            <b />
+          </div>
           <div className="theme-canvas">
             <strong>{selected?.label ?? t("跟随系统")}</strong>
-            <b/><b/>
-            <span><Check size={14}/></span>
+            <b />
+            <b />
+            <span>
+              <Check size={14} />
+            </span>
           </div>
         </div>
       </div>

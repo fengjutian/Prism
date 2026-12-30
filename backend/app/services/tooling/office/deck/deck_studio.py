@@ -9,11 +9,11 @@ from prism_tools.deck_catalog import STUDIO
 from prism_tools.deck_catalog import TOOLS as CONTRACTS
 
 from app.services.tooling.office.deck import (
-    deck_ir,
     deck_catalog,
     deck_composition,
     deck_direction,
     deck_intent,
+    deck_ir,
     deck_planner,
     deck_visuals,
 )
@@ -249,7 +249,10 @@ def paginate(args, *, adaptive=False):
     result = deepcopy(args)
     out = []
     for spec in result["slides"]:
-        if any(k in spec for k in ("elements", "visual", "layout","table","type")) or spec.get("design") == "cover":
+        if (
+            any(k in spec for k in ("elements", "visual", "layout", "table", "type"))
+            or spec.get("design") == "cover"
+        ):
             out.append(spec)
             continue
         groups = []
@@ -295,6 +298,6 @@ def paginate(args, *, adaptive=False):
 
 
 def candidates(spec):
-    if any(k in spec for k in ("layout", "visual", "elements","table","type")) or spec.get("design") == "cover":
+    if any(k in spec for k in ("layout", "visual", "elements", "table", "type")) or spec.get("design") == "cover":
         return []
     return deck_planner.ranked(spec)

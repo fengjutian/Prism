@@ -14,6 +14,10 @@ Use area, stacked, radar, doughnut, combo, waterfall, scatter or bubble visuals 
 
 ## Creating a deck
 
+Choose a scenario such as enterprise_training or executive_report. Set audience and duration_minutes. Supply title, text and notes per slide. For an exact page count set auto_split=false and move explanations into notes. Respect supplied templates and branding.
+
+For type=data_insight supply data as records with a category first and numeric columns next. Use unit, emphasis (category) and message (finding). For type=table use table.columns, table.rows and one-based table.highlight_rows. Use one body structure per slide. For email, chat, ticket, report, approval, kpi, swimlane and org_chart use one item per line of text, up to six. For decision supply three lines for the condition, acceptance and rejection. Use only fields declared by the tool.
+
 Use only fields offered in this turn. If supported, use data (a label-to-number object) and conclusion for charts, or steps (an array of strings) for flows. Never mix these with blocks, visual or elements. Ignore advanced examples when those fields are absent. Batching is automatic. On a corrected submission keep all unaffected slides, the cover title and global options unchanged for checkpoint reuse.
 
 - Follow the supplied outline. If planning is needed, call ppt.storyboard at most once. For a typical six-slide deck, aim for 3–5 calls or fewer without skipping required checks.

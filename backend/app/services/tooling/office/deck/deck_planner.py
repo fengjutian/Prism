@@ -80,7 +80,7 @@ def plan(args, *, outline=False):
     theme, direction = deck_direction.guidance(args, theme)
     for index, raw in enumerate(args["slides"]):
         slide = dict(raw)
-        fixed = next((key for key in ("elements", "visual", "layout","table") if key in slide), None)
+        fixed = next((key for key in ("elements", "visual", "layout", "table") if key in slide), None)
         if not fixed and "design" not in slide:
             fixed = slide.get("type")
         design = slide.get("design", "auto")

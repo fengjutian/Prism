@@ -12,6 +12,10 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 新建 PPT 的调用顺序
 
+按实际用途选择 scenario（企业内训 enterprise_training、管理汇报 executive_report），用 audience 写明听众，duration_minutes 填总分钟数。逐页写 title、text 和 notes。用户指定页数时设 auto_split=false，先压缩内容并把解释放入讲稿。用户指定模板和品牌优先。
+
+数据页可用 type=data_insight，data 传同列记录数组，首列为类别，后续列为数值，另填 unit、emphasis（重点类别）、message（结论）。原生表格用 type=table 和 table.columns、table.rows、table.highlight_rows（从 1 起算）。单页只用一种正文结构。业务演练可选 email、chat、ticket、report、approval、kpi、swimlane、org_chart，text 每行一项，最多六项。decision 按条件、通过、拒绝写三行。工具未声明的字段不要传。
+
 先看本轮实际提供的字段。支持简化参数时，图表页直接用 {"title":"抽检结果","data":{"通过":102,"退款错误":12,"遗漏":6},"conclusion":"120 条中 102 条通过，通过率 85%","notes":"说明样本范围"}，流程页用 steps 字符串数组。data 和 steps 二选一，均不与 blocks、visual、elements 同传。简化接口未提供坐标时，忽略后文的高级结构示例。系统按批处理并复用断点，修正失败页时保持其余页、标题和全局设置不变，一次提交全稿。
 
 1. 读清用户的页数、时长、受众和素材。已有逐页要求时直接在内部规划，缺少结构时最多调用一次 ppt.storyboard。固定页数传 auto_split=false。普通 6 页稿以 3～5 次工具调用为参考，能更少就更少，必要的素材读取和验收不可省略。

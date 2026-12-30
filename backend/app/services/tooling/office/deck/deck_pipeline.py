@@ -27,18 +27,18 @@ from app.services.tooling.office.deck import (
     deck_batches,
     deck_canvas,
     deck_catalog,
+    deck_components,
     deck_composition,
     deck_delivery,
     deck_design,
     deck_intelligence,
+    deck_ir,
     deck_planner,
     deck_professional,
     deck_review,
-    deck_components,
-    deck_ir,
     deck_standards,
-    deck_tables,
     deck_studio,
+    deck_tables,
     deck_visuals,
 )
 from app.services.tooling.office.deck.deck_preview import preview_copy
@@ -318,7 +318,7 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
 def structured_slides(args):
     if "visual_plan" in args:
         return args
-    if any(set(s) & {"type","table","message","data","steps","conclusion"} for s in args["slides"]):
+    if any(set(s) & {"type", "table", "message", "data", "steps", "conclusion"} for s in args["slides"]):
         args = deck_studio.normalize_diagrams(args)
     args = deck_tables.paginate(deck_ir.prepare(args))
     prepared = deck_studio.paginate(_upgrade_outline(deck_professional.edit_copy(args)), adaptive=True)
