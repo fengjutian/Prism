@@ -415,6 +415,21 @@
     border-color 150ms,
     background-color 150ms;
 }
+.run-attachment[data-delivery="final"],
+.run-attachment[data-delivery="draft"]:first-child,
+.run-attachments > [aria-expanded] {
+  grid-column: 1 / -1;
+}
+.run-attachment[data-delivery="final"] {
+  border-color: color-mix(in srgb, #15935f 40%, var(--line));
+}
+.run-attachment[data-delivery="final"] .run-attachment-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.run-attachment .ui-tag {
+  flex: none;
+}
 .run-attachment:is(:hover, :focus-within) {
   border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
   background: color-mix(in srgb, var(--accent-soft) 25%, var(--surface));

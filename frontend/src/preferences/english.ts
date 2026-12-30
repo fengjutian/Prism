@@ -3433,6 +3433,10 @@ export const english = new Map<string, string>([
   ["工具不存在", "Tool not found"],
   ["执行失败", "Execution failed"],
   ["收起中间版本", "Collapse earlier versions"],
+  ["正式版", "Final"],
+  ["草稿", "Draft"],
+  ["测试稿", "Test copy"],
+  ["预览图", "Preview"],
   ["查看中间版本（{0}）", "Show earlier versions ({0})"],
   [
     "PPT 预览失败，请检查下载权限、文件或 LibreOffice。",

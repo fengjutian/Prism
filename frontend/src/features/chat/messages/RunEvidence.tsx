@@ -1,9 +1,11 @@
-import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal} from "@prism/ui";
+import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal, Tag} from "@prism/ui";
 import {Download, Eye, File, FileCode2, FileImage, FileText, Workflow} from "lucide-react";
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
+
+import {runDeliverables} from "./runDeliverables";
 
 type Timing = {model?: number; tools: number; retries: string[]};
 
@@ -193,44 +195,33 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   const [preview, setPreview] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
-  const files = new Map<string, string>();
-  for (const {status, result} of results) {
-    if (status !== "succeeded" || !result || typeof result !== "object") continue;
-    const {artifact_id: id, filename} = result as Record<string, unknown>;
-    if (typeof id === "string" && id && typeof filename === "string" && filename) files.set(id, filename);
-  }
-  if (!files.size) return null;
-  const previous = new Set<string>();
-  const latest = new Map<string, string>();
-  for (const [id, filename] of files) {
-    if (!/\.pptx$/i.test(filename)) continue;
-    const key = filename.toLowerCase();
-    const older = latest.get(key);
-    if (older) previous.add(older);
-    latest.set(key, id);
-  }
-  for (const {result, status} of results) {
-    if (status !== "succeeded" || !result || typeof result !== "object") continue;
-    const {artifact_id, source_artifact_id} = result as Record<string, unknown>;
-    if (
-      typeof source_artifact_id === "string" &&
-      files.has(source_artifact_id) &&
-      typeof artifact_id === "string" &&
-      files.has(artifact_id)
-    )
-      previous.add(source_artifact_id);
-  }
+  const files = runDeliverables(results);
+  if (!files.length) return null;
+  const previous = files.filter((file) => file.hidden);
+  const labels = {
+    final: t("正式版"),
+    draft: t("草稿"),
+    test: t("测试稿"),
+    preview: t("预览图"),
+    previous: t("历史版本"),
+    file: "",
+  };
   return (
     <div className="run-attachments">
-      {Array.from(files, ([id, filename]) => {
-        if (!expanded && previous.has(id)) return null;
+      {files.map(({id, filename, role, hidden}) => {
+        if (!expanded && hidden) return null;
         const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
         const Icon = fileIcons.get(extension) ?? File;
         return (
-          <div key={id} className="run-attachment" role="group" aria-label={filename}>
+          <div key={id} className="run-attachment" data-delivery={role} role="group" aria-label={filename}>
             <span className="run-attachment-icon" data-format={extension} aria-hidden="true">
               <Icon size={20} strokeWidth={1.7} />
             </span>
+            {role !== "file" && (
+              <Tag color={role === "final" ? "success" : role === "draft" ? "warning" : "default"}>
+                {labels[role]}
+              </Tag>
+            )}
             <span className="run-attachment-name" title={filename}>
               {filename}
             </span>
@@ -256,9 +247,9 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
           </div>
         );
       })}
-      {previous.size > 0 && (
+      {previous.length > 0 && (
         <Button size="small" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? t("收起中间版本") : t("查看中间版本（{0}）", previous.size)}
+          {expanded ? t("收起中间版本") : t("查看中间版本（{0}）", previous.length)}
         </Button>
       )}
       {failed && <span role="alert">{t("文件下载失败，请稍后重试。")}</span>}

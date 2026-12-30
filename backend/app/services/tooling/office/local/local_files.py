@@ -183,6 +183,8 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         timeout = min(600, 85 + 30 * (len(args["slides"]) // 6)) if name == "ppt.create_deck" else 85
         result = await asyncio.wait_for(task, timeout=timeout)
         if isinstance(result, dict):
+            if name in {"ppt.validate", "ppt.finalize"} and args.get("path", "").startswith("artifact:"):
+                result["validated_artifact_id"] = args["path"].removeprefix("artifact:").partition(".")[0]
             return result
         ext, body, *metadata = result
         if name in {"ppt.create_deck", "ppt.create", "ppt.regenerate_slide"}:
@@ -236,7 +238,8 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         stem = name.replace(".", "-")
         if ext == "pptx":
             stem = deck_delivery.topic(body, stem)
-            stem += datetime.now().strftime("_%Y-%m-%d_%H%M")
+            label = deck_delivery.delivery_label(stem, metadata[0] if metadata else {})
+            stem = stem.removesuffix("_测试稿") + f"_{label}" + datetime.now().strftime("_%Y-%m-%d_%H%M%S")
         filename = f"{stem}.{ext}"
         source = Path(folder) / filename
         source.write_bytes(body)

@@ -35,8 +35,23 @@ def topic(body, fallback):
     text = unicodedata.normalize("NFC", text)
     text = re.sub(r'[<>:"/\\|?*\x00-\x1f\u202a-\u202e\u2066-\u2069]+', " ", text)
     text = re.sub(r"\s+", " ", text).strip(" .")
-    text = re.sub(r"(?:\.pptx|_\d{4}-\d\d-\d\d_\d{4})+$", "", text, flags=re.I)
+    text = re.sub(r"(?:\.pptx|_\d{4}-\d\d-\d\d_\d{4}(?:\d{2})?|_正式版|_草稿)+$", "", text, flags=re.I)
     return text[:48].rstrip(" .") or fallback
+
+
+def delivery_label(stem, report):
+    if re.search(r"(?:^|[ _-])(?:test|probe)(?:$|[ _-])|测试稿|测试版|测试$", stem, re.I):
+        return "测试稿"
+    if (
+        report.get("passed") is True
+        and report.get("delivery_status") == "ready"
+        and not report.get("revision_pages")
+        and not report.get("errors")
+        and report.get("technical_passed") is not False
+        and report.get("visual_passed") is not False
+    ):
+        return "正式版"
+    return "草稿"
 
 
 def batches(count):
