@@ -119,10 +119,10 @@ export function RunLogsPanel({initialId, heading = false}: {initialId: string; h
       </div>
 
       <div className="run-log-list-header" aria-hidden="true">
-        <span>{t("时间")}</span>
+        <span>{t("序号")}</span>
         <span>{t("事件")}</span>
         <span>{t("运行 ID")}</span>
-        <span>{t("序号")}</span>
+        <span>{t("时间")}</span>
       </div>
       {loading ? (
         <div className="run-log-loading">
@@ -137,14 +137,14 @@ export function RunLogsPanel({initialId, heading = false}: {initialId: string; h
               aria-haspopup="dialog"
               onClick={() => setSelected(event)}
             >
-              <time>{time(event.created_at, language)}</time>
+              <span className="run-log-seq">
+                #{event.seq} <ChevronRight size={14} aria-hidden="true" />
+              </span>
               <Tag color={eventTone(event.type)} bordered={false}>
                 {event.type}
               </Tag>
               <code title={event.run_id}>{shortRunId(event.run_id)}</code>
-              <span className="run-log-seq">
-                #{event.seq} <ChevronRight size={14} aria-hidden="true" />
-              </span>
+              <time>{time(event.created_at, language)}</time>
             </UnstyledButton>
           ))}
         </div>
@@ -184,19 +184,19 @@ export function RunLogsPanel({initialId, heading = false}: {initialId: string; h
         {selected && (
           <>
             <dl className="run-log-details">
+              <dt>{t("序号")}</dt>
+              <dd>#{selected.seq}</dd>
               <dt>{t("事件类型")}</dt>
               <dd>
                 <Tag color={eventTone(selected.type)}>{selected.type}</Tag>
               </dd>
-              <dt>{t("时间")}</dt>
-              <dd>
-                <time dateTime={selected.created_at}>{time(selected.created_at, language)}</time>
-              </dd>
-              <dt>{t("序号")}</dt>
-              <dd>#{selected.seq}</dd>
               <dt>{t("运行 ID")}</dt>
               <dd>
                 <code>{selected.run_id}</code>
+              </dd>
+              <dt>{t("时间")}</dt>
+              <dd>
+                <time dateTime={selected.created_at}>{time(selected.created_at, language)}</time>
               </dd>
               <dt>{t("事件 ID")}</dt>
               <dd>

@@ -105,6 +105,39 @@ def _chart_number(value):
     return number if math.isfinite(number) else value
 
 
+def _normalize_canvas(slide, elements):
+    if not isinstance(elements, list) or not elements:
+        return
+    slide.setdefault("text", "")
+    if slide.get("design") == "metrics":
+        slide["design"] = "auto"
+    for element in elements:
+        box = element.get("box") if isinstance(element, dict) else None
+        if not isinstance(box, list) or len(box) != 4 or not all(
+            type(v) in (int, float) and 0 <= v <= 1 for v in box
+        ):
+            return
+        x, y, w, h = box
+        bottom = y + h
+        if 0.18 <= y < 0.20 and bottom >= 0.22:
+            box[1] = 0.20
+            box[3] = round(bottom - box[1], 8)
+        if 0.94 < bottom <= 0.960001 and box[1] <= 0.92:
+            box[3] = round(0.94 - box[1], 8)
+    # Place a separate visual only in a clear band, preserving every text box.
+    if not isinstance(slide.get("visual"), dict) or not all(e.get("kind") == "text" for e in elements):
+        return
+    top = min(e["box"][1] for e in elements)
+    right = max(e["box"][0] + e["box"][2] for e in elements)
+    if top >= 0.56:
+        bounds = [0.05, 0.21, 0.9, round(top - 0.24, 8)]
+    elif right <= 0.61:
+        bounds = [round(right + 0.02, 8), 0.22, round(0.95 - right, 8), 0.66]
+    else:
+        return
+    elements.append({"kind": "visual", "visual": slide.pop("visual"), "box": bounds})
+
+
 def normalize_diagrams(args):
     """Normalize model-serialized chart numbers and XML arrays before validation."""
     if not isinstance(args.get("slides"), list):
@@ -114,6 +147,9 @@ def normalize_diagrams(args):
         if not isinstance(slide, dict):
             continue
         elements = slide.get("elements")
+        if slide.get("visual") or slide.get("blocks"):
+            slide.setdefault("text", "")
+        _normalize_canvas(slide, elements)
         for item in [slide, *(elements if isinstance(elements, list) else [])]:
             visual = item.get("visual") if isinstance(item, dict) else None
             if not isinstance(visual, dict) or not isinstance(visual.get("kind"), str):

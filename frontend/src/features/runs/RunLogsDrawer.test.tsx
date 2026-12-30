@@ -32,6 +32,10 @@ it("在右侧抽屉中按运行 ID 展示日志", async () => {
       expect.objectContaining({runId: event.run_id, limit: 50, offset: 0}),
     );
     expect(drawer.querySelector(".run-log-row")?.textContent).toContain(event.type);
+    expect(Array.from(drawer.querySelectorAll(".run-log-list-header span"), (el) => el.textContent)).toEqual([
+      "序号", "事件", "运行 ID", "时间",
+    ]);
+    expect(drawer.querySelector(".run-log-row")?.firstElementChild?.textContent).toContain(`#${event.seq}`);
     await act(async () => drawer.querySelector<HTMLButtonElement>(".ui-drawer-close")!.click());
     expect(useUi.getState().runLogLookup).toBeNull();
     expect(document.querySelector(".run-logs-drawer")).toBeNull();

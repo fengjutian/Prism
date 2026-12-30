@@ -336,6 +336,7 @@ def _check_tool_markup(text: str) -> None:
             ErrorCode.MODEL_PROVIDER_ERROR,
             "模型将工具调用写入了正文，该调用未执行。请重新请求。",
             status_code=502,
+            details={"invalid_tool_markup": True},
         )
 
 
@@ -411,8 +412,8 @@ class OpenAICompatibleProvider(ModelProvider):
         # 但不是所有兼容服务都认这个字段，认不了的会直接 400。
         # 所以先带上试；万一因此被拒，去掉它再试一次（少一次往返，比报错强）。
         include_usage = settings.model_stream_include_usage
-        attempts = 2 if include_usage else 1
-        for attempt in range(attempts):
+        retried_markup = False
+        while True:
             request_payload = dict(payload)
             if include_usage:
                 request_payload["stream_options"] = {"include_usage": True}
@@ -424,9 +425,21 @@ class OpenAICompatibleProvider(ModelProvider):
                 ):
                     yield event
                 return
+            except AppError as exc:
+                if not adapted.tools or retried_markup or exc.details != {"invalid_tool_markup": True}:
+                    raise
+                retried_markup = True
+                payload["messages"] = [
+                    *request_messages,
+                    {
+                        "role": "user",
+                        "content": "Retry the pending step using native tool_calls only. "
+                        "Use only supplied tools. Never put tool markup in content.",
+                    },
+                ]
             except _UsageFieldRejected:
                 # 只在第一次（带了 stream_options）才退回；此时还没产出任何事件。
-                if attempt == 0 and include_usage:
+                if include_usage:
                     include_usage = False
                     logger.warning(
                         "model provider returned 400 with stream_options; retrying without it",
