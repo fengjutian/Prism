@@ -159,8 +159,8 @@ describe("设置页的左侧目录", () => {
       expect(host.querySelector(".theme-canvas strong")?.textContent).toBe("深黑蓝");
       const radio = host.querySelector<HTMLElement>('.theme-choice [role="radio"][data-checked]');
       expect(radio).toBeTruthy();
+      await act(async () => radio?.focus());
       await act(async () => {
-        radio?.focus();
         radio?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
       });
       expect(document.documentElement.dataset.theme).toBe("graphite");

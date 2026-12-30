@@ -406,6 +406,8 @@ def run(name, args, read):
         if name == "ppt.create_deck":
             deck = deck_batches.generate(deck, args, build)
         else:
+            if args.get("title"):
+                deck.core_properties.title = args["title"]
             for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
                 build(deck, slide, spec, index)
         if name == "ppt.create_deck":

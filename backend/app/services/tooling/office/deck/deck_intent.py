@@ -174,6 +174,13 @@ def preflight(slides):
             issues.append((page, "table", "required"))
         if kind in deck_ir.COMPONENTS and kind != "table" and set(keys) - {"blocks"}:
             issues.append((page, "type", "mutually_exclusive"))
+        if kind in deck_ir.COMPONENTS and kind != "table":
+            count = len(slide.get("blocks", [])) or sum(
+                bool(line.strip()) for line in slide.get("text", "").splitlines()
+            )
+            minimum, maximum = {"org_chart": (2, 6), "decision": (3, 3)}.get(kind, (1, 6))
+            if not minimum <= count <= maximum:
+                issues.append((page, "blocks" if "blocks" in slide else "text", "length_mismatch"))
         if kind in (*deck_ir.CHARTS, *deck_ir.GRAPHICS, "data_insight") and not set(keys) & {"visual", "elements"}:
             issues.append((page, "type", "missing_visual"))
         if len(keys) > 1:

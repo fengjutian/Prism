@@ -60,6 +60,7 @@ TABLE = {
     },
 }
 OPTIONS = {
+    "title": deck_catalog.string(200),
     "scenario": deck_catalog.choices(*TEMPLATES),
     "audience": deck_catalog.string(160),
     "duration_minutes": {"type": "integer", "minimum": 1, "maximum": 600},
@@ -93,9 +94,9 @@ def records(slide):
     if not all(isinstance(row, dict) and row.keys() == data[0].keys() for row in data):
         return
     if slide.get("type") == "table":
-        slide["table"] = {"columns": columns, "rows": [list(row[k] for k in columns) for row in data]}
+        slide["table"] = {"columns": columns, "rows": [[row[k] for k in columns] for row in data]}
     else:
-        if len(columns) < 2 or not all(isinstance(row[columns[0]], (str, int, float)) for row in data):
+        if len(columns) < 2 or not all(isinstance(row[columns[0]], str | int | float) for row in data):
             return
         slide["visual"] = {
             "kind": slide["type"] if slide.get("type") in CHARTS else "auto",
@@ -107,7 +108,7 @@ def records(slide):
 
 def normalize(slide):
     kind = slide.get("type")
-    if not isinstance(kind, (str, type(None))):
+    if not isinstance(kind, str | type(None)):
         return
     if "message" in slide and "conclusion" not in slide:
         slide["conclusion"] = slide.pop("message")

@@ -12,32 +12,32 @@ from app.services.tooling.office.local import local_catalog
 
 
 def sample():
-    args = dict(
-        title="团队培训",
-        scenario="enterprise_training",
-        duration_minutes=30,
-        slides=[
-            dict(title="业务培训", type="cover", text="第一个案例"),
-            dict(
-                title="季度营收",
-                type="data_insight",
-                message="三季度增长",
-                unit="万元",
-                emphasis="Q3",
-                data=[{"季度": "Q1", "营收": 80}, {"季度": "Q2", "营收": 92}, {"季度": "Q3", "营收": 105}],
-            ),
-            dict(
-                title="销售表格",
-                type="table",
-                table={
+    args = {
+        "title": "团队培训",
+        "scenario": "enterprise_training",
+        "duration_minutes": 30,
+        "slides": [
+            {"title": "业务培训", "type": "cover", "text": "第一个案例"},
+            {
+                "title": "季度营收",
+                "type": "data_insight",
+                "message": "三季度增长",
+                "unit": "万元",
+                "emphasis": "Q3",
+                "data": [{"季度": "Q1", "营收": 80}, {"季度": "Q2", "营收": 92}, {"季度": "Q3", "营收": 105}],
+            },
+            {
+                "title": "销售表格",
+                "type": "table",
+                "table": {
                     "columns": ["商品", "数量"],
                     "rows": [["商品" + str(i), i] for i in range(17)],
                     "highlight_rows": [10],
                 },
-            ),
+            },
         ]
-        + [dict(title=k, type=k, text="申请\n批准\n驳回") for k in deck_ir.COMPONENTS[:-1]],
-    )
+        + [{"title": k, "type": k, "text": "申请\n批准\n驳回"} for k in deck_ir.COMPONENTS[:-1]],
+    }
     return args
 
 
@@ -81,5 +81,5 @@ def test_native_table_limits():
     assert deck_intent.preflight([{"table": {"columns": ["A", "B"], "rows": [[1, 2, 3]]}}])
     assert len(deck_ir.TYPES) >= 40
     for scenario in deck_ir.TEMPLATES:
-        plan = deck_pipeline.structured_slides(dict(scenario=scenario, slides=[dict(title="A", text="B")]))
+        plan = deck_pipeline.structured_slides({"scenario": scenario, "slides": [{"title": "A", "text": "B"}]})
         assert plan["visual_plan"]["standards"]["page_numbers"]

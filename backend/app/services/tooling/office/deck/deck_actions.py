@@ -237,7 +237,7 @@ def _sheet(sources, lock, *, pdf_bytes=None):
 def run_design(name, args, read, lock, inspect):
     if name == "ppt.template_list":
         return {
-            "scenarios": {k: dict(style=s, theme=t, density=d) for k, (s, t, d) in deck_ir.TEMPLATES.items()},
+            "scenarios": {k: {"style": s, "theme": t, "density": d} for k, (s, t, d) in deck_ir.TEMPLATES.items()},
             "slide_types": list(deck_ir.TYPES),
             "standards": deck_standards.describe({}),
             "themes": {k: v.split() for k, v in catalog.THEMES.items()},
