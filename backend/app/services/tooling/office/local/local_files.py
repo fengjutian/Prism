@@ -25,7 +25,7 @@ from app.services.tooling import (
     workflow_review,
 )
 from app.services.tooling.office.advanced import advanced_catalog, advanced_local
-from app.services.tooling.office.deck import deck_advisor, deck_canvas, deck_direction, deck_pipeline, deck_studio
+from app.services.tooling.office.deck import deck_advisor, deck_canvas, deck_delivery, deck_direction, deck_pipeline, deck_studio
 from app.services.tooling.office.local import local_catalog, local_data, local_zip
 from app.services.tooling.office.pro import pro_catalog, pro_local
 from app.services.tooling.office.shared import document_inputs
@@ -131,11 +131,11 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         if name == "ppt.create_deck" and (
             args.get("variants", 1) > 1
             or args.get("independent")
-            or (automatic and shutil.which("soffice") and len(args["slides"]) <= 12)
+            or (automatic and shutil.which("soffice"))
         ):
             args = {
                 **args,
-                "variants": args.get("variants", 2),
+                "variants": args.get("variants", 3 if automatic else 2),
                 "auto_redesign": "variants" not in args,
                 "automatic": automatic,
             }
@@ -154,19 +154,17 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             task = deck_advisor.choose(args, generate, inspect, sheet, route)
         else:
             task = asyncio.to_thread(process, name, args, grant, sources=sources)
-        result = await asyncio.wait_for(task, timeout=85)
+        timeout = min(600, 85 + 30 * (len(args["slides"]) // 6)) if name == "ppt.create_deck" else 85
+        result = await asyncio.wait_for(task, timeout=timeout)
         if isinstance(result, dict):
             return result
         ext, body, *metadata = result
         if name == "ppt.create_deck":
             if not metadata:
-                status = (
-                    "disabled"
-                    if not automatic
-                    else ("page_limit" if len(args["slides"]) > 12 else "renderer_unavailable")
-                )
+                status = "disabled" if not automatic else "renderer_unavailable"
                 metadata.append({"review_status": status})
             metadata[0].setdefault("visual_plan", args["visual_plan"])
+            deck_delivery.gate(metadata[0], len(args["slides"]), require_visual=bool(args.get("independent")))
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:
@@ -189,6 +187,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
     with tempfile.TemporaryDirectory() as folder:
         stem = name.replace(".", "-")
         if ext == "pptx":
+            stem = deck_delivery.topic(body, stem)
             stem += datetime.now().strftime("_%Y-%m-%d_%H%M")
         filename = f"{stem}.{ext}"
         source = Path(folder) / filename

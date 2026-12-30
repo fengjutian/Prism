@@ -8,6 +8,8 @@ from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
 from prism_tools.engines.local import local_office
 
+from app.services.tooling.office.deck import deck_delivery
+
 WEIGHTS = {
     "composition": 20,
     "hierarchy": 15,
@@ -54,7 +56,7 @@ def review_request(body, pages, total):
         "pages": pages,
         "total_pages": total,
         "rubric": WEIGHTS,
-        "threshold": 85,
+        "threshold": deck_delivery.PASS_SCORE,
         "actions": ACTIONS,
         "status": "awaiting_vision",
     }
@@ -104,7 +106,7 @@ def final_gate(report, body, args):
     digest = hashlib.sha256(body).hexdigest()
     pages = [row["page"] for row in report["pages"]]
     reviews = review_scores(digest, pages, args)
-    pending = [n for n in pages if n not in reviews or reviews[n]["score"] < 85 or reviews[n]["action"] != "none"]
+    pending = [n for n in pages if n not in reviews or reviews[n]["score"] < deck_delivery.PASS_SCORE or reviews[n]["action"] != "none"]
     report.update(
         technical_passed=report["passed"],
         passed=report["passed"] and not pending,
@@ -113,6 +115,10 @@ def final_gate(report, body, args):
         agent_reviews=reviews,
         source_sha256=digest,
     )
+    if "rendered_pages" in report:
+        report.update(visual_score=min((r["score"] for r in reviews.values()), default=0),
+                      visual_passed=not pending)
+        deck_delivery.gate(report, len(pages), require_visual=True)
 
 
 def optimize(body, pages, args, inspect, repair):
@@ -134,7 +140,7 @@ def optimize(body, pages, args, inspect, repair):
             slide = deck.slides[n - 1]
             if _issues(row) or action == "align":
                 repair(deck, slide)
-            elif action not in ("emphasize_title", "fit") and row["score"] >= 85:
+            elif action not in ("emphasize_title", "fit") and row["score"] >= deck_delivery.PASS_SCORE:
                 continue
             _adjust(slide, action or "fit")
             selected.append(n)
@@ -169,7 +175,7 @@ def optimize(body, pages, args, inspect, repair):
     pending = sorted(
         n
         for n in pages
-        if n not in reviews or n in changed or reviews[n]["score"] < 85 or reviews[n]["action"] != "none"
+        if n not in reviews or n in changed or reviews[n]["score"] < deck_delivery.PASS_SCORE or reviews[n]["action"] != "none"
     )
     best.update(
         technical_passed=best["passed"],
@@ -181,4 +187,7 @@ def optimize(body, pages, args, inspect, repair):
         review_status="awaiting_vision" if pending else "agent_reported",
         passed=best["passed"] and not pending and len(pages) == len(best["pages"]),
     )
+    best["visual_passed"] = not pending and len(pages) == len(best["pages"])
+    if "rendered_pages" in best:
+        deck_delivery.gate(best, len(best["pages"]), require_visual=True)
     return "pptx", body, best

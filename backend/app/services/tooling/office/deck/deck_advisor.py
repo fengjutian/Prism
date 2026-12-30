@@ -15,7 +15,7 @@ from app.core.tenancy import current_tenant
 from app.models.entities import Preference, Run
 from app.services.model_providers.gateway import Gateway
 from app.services.model_providers.model_connection import require_vision_route
-from app.services.tooling.office.deck import deck_composition, deck_quality, deck_review, deck_studio
+from app.services.tooling.office.deck import deck_composition, deck_delivery, deck_quality, deck_review, deck_studio
 from app.services.usage_reporting.quota import QuotaScope
 
 PROFILE_KEY = "ppt.design.v1"
@@ -145,8 +145,6 @@ async def choose(args, generate, inspect, sheet, route):
     """Render each alternative before selecting it. Rebuild and validate the mixed deck."""
     count = args["variants"]
     specs = args["slides"]
-    if len(specs) > 12:
-        raise ValueError
     directions = []
     if args.get("directions", 1) > 1:
         args, directions = await deck_quality.compare(args, generate, inspect, sheet, route, ask)
@@ -158,9 +156,8 @@ async def choose(args, generate, inspect, sheet, route):
             [v for v in choices if v["design"] not in ("columns", "comparison", "example")] for choices in options
         ]
         options = [choices if len(choices) > 1 else [] for choices in options]
-    if args.get("auto_redesign"):
-        for index in args.get("locked_pages", []):
-            options[index] = []
+    for index in args.get("locked_pages", []):
+        options[index] = []
     initial = []
     for i, spec in enumerate(specs):
         base = {**spec, "condense": spec.get("condense", False)}
@@ -190,8 +187,7 @@ async def choose(args, generate, inspect, sheet, route):
         scores = {}
         actions = {}
         if route:
-            for start in range(1, len(specs) + 1, 6):
-                pages = list(range(start, min(start + 6, len(specs) + 1)))
+            for pages in deck_delivery.batches(len(specs)):
                 png = await asyncio.to_thread(sheet, body, pages)
                 response = await grade(route, png, deck_review.review_request(body, pages, len(specs)))
                 for r in response["reviews"]:
@@ -216,8 +212,8 @@ async def choose(args, generate, inspect, sheet, route):
         trials.append((attempt, body, result, rows))
         if not k and args.get("auto_redesign"):
             for i, row in enumerate(rows):
-                acceptable = not route or (row["visual"] >= 85 and row["action"] == "none")
-                if acceptable and row["technical"] >= 90 and not row["blocked"]:
+                acceptable = not route or (row["visual"] >= deck_delivery.PASS_SCORE and row["action"] == "none")
+                if acceptable and row["technical"] >= deck_delivery.PASS_SCORE and not row["blocked"]:
                     options[i] = []
         if not any(options):
             break
@@ -238,7 +234,7 @@ async def choose(args, generate, inspect, sheet, route):
         )
         selected.append(winner)
         final["slides"][i] = trials[winner][0]["slides"][i]
-    if len(set(selected)) == 1 and automatic:
+    if len(set(selected)) == 1 and (automatic or count == 1):
         _, body, report, _ = trials[selected[0]]
     else:
         _, body = await asyncio.to_thread(generate, final)
@@ -266,12 +262,24 @@ async def choose(args, generate, inspect, sheet, route):
         )
         report.update(visual_plan=args["visual_plan"], directions=directions, repairs=repairs)
         if route:
+            if body != trials[selected[0]][1]:
+                for pages in deck_delivery.batches(len(specs)):
+                    png = await asyncio.to_thread(sheet, body, pages)
+                    response = await grade(route, png, deck_review.review_request(body, pages, len(specs)))
+                    for review in response["reviews"]:
+                        rows[review["page"] - 1] = {
+                            "visual": sum(review["scores"].values()), "action": review["action"]
+                        }
             overview = await deck_quality.overview(body, len(specs), sheet, ask, route)
             report["deck_review"] = overview
+            report["visual_score"] = min(
+                overview["consistency"], overview["rhythm"], overview["narrative"],
+                *(row["visual"] for row in rows),
+            )
             report["visual_passed"] = (
                 not overview["revise"]
-                and all(overview[k] >= 85 for k in ("consistency", "rhythm", "narrative"))
-                and all(row["visual"] >= 85 and row["action"] == "none" for row in rows)
+                and report["visual_score"] >= deck_delivery.PASS_SCORE
+                and all(row["action"] == "none" for row in rows)
             )
             report["passed"] = report.get("passed", False) and report["visual_passed"]
     report.update(
@@ -280,6 +288,6 @@ async def choose(args, generate, inspect, sheet, route):
         redesigned_pages=[n for n, idx in enumerate(selected, 1) if idx],
         output_sha256=hashlib.sha256(body).hexdigest(),
         review_status="independent_candidates" if route else "technical_only",
-        needs_vision=list(range(1, len(specs) + 1)),
+        needs_vision=[] if report.get("visual_passed") else list(range(1, len(specs) + 1)),
     )
     return "pptx", body, report

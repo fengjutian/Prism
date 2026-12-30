@@ -10,7 +10,7 @@ from pptx import Presentation
 from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError
-from app.services.tooling.office.deck import deck_catalog, deck_review
+from app.services.tooling.office.deck import deck_catalog, deck_delivery, deck_review
 
 
 def montage(images):
@@ -112,8 +112,8 @@ async def compare(args, generate, inspect, sheet, route, ask):
 
 async def overview(body, count, sheet, ask, route):
     pictures = []
-    for start in range(1, count + 1, 6):
-        pictures.append(await asyncio.to_thread(sheet, body, list(range(start, min(count + 1, start + 6)))))
+    for pages in deck_delivery.batches(count):
+        pictures.append(await asyncio.to_thread(sheet, body, pages))
     result = await ask(
         route,
         "Evaluate the complete deck in page order. Score consistency, rhythm and narrative each 0-100. "
@@ -165,7 +165,7 @@ async def repair(body, report, rows, locked, inspect):
         action = row.get("action")
         if action in ("fit", "align", "emphasize_title"):
             requests[i + 1] = action
-        elif any(issue[0] in ("clipped", "missing_text", "outside") for issue in page["issues"]):
+        elif any(issue[0] in ("clipped", "missing_text", "outside", "overlap") for issue in page["issues"]):
             requests[i + 1] = "fit"
     if not requests:
         return body, report, {}
@@ -181,7 +181,7 @@ async def repair(body, report, rows, locked, inspect):
         return body, report, {}
     if (
         all(not rows[n - 1].get("action") or rows[n - 1]["action"] == "none" for n in requests)
-        and after["score"] <= report["score"]
+        and not any(b["score"] > a["score"] for a, b in zip(report["pages"], after["pages"], strict=True))
     ):
         return body, report, {}
     return revised, after, requests

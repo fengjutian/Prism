@@ -39,8 +39,8 @@ def test_document_schema_upgrade(client):
 @pytest.mark.parametrize(
     ("tool", "expected"),
     [
-        ("ppt.create_deck", "ppt-create_deck_2026-12-30_0805.pptx"),
-        ("ppt.create", "ppt-create_2026-12-30_0805.pptx"),
+        ("ppt.create_deck", "Title_2026-12-30_0805.pptx"),
+        ("ppt.create", "Title_2026-12-30_0805.pptx"),
         ("word.create", "word-create.docx"),
     ],
 )

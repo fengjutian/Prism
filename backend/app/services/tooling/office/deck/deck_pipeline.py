@@ -27,6 +27,7 @@ from app.services.tooling.office.deck import (
     deck_catalog,
     deck_composition,
     deck_design,
+    deck_delivery,
     deck_planner,
     deck_review,
     deck_studio,
@@ -232,7 +233,8 @@ def _inspect(name, deck, body, args):
     with _RENDER_LOCK, pymupdf.open(stream=pdf, filetype="pdf") as doc, zipfile.ZipFile(output, "w") as archive:
         if len(doc) != count:
             raise ValueError
-        for n in [target] if target else range(1, count + 1):
+        batches = [[target]] if target else deck_delivery.batches(count)
+        for n in (n for batch in batches for n in batch):
             page = doc[n - 1]
             scale = 1600 / max(page.rect.width, page.rect.height)
             pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
@@ -249,13 +251,17 @@ def _inspect(name, deck, body, args):
             issues = analysis["issues"] + _rendered_issues(page, pix, slide)
             if args.get("require_notes") and not analysis["notes_excerpt"].strip():
                 issues.append(["missing_notes"])
-            pages.append({"page": n, "score": max(0, 100 - _cost(issues)), "issues": issues})
+            content = deck_delivery.consistency(slide)
+            pages.append({"page": n, "score": max(0, 100 - _cost(issues) - 20 * len(content)),
+                          "issues": issues, "content_issues": content})
     if name == "ppt.render":
         return "zip", output.getvalue()
     critical = {"blank", "clipped", "outside", "missing_notes", "missing_text", "overlap"}
     score = round(sum(p["score"] for p in pages) / count, 1)
-    passed = not errors and score >= 90 and not any(i[0] in critical for p in pages for i in p["issues"])
-    report = {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": count}
+    passed = not errors and score >= deck_delivery.PASS_SCORE and not any(i[0] in critical for p in pages for i in p["issues"])
+    report = {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": len(pages),
+              "review_batches": batches}
+    deck_delivery.gate(report, count)
     plain = [
         i
         for i, s in enumerate(deck.slides, 1)
