@@ -463,6 +463,35 @@
 .run-attachments > [role="alert"] {
   grid-column: 1 / -1;
 }
+.deck-overview-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+}
+.deck-overview-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(250px, 100%), 1fr));
+  gap: 12px;
+  overflow: auto;
+  max-height: 65vh;
+  padding: 4px;
+}
+.deck-overview-grid > button {
+  height: auto;
+  min-width: 0;
+  flex-direction: column;
+  padding: 8px;
+}
+.deck-overview-grid img {
+  width: 100%;
+  object-fit: contain;
+  aspect-ratio: 16 / 9;
+}
+.deck-overview-grid [aria-pressed="true"] {
+  outline: 3px solid currentColor;
+}
 .run-file-preview {
   display: block;
   width: 100%;

@@ -176,25 +176,35 @@ def _chunks(text, cap):
         yield rest
 
 
-def paginate(args):
-    if not args.get("auto_split"):
+def paginate(args, *, adaptive=False):
+    automatic = adaptive and "auto_split" not in args
+    if args.get("preserve_layout") or not (automatic or args.get("auto_split")):
         return args
     result = deepcopy(args)
     out = []
     for spec in result["slides"]:
-        if "elements" in spec or "visual" in spec or spec.get("design") == "cover":
+        if any(k in spec for k in ("elements","visual","layout")) or spec.get("design") == "cover":
             out.append(spec)
             continue
         groups = []
         cap = 60 if args.get("aspect_ratio") == "4:3" else 80
+        density = args.get("brand", {}).get("density", "balanced")
+        cap = int(cap * {"compact": 1.15, "balanced": 1, "spacious": 0.8}[density])
         blocks = spec.get("blocks") or [{"body": line} for line in spec["text"].splitlines() if line.strip()]
+        if automatic:
+            units = sum(deck_composition._units(b.get("heading", "") + b["body"]) for b in blocks)
+            if (spec.get("design", "auto") != "auto" or
+                (units <= cap * 2 and len(blocks) <= 6) or
+                (not spec.get("blocks") and deck_direction.native_visual(spec))):
+                out.append(spec)
+                continue
         for block in blocks:
             for piece in _chunks(block["body"], cap):
                 groups.append({**block, "body": piece})
         if not groups:
             out.append(spec)
             continue
-        size = 2 if spec.get("design") in ("comparison", "example") else 3
+        size = 2 if density == "spacious" or spec.get("design") in ("comparison", "example") else 3
         count = (len(groups) + size - 1) // size
         width, extra = divmod(len(groups), count)
         start = 0
@@ -203,7 +213,9 @@ def paginate(args):
             page = {**spec, "blocks": groups[start:end], "condense": False}
             if count > 1:
                 page["title"] = f"{spec['title']} ({i + 1}/{count})"
-                page["design"] = "rows" if size == 3 else spec["design"]
+                page["design"] = spec["design"] if spec.get("design") in ("comparison", "example") else "rows"
+                if "seconds" in spec:
+                    page["seconds"] = spec["seconds"] // count + int(i < spec["seconds"] % count)
                 if i:
                     page.pop("notes", None)
             start = end

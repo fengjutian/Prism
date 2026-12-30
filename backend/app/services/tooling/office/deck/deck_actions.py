@@ -21,6 +21,7 @@ from app.services.tooling.office.deck import deck_catalog as catalog
 from app.services.tooling.office.deck import (
     deck_composition,
     deck_direction,
+    deck_intelligence,
     deck_planner,
     deck_review,
     deck_visuals,
@@ -35,16 +36,12 @@ def _plan(args):
     audience = args.get("audience", "Team" if en else "团队成员")
     occasion = args.get("occasion", "Briefing" if en else "汇报")
     minutes = args.get("minutes", 5)
-    sections = (
-        ["Context", "Evidence", "Options", "Recommendation", "Execution", "Risks", "Measurement"]
-        if en
-        else ["现状与问题", "事实与数据", "可选方案", "建议方案", "实施路径", "风险与应对", "效果衡量"]
-    )
+    arc, sections = deck_intelligence.story_arc(args)
     theme = args.get("theme") or deck_planner.theme_for(f"{occasion} {audience} {topic}")
     theme, direction = deck_direction.guidance(args, theme)
-    points = args.get("points") or sections[: max(1, min(7, minutes - 1))]
+    points = args.get("points") or sections
     titles = [topic, *points, "Next steps" if en else "行动清单"]
-    weights = [1, *([3] * len(points)), 2]
+    weights = [1, *[5 if title in ("操作示范", "动手练习", "Demonstration", "Guided practice", "产品演示", "Product demo", "场景演示") else 3 for title in points], 2]
     slides = []
     elapsed = 0
     for i, title in enumerate(titles):
@@ -88,6 +85,8 @@ def _plan(args):
     return {
         "design_plan": {**planned["visual_plan"], "title_pt": 34, "body_pt": direction["body_pt"]},
         "topic": topic,
+        "narrative": arc,
+        "image_jobs": deck_intelligence.image_jobs(slides, direction),
         "audience": audience,
         "occasion": occasion,
         "seconds": minutes * 60,
@@ -189,6 +188,7 @@ def run_design(name, args, read, lock, inspect):
     if name == "ppt.template_list":
         return {
             "themes": {k: v.split() for k, v in catalog.THEMES.items()},
+            "styles": {k: {"theme": v[0], "imagery": v[1], "body_pt": v[3]} for k,v in deck_direction.STYLES.items()},
             "layouts": catalog.LAYOUTS,
             "designs": deck_composition.DESIGNS,
             "visuals": {
@@ -248,6 +248,8 @@ def run_design(name, args, read, lock, inspect):
     elif name == "ppt.regenerate_slide":
         if "edits" in args:
             edits = args["edits"]
+            if any(not 1 <= e["page"] <= count for e in edits):
+                raise ValueError
             if len({e["page"] for e in edits}) != len(edits) or "move_to" in args:
                 raise ValueError
             for edit in edits:

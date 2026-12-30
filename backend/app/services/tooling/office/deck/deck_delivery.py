@@ -8,6 +8,8 @@ from datetime import date
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE, MSO_SHAPE_TYPE
 
+from app.services.tooling.office.deck import deck_intelligence
+
 PASS_SCORE = 90
 BATCH_SIZE = 6
 _DIGITS = "零一二三四五六七八九"
@@ -102,7 +104,7 @@ def gate(report, count, *, require_visual=False):
     pending.update(set(range(1, count + 1)) - {p["page"] for p in pages})
     if require_visual:
         pending.update(report.get("needs_vision", []))
-    score = report.get("score", 0) if complete else 0
+    score = deck_intelligence.score_deck(report) if complete else 0
     visual = report.get("visual_score")
     if visual is not None:
         score = min(score, visual)

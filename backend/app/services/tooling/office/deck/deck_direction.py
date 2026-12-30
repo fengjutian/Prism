@@ -2,9 +2,11 @@
 
 import re
 
-from app.services.tooling.office.deck import deck_catalog, deck_composition, deck_visuals
+from app.services.tooling.office.deck import deck_catalog, deck_composition, deck_intelligence, deck_visuals
 
 STYLES = {
+    "consulting": ("slate", "architectural photography", 0.64, 21),
+    "analytics": ("sky", "data illustration", 0.68, 20),
     "executive": ("navy", "documentary photography", 0.65, 23),
     "editorial": ("editorial", "editorial photography", 0.60, 22),
     "technology": ("science", "isometric technical illustration", 0.62, 21),
@@ -53,11 +55,11 @@ def assign_assets(args):
     slides = []
     for i, raw in enumerate(args["slides"]):
         slide = dict(raw)
-        alias = slide["title"] if slide["title"] in assets else "cover" if not i else None
+        alias = next((key for key in (f"page_{i+1}", slide["title"], "cover" if not i else None) if key in assets), None)
         if (
             alias in assets
             and not any(k in slide for k in ("blocks", "visual", "elements", "layout"))
-            and slide.get("design", "auto") in ("auto", "cover")
+            and (slide.get("design", "auto") in ("auto", "cover") or alias == f"page_{i+1}")
             and len(slide["text"]) <= 180
         ):
             slide["visual"] = {"kind": "image", "asset": alias, "fit": "contain"}
@@ -69,26 +71,13 @@ def assign_assets(args):
 
 def native_visual(slide):
     lines = [s.strip() for s in slide["text"].splitlines() if s.strip()]
-    if not 2 <= len(lines) <= 8:
+    if not 2 <= len(lines) <= 24:
         return None
-    pairs = [re.fullmatch(r"([^:：\n]{1,30})[:：]\s*(-?\d{1,10}(?:\.\d{1,4})?)(%?)", s) for s in lines]
-    if (
-        re.search(
-            r"统计|趋势|销量|营收|增长|分布|数据|数量|sales|revenue|trend|volume|count", slide["title"], re.I
-        )
-        and all(pairs)
-        and len({p[3] for p in pairs}) == 1
-        and len({p[1] for p in pairs}) == len(lines)
-    ):
-        labels = [p[1] for p in pairs]
-        unit = pairs[0][3]
-        if unit and "%" not in slide["title"]:
-            return None
-        return {
-            "kind": deck_visuals.chart_kind(labels),
-            "categories": labels,
-            "series": [{"name": slide["title"][:60], "values": [float(p[2]) for p in pairs]}],
-        }
+    chart = deck_intelligence.chart_from_lines(lines, slide["title"])
+    if chart:
+        if chart["kind"] == "auto":
+            chart["kind"] = deck_visuals.chart_kind(chart["categories"])
+        return chart
     kind = next(
         (
             k
@@ -110,6 +99,17 @@ def compose(slide, design, direction):
         slide["visual"] = visual
         return visual["kind"]
     parts = deck_composition._sections(slide)
+    if (direction["style"] in ("consulting", "analytics") and not direction["avoid_cards"]
+        and len(parts) == 4 and all(h and b and deck_composition._units(h+b) <= 55 for h,b in parts)
+        and design not in ("timeline", "steps")):
+        slide["elements"] = []
+        for i, (heading, body) in enumerate(parts):
+            x, y = 0.06 + (i % 2)*0.46, 0.23 + (i // 2)*0.35
+            slide["elements"].extend([
+                {"kind":"text","text":heading,"box":[x,y,0.415,0.1],"bold":True,"size":direction["body_pt"]+3},
+                {"kind":"text","text":body,"box":[x,y+0.105,0.415,0.21],"size":direction["body_pt"]},
+            ])
+        return "quadrants"
     if len(parts) != 2 or design not in ("columns", "rows", "focus"):
         return design
     lines = [f"{h}：{b}" if h else b for h, b in parts]

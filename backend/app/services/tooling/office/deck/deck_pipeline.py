@@ -28,6 +28,7 @@ from app.services.tooling.office.deck import (
     deck_composition,
     deck_delivery,
     deck_design,
+    deck_intelligence,
     deck_planner,
     deck_review,
     deck_studio,
@@ -51,6 +52,7 @@ def schema_for(name, schema):
             configured["properties"]["brand"] = deck_studio.PROFILE
         if name == "ppt.finalize":
             configured["properties"].update(
+                reference_text=deck_catalog.string(30000),
                 require_vision={"type": "boolean"},
                 reviews=deck_review.OPTIONS["reviews"],
                 source_sha256=deck_review.OPTIONS["source_sha256"],
@@ -62,6 +64,7 @@ def schema_for(name, schema):
         props["slides"]["items"]["properties"]["notes"] = {"type": "string", "maxLength": 4000}
         if name == "ppt.create_deck":
             props.update(deck_studio.OPTIONS)
+            props["reference_text"] = deck_catalog.string(30000)
             props["theme"] = deck_catalog.THEME
             props["slides"]["items"]["properties"].update(
                 design={"type": "string", "enum": ["auto", *deck_composition.DESIGNS]},
@@ -95,6 +98,7 @@ def schema_for(name, schema):
         props["page"] = _PAGE
     elif name == "ppt.validate":
         props.update(
+            reference_text=deck_catalog.string(30000),
             expected_pages=_PAGE,
             require_notes={"type": "boolean"},
             aspect_ratio={"type": "string", "enum": ["16:9", "4:3", "16:10"]},
@@ -265,6 +269,7 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
                     )
     if name == "ppt.render":
         return "zip", output.getvalue()
+    deck_intelligence.audit_deck(deck, pages, args.get("reference_text", ""))
     score = round(sum(p["score"] for p in pages) / len(pages), 1)
     passed = not errors and score >= deck_delivery.PASS_SCORE and not any(deck_review._issues(p) for p in pages)
     report = {
@@ -275,7 +280,6 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
         "rendered_pages": len(pages),
         "review_batches": batches,
     }
-    deck_delivery.gate(report, count)
     plain = [
         i
         for i, s in enumerate(deck.slides, 1)
@@ -286,13 +290,14 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
     ]
     if count >= 3 and len(plain) * 2 >= count:
         report["design_warnings"] = [{"code": "repeated_title_body", "pages": plain}]
+    deck_delivery.gate(report, count)
     return report
 
 
 def structured_slides(args):
     if "visual_plan" in args:
         return args
-    prepared = deck_studio.paginate(_upgrade_outline(args))
+    prepared = deck_studio.paginate(_upgrade_outline(args), adaptive=True)
     return deck_planner.plan({**prepared, "auto_split": False})
 
 

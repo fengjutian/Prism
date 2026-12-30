@@ -165,7 +165,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
 
             def inspect(data):
                 return deck_pipeline._inspect(
-                    "ppt.validate", Presentation(BytesIO(data)), data, {}, pdf_bytes=preview(data)
+                    "ppt.validate", Presentation(BytesIO(data)), data, {"reference_text": args.get("reference_text", "")}, pdf_bytes=preview(data)
                 )
 
             def sheet(data, pages):
@@ -179,8 +179,8 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         if isinstance(result, dict):
             return result
         ext, body, *metadata = result
-        if name in {"ppt.create_deck", "ppt.create"}:
-            if name == "ppt.create" and shutil.which("soffice"):
+        if name in {"ppt.create_deck", "ppt.create", "ppt.regenerate_slide"}:
+            if name != "ppt.create_deck" and shutil.which("soffice"):
                 try:
                     report = await asyncio.to_thread(
                         deck_pipeline.run, "ppt.validate", {"path": "preview.pptx"}, lambda _: body
@@ -194,7 +194,12 @@ async def execute(db, invocation_id, run_id, name, args, grant):
                 metadata[0].setdefault("visual_plan", args["visual_plan"])
             if args.get("independent") and not route:
                 metadata[0]["visual_status"] = "model_unavailable"
-            deck_delivery.gate(metadata[0], len(args["slides"]), require_visual=bool(args.get("independent")))
+            if name == "ppt.regenerate_slide":
+                metadata[0]["edited_pages"] = [item["page"] for item in args.get("edits", [args])]
+                page_count = len(Presentation(BytesIO(body)).slides)
+            else:
+                page_count = len(args["slides"])
+            deck_delivery.gate(metadata[0], page_count, require_visual=bool(args.get("independent")))
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])
         if not 0 < len(body) <= 16 * 1024**2:

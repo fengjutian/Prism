@@ -74,6 +74,7 @@ export function TurnMetrics({runId, turn}: {runId: string; turn: number}) {
 }
 
 const SourceEditor = lazy(() => import("../composer/WorkspaceFileEditor"));
+const DeckOverview = lazy(() => import("./DeckOverview"));
 
 export function RunNotice({message}: {message: string}) {
   const {t} = usePreferences();
@@ -90,6 +91,7 @@ export function RunNotice({message}: {message: string}) {
 export function RunFilePreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
   const {t} = usePreferences();
   const isDeck = /\.pptx$/i.test(filename);
+  const [overview,setOverview] = useState(false);
   const mime =
     isDeck || /\.pdf$/i.test(filename)
       ? "application/pdf"
@@ -121,6 +123,9 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
   }, [id, mime, isDeck]);
   return (
     <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
+      {isDeck && data && <Button aria-pressed={overview} onClick={()=>setOverview(!overview)}>
+        {overview?t("整稿预览"):t("全页缩略图与选页重做")}
+      </Button>}
       {data && mime === "image/svg+xml" ? (
         <SvgPreview data={data} filename={filename} />
       ) : failed ? (
@@ -129,6 +134,8 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
         </span>
       ) : !data ? (
         t("加载中…")
+      ) : isDeck && overview ? (
+        <Suspense fallback={t("加载中…")}><DeckOverview key={id} id={id} url={data.url} close={close}/></Suspense>
       ) : mime === "application/pdf" ? (
         <iframe
           className="run-file-preview"
