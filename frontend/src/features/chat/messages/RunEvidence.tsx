@@ -6,6 +6,7 @@ import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
 
 import {runDeliverables} from "./runDeliverables";
+import {WordPreview} from "../../artifact-center/WordPreview";
 
 type Timing = {model?: number; tools: number; retries: string[]};
 
@@ -227,7 +228,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             <span className="run-attachment-name" title={filename}>
               {filename}
             </span>
-            {["svg", "pdf", "png", "pptx"].includes(extension) && (
+            {["svg", "pdf", "png", "pptx", "docx"].includes(extension) && (
               <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
                 <Eye size={16} aria-hidden="true" />
               </Button>
@@ -243,8 +244,14 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             >
               <Download size={16} aria-hidden="true" />
             </Button>
-            {preview === id && (
-              <RunFilePreview id={id} filename={filename} close={() => setPreview(undefined)} />
+            {preview === id && extension === "docx" ? (
+              <Modal open title={filename} width={860} footer={null} onCancel={() => setPreview(undefined)}>
+                <WordPreview id={id} filename={filename} />
+              </Modal>
+            ) : (
+              preview === id && (
+                <RunFilePreview id={id} filename={filename} close={() => setPreview(undefined)} />
+              )
             )}
           </div>
         );

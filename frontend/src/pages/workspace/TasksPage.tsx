@@ -237,9 +237,7 @@ export function TasksPage() {
           t(
             "例会现场。周三 16:00，项目经理小林只有半小时准备汇报。展示群聊“周五先给 10 名客服试用”和测试表“退款规则仍有错误”。（90 秒）",
           ),
-          t(
-            "现场投票。请学员判断“周五试用”是提议还是决定。先收集理由，把答案留到下一页。（90 秒）",
-          ),
+          t("现场投票。请学员判断“周五试用”是提议还是决定。先收集理由，把答案留到下一页。（90 秒）"),
           t(
             "证据核对。试用只是提议，退款错误有测试记录。用两列区分已知事实和待确认事项，说明谁能批准试用。（60 秒）",
           ),
@@ -267,9 +265,7 @@ export function TasksPage() {
           t(
             "周报示范。给出可复制的提示词和一段主管可读的周报，写清抽检进度、遗留风险和待决策事项。转人工提示的修复人待确认。（90 秒）",
           ),
-          t(
-            "错误草稿。展示“全部问题已解决，周五全面上线”。让学员找出哪些词改变了原始信息的含义。（60 秒）",
-          ),
+          t("错误草稿。展示“全部问题已解决，周五全面上线”。让学员找出哪些词改变了原始信息的含义。（60 秒）"),
           t(
             "练习二。学员独立改写周报，再交换检查数字、时间、试用范围和审批状态。讲稿中给出计时提醒。（180 秒）",
           ),
@@ -303,7 +299,8 @@ export function TasksPage() {
       ["Word 文档专家", "Word 专家", "企业文档专家", "Enterprise Document Writer"].includes(agent.name),
     ) ??
     agents.find(
-      (agent) => agent.skill_names?.includes("document-authoring") && agent.skill_names.includes("office-documents"),
+      (agent) =>
+        agent.skill_names?.includes("document-authoring") && agent.skill_names.includes("office-documents"),
     );
   if (wordAgent) {
     const word = {
@@ -326,6 +323,15 @@ export function TasksPage() {
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checkDrafts, setCheckDrafts] = useState<Record<string, string>>({});
+  const [wordTemplate, setWordTemplate] = useState("minutes");
+  const wordTemplates = [
+    ["minutes", t("会议纪要"), ""],
+    ["official", t("公文"), t("主送单位、事项与依据、执行要求、落款与日期")],
+    ["technical", t("技术方案"), t("目标、架构、接口、实施计划、风险与验收")],
+    ["bid", t("投标书"), t("投标函、资质、需求响应、实施与服务、报价、偏离说明")],
+    ["contract", t("合同"), t("合同主体、标的、价款、验收、争议解决、签署")],
+    ["research", t("研究报告"), t("摘要、研究问题、数据与方法、结果、局限与建议、参考文献")],
+  ];
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
@@ -376,9 +382,19 @@ export function TasksPage() {
     : "";
   const selectedTemplateBudget = selectedTemplate ? budgetItems(selectedTemplate) : [];
   const selectedTask = selectedRecommendation?.task;
-  const selectedCheckOriginal = selectedTask?.prompt ?? "";
+  const isWord = selectedRecommendation?.id.startsWith("make-word:");
+  const template = isWord && wordTemplates.find(([key]) => key === wordTemplate && key !== "minutes");
+  const draftKey = template ? `${selectedRecommendation?.id}:${wordTemplate}` : selectedRecommendation?.id;
+  const selectedCheckOriginal = template
+    ? t(
+        "使用{0}模板（{1}），生成可编辑的 Word 文档。按以下章节组织内容：{2}。缺少的材料标为待补充。",
+        template[1],
+        template[0],
+        template[2],
+      )
+    : (selectedTask?.prompt ?? "");
   const selectedCheckPrompt = selectedRecommendation
-    ? (checkDrafts[selectedRecommendation.id] ?? selectedCheckOriginal)
+    ? (checkDrafts[draftKey ?? selectedRecommendation.id] ?? selectedCheckOriginal)
     : "";
 
   return (
@@ -481,12 +497,29 @@ export function TasksPage() {
         {selectedAgent && selectedTask && selectedRecommendation ? (
           <div className="task-drawer">
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
+            {isWord && (
+              <section>
+                <h4>{t("企业模板中心")}</h4>
+                <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
+                  {wordTemplates.map(([key, label]) => (
+                    <Button
+                      key={key}
+                      type={key === wordTemplate ? "primary" : "default"}
+                      aria-pressed={key === wordTemplate}
+                      onClick={() => setWordTemplate(key)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </section>
+            )}
             <TaskContent
               title={selectedTask.title}
               prompt={selectedCheckPrompt}
               original={selectedCheckOriginal}
               onChange={(value) =>
-                setCheckDrafts((current) => ({...current, [selectedRecommendation.id]: value}))
+                setCheckDrafts((current) => ({...current, [draftKey ?? selectedRecommendation.id]: value}))
               }
             />
             <div className="task-meta">

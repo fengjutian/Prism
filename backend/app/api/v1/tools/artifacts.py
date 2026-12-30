@@ -12,8 +12,9 @@ from pathlib import Path
 from urllib.parse import quote
 
 from fastapi import APIRouter, Depends, Query, Response
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, JSONResponse
 from prism_tools.engines.advanced.advanced_office import _office_pdf
+from prism_tools.engines.inspection import inspect_xml
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -169,6 +170,7 @@ def get_artifact(
 def download_artifact(
     artifact_id: str,
     preview_pdf: bool = False,
+    preview_revisions: bool = False,
     principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
 ):
@@ -203,14 +205,29 @@ def download_artifact(
     )
     filename = Path(artifact.path).name
     headers = {"X-Content-Sensitivity": level, watermark.HEADER: token}
+    suffix = Path(filename).suffix.lower()
+    if preview_revisions:
+        try:
+            if preview_pdf or suffix != ".docx" or path.stat().st_size > 16 * 1024**2:
+                raise ValueError
+            changes = inspect_xml("word", "revisions", path.read_bytes())
+        except Exception as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "无法读取 Word 修订记录。", status_code=422) from exc
+        headers.update({"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"})
+        return JSONResponse(content={"changes": changes[:500], "total": len(changes)}, headers=headers)
     if preview_pdf:
         try:
-            if Path(filename).suffix.lower() != ".pptx" or path.stat().st_size > 16 * 1024**2:
+            if suffix not in {".pptx", ".docx"} or path.stat().st_size > 16 * 1024**2:
                 raise ValueError
-            _, pdf = _office_pdf(".pptx", preview_copy(path.read_bytes()))
+            body = path.read_bytes()
+            _, pdf = _office_pdf(suffix, preview_copy(body) if suffix == ".pptx" else body)
             if not pdf.startswith(b"%PDF-"):
                 raise ValueError
         except Exception as exc:
+            if suffix == ".docx":
+                raise AppError(
+                    ErrorCode.VALIDATION_ERROR, "Word 预览转换失败，请检查文件或 LibreOffice。", status_code=422
+                ) from exc
             raise AppError(
                 ErrorCode.VALIDATION_ERROR, "PPT 预览转换失败，请检查文件或 LibreOffice。", status_code=422
             ) from exc

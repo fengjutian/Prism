@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import base64
 import io
+import shutil
 
 import pytest
+from prism_tools.engines.pro import pro_documents
 
 from app.core.tenancy import reset_tenant, set_tenant
 from app.db.session import SessionLocal
@@ -90,6 +92,22 @@ def test_preview_returns_markdown(client, db_session):
     assert body["filename"] == "report.docx"
     assert body["format"] == "docx"
     assert "季度报告" in body["markdown"]
+
+
+def test_word_revision_download(client, db_session):
+    _, revised = pro_documents.word("track_changes", {"old": "季度报告", "new": "年度报告"}, [_docx_bytes()])
+    row = _make_artifact(db_session, "tracked.docx", revised)
+    response = client.get(f"/api/v1/artifacts/{row.id}/download?preview_revisions=true")
+    assert response.status_code == 200, response.text
+    assert [r["text"] for r in response.json()["changes"]] == ["季度报告", "年度报告"]
+    assert "no-store" in response.headers["Cache-Control"]
+
+
+@pytest.mark.skipif(not shutil.which("soffice"), reason="LibreOffice unavailable")
+def test_word_pdf_download(client, db_session):
+    row = _make_artifact(db_session, "preview.docx", _docx_bytes())
+    response = client.get(f"/api/v1/artifacts/{row.id}/download?preview_pdf=true")
+    assert response.status_code == 200 and response.content.startswith(b"%PDF-")
 
 
 def test_preview_of_unsupported_format_is_422(client, db_session):

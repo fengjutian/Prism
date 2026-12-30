@@ -1,3 +1,4 @@
+import {WordPreview} from "./WordPreview";
 import {RunFilePreview} from "../chat/messages/RunEvidence";
 import {useCallback, useEffect, useState} from "react";
 import {
@@ -53,6 +54,7 @@ export function ArtifactPanel({
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(initialFocus);
   const [preview, setPreview] = useState<{
+    id: string;
     filename: string;
     markdown: string;
     level?: SensitivityLevel;
@@ -107,7 +109,12 @@ export function ArtifactPanel({
     setPreviewing(true);
     try {
       const result = await api.artifactPreview(item.id);
-      setPreview({filename: result.filename, markdown: result.markdown, level: item.sensitivity});
+      setPreview({
+        id: item.id,
+        filename: result.filename,
+        markdown: result.markdown,
+        level: item.sensitivity,
+      });
     } catch (err) {
       onError(err);
     } finally {
@@ -318,21 +325,7 @@ export function ArtifactPanel({
         title={preview?.filename}
       >
         <div className="watermark-host">
-          <Text as="p" type="secondary">
-            {t("Word 文档已转成 Markdown（不保留图片与版面）。")}
-          </Text>
-          <pre
-            style={{
-              maxHeight: "60vh",
-              overflow: "auto",
-              whiteSpace: "pre-wrap",
-              wordBreak: "break-word",
-              margin: 0,
-              fontSize: 13,
-            }}
-          >
-            {preview?.markdown}
-          </pre>
+          {preview && <WordPreview key={preview.id} {...preview} />}
           <VisibleWatermark scope={preview?.filename ?? ""} level={preview?.level} />
         </div>
       </Modal>

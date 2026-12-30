@@ -1,4 +1,5 @@
 import {RunFilePreview} from "../messages/RunEvidence";
+import {WordPreview} from "../../artifact-center/WordPreview";
 import {
   ChevronDown,
   ChevronUp,
@@ -503,9 +504,7 @@ export function ChatArtifacts({
         width={860}
         onCancel={() => setPreview(null)}
       >
-        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
-          {preview?.markdown}
-        </pre>
+        {open && preview && <WordPreview key={preview.artifact_id} id={preview.artifact_id} {...preview} />}
       </Modal>
       <Modal
         open={open && imagePreview !== null}

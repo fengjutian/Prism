@@ -1,0 +1,194 @@
+import {Button} from "@prism/ui";
+import type {PDFDocumentProxy} from "pdfjs-dist";
+import {useEffect, useRef, useState} from "react";
+import {api, downloadArtifact, downloadWordPdf, fetchArtifactBlob, request} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+
+type Changes = {
+  total: number;
+  changes: Array<{change: string; author?: string; date?: string; text: string}>;
+};
+type Props = {id: string; filename: string; markdown?: string};
+
+export function WordPreview({id, filename, markdown}: Props) {
+  const {t} = usePreferences();
+  const [mode, setMode] = useState<"text" | "pages" | "changes">(markdown === undefined ? "pages" : "text");
+  const [text, setText] = useState(markdown);
+  const [changes, setChanges] = useState<Changes>();
+  const [pdf, setPdf] = useState<PDFDocumentProxy>();
+  const [page, setPage] = useState(1);
+  const [failed, setFailed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [downloadFailed, setDownloadFailed] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    let stopped = false;
+    let destroy: (() => void) | undefined;
+    setFailed(false);
+    async function load() {
+      if (mode === "changes") {
+        const result = await request<Changes>(
+          `/artifacts/${encodeURIComponent(id)}/download?preview_revisions=true`,
+        );
+        if (!stopped) setChanges(result);
+      } else if (mode === "text") {
+        if (markdown === undefined) {
+          const result = await api.artifactPreview(id);
+          if (!stopped) setText(result.markdown);
+        }
+      } else {
+        const [blob, engine, worker] = await Promise.all([
+          fetchArtifactBlob(id, true),
+          import("pdfjs-dist"),
+          import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
+        ]);
+        if (blob.type !== "application/pdf") throw new Error();
+        const data = await blob.arrayBuffer();
+        if (stopped) return;
+        engine.GlobalWorkerOptions.workerSrc = worker.default;
+        const task = engine.getDocument({data});
+        destroy = () => void task.destroy();
+        const document = await task.promise;
+        if (!stopped) setPdf(document);
+      }
+    }
+    void load().catch(() => {
+      if (!stopped) setFailed(true);
+    });
+    return () => {
+      stopped = true;
+      destroy?.();
+      setPdf(undefined);
+    };
+  }, [id, mode, markdown]);
+
+  useEffect(() => {
+    if (!pdf || mode !== "pages") return;
+    let stopped = false;
+    let cancel: (() => void) | undefined;
+    async function draw(document: PDFDocumentProxy) {
+      const source = await document.getPage(page);
+      const target = canvas.current;
+      if (stopped || !target) return;
+      const bounds = source.getViewport({scale: 1});
+      const viewport = source.getViewport({scale: 1800 / Math.max(bounds.width, bounds.height)});
+      target.width = Math.ceil(viewport.width);
+      target.height = Math.ceil(viewport.height);
+      const context = target.getContext("2d");
+      if (!context) throw new Error();
+      const render = source.render({canvas: target, canvasContext: context, viewport});
+      cancel = () => render.cancel();
+      await render.promise;
+      source.cleanup();
+    }
+    void draw(pdf).catch(() => {
+      if (!stopped) setFailed(true);
+    });
+    return () => {
+      stopped = true;
+      cancel?.();
+    };
+  }, [page, pdf, mode]);
+
+  async function save(asPdf: boolean) {
+    setSaving(true);
+    setDownloadFailed(false);
+    try {
+      await (asPdf ? downloadWordPdf : downloadArtifact)(id, filename);
+    } catch {
+      setDownloadFailed(true);
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section>
+      <div style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}>
+        <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
+          {t("文档正文")}
+        </Button>
+        <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
+          {t("分页预览")}
+        </Button>
+        <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
+          {t("修订记录")}
+        </Button>
+        <Button disabled={saving} onClick={() => void save(false)}>
+          {t("下载 Word")}
+        </Button>
+        <Button disabled={saving} onClick={() => void save(true)}>
+          {t("下载 PDF")}
+        </Button>
+      </div>
+      {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
+      {failed ? (
+        <p role="alert">{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
+      ) : mode === "text" ? (
+        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
+          {text ?? t("加载中…")}
+        </pre>
+      ) : mode === "changes" ? (
+        <div style={{maxHeight: "60vh", overflow: "auto"}}>
+          {!changes ? (
+            t("加载中…")
+          ) : changes.total === 0 ? (
+            t("暂无修订记录")
+          ) : (
+            <>
+              <p>{t("显示 {0} 条，共 {1} 条修订", changes.changes.length, changes.total)}</p>
+              {changes.changes.map((item, index) => (
+                <article
+                  key={index}
+                  style={{borderBottom: "1px solid #8884", paddingBlock: 10, overflowWrap: "anywhere"}}
+                >
+                  <strong>
+                    {item.change === "ins"
+                      ? t("插入文字")
+                      : item.change === "del"
+                        ? t("删除文字")
+                        : t("其他修订")}
+                  </strong>{" "}
+                  {item.author} {item.date}
+                  <div style={{whiteSpace: "pre-wrap"}}>
+                    {item.change === "del" ? (
+                      <del>{item.text}</del>
+                    ) : item.change === "ins" ? (
+                      <ins>{item.text}</ins>
+                    ) : (
+                      item.text
+                    )}
+                  </div>
+                </article>
+              ))}
+            </>
+          )}
+        </div>
+      ) : !pdf ? (
+        t("加载中…")
+      ) : (
+        <>
+          <div style={{display: "flex", alignItems: "center", justifyContent: "center", gap: 16}}>
+            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+              {t("上一页")}
+            </Button>
+            <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
+            <Button disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
+              {t("下一页")}
+            </Button>
+          </div>
+          <div
+            key={page}
+            style={{maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}}
+          >
+            <canvas
+              ref={canvas}
+              aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
+              style={{width: "100%", display: "block"}}
+            />
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

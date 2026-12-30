@@ -848,6 +848,8 @@
   "路径越出仓库范围：{rel}": "The path exceeds the scope of the warehouse: {rel}",
   "路由规则引用了不存在的上游：{provider_id}": "Routing rule references non-existent upstream: {provider_id}",
   "PPT 预览转换失败，请检查文件或 LibreOffice。": "PPT preview conversion failed. Check the file or LibreOffice.",
+  "Word 预览转换失败，请检查文件或 LibreOffice。": "Word preview conversion failed. Check the file or LibreOffice.",
+  "无法读取 Word 修订记录。": "Could not read Word revisions.",
   "输入产物 {artifact_id} 不存在或不可用": "Input artifact {artifact_id} does not exist or is not available",
   "输入被内容审核拦截": "Input blocked by content moderation",
   "运行不在等待审批状态": "The operation is no longer waiting for approval.",

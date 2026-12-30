@@ -22236,6 +22236,7 @@ export interface operations {
         parameters: {
             query?: {
                 preview_pdf?: boolean;
+                preview_revisions?: boolean;
             };
             header?: {
                 authorization?: string | null;

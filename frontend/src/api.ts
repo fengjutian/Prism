@@ -1301,6 +1301,13 @@ export function downloadArtifact(id: string, filename: string) {
   return downloadResultFile(`/artifacts/${encodeURIComponent(id)}/download`, filename);
 }
 
+export function downloadWordPdf(id: string, filename: string) {
+  return downloadResultFile(
+    `/artifacts/${encodeURIComponent(id)}/download?preview_pdf=true`,
+    filename.replace(/\.docx$/i, ".pdf"),
+  );
+}
+
 /** 取产物内容用于对话内媒体块（图片/视频）；仍走 Authorization 头。 */
 export async function fetchArtifactBlob(id: string, previewPdf = false): Promise<Blob> {
   const key = tokenStore.get();
