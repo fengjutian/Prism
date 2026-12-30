@@ -106,7 +106,11 @@ def final_gate(report, body, args):
     digest = hashlib.sha256(body).hexdigest()
     pages = [row["page"] for row in report["pages"]]
     reviews = review_scores(digest, pages, args)
-    pending = [n for n in pages if n not in reviews or reviews[n]["score"] < deck_delivery.PASS_SCORE or reviews[n]["action"] != "none"]
+    pending = [
+        n
+        for n in pages
+        if n not in reviews or reviews[n]["score"] < deck_delivery.PASS_SCORE or reviews[n]["action"] != "none"
+    ]
     report.update(
         technical_passed=report["passed"],
         passed=report["passed"] and not pending,
@@ -116,8 +120,9 @@ def final_gate(report, body, args):
         source_sha256=digest,
     )
     if "rendered_pages" in report:
-        report.update(visual_score=min((r["score"] for r in reviews.values()), default=0),
-                      visual_passed=not pending)
+        report.update(
+            visual_score=min((r["score"] for r in reviews.values()), default=0), visual_passed=not pending
+        )
         deck_delivery.gate(report, len(pages), require_visual=True)
 
 
@@ -175,7 +180,10 @@ def optimize(body, pages, args, inspect, repair):
     pending = sorted(
         n
         for n in pages
-        if n not in reviews or n in changed or reviews[n]["score"] < deck_delivery.PASS_SCORE or reviews[n]["action"] != "none"
+        if n not in reviews
+        or n in changed
+        or reviews[n]["score"] < deck_delivery.PASS_SCORE
+        or reviews[n]["action"] != "none"
     )
     best.update(
         technical_passed=best["passed"],

@@ -4,9 +4,9 @@
 
 `ppt.storyboard` 根据场合、受众和主题生成设计方案。`ppt.create_deck` 也能直接根据首页标题选择主题，按正文中的日期、步骤、输入输出和前后对比选择版式。连续两页使用普通分栏后，下一页同类内容改用行式排版。需要系统按最终正文重新规划时，请传递故事板的 theme，并省略逐页 design 或设为 auto。明确指定的 design、品牌偏好和固定图文页不会被默认返工改写。保留旧版 layout 时请设置 preserve_layout=true。
 
-未指定 variants 且未开启独立评审时，系统对分页后不超过 12 页的文稿默认调用本机 LibreOffice。技术分低于 90 或有阻断问题的可换版页面会尝试一次替代布局。混排后重新检查，若出现新阻断或任一页技术分下降，回退到首版。默认流程不调用外部视觉模型。variants=1 可跳过本地候选评审。
+系统按封面标题和服务器本地时间命名 PPTX，例如「项目进展_2026-12-30_1430.pptx」。缺少标题时取首页首段文字或工具名。ppt.create 和 ppt.create_deck 用 LibreOffice 全页检查，每批最多 6 页。variants=1 仅关闭多方案比较。默认自动选版对不达标的可换版页最多尝试两种替代布局，再尝试一次局部修复。保持锁定页不变，技术分下降或新增阻断问题时回退。默认不调用外部模型。
 
-读取 validation.visual_plan 查看主题、色板、字体、比例和逐页布局。review_status 为 technical_only 表示只做了本地检查，disabled、page_limit、renderer_unavailable、render_failed 分别表示关闭、超页数、缺少渲染器、渲染失败。未完成检查不能视作通过。交付前确认 passed 和 pages，查看 redesigned_pages 识别实际换版页。
+查看 validation.review_batches、pages、revision_pages 和 delivery_status。每页技术分和启用的视觉评分均须达到 90，完整覆盖所有页且没有阻断项才可交付。quality_score 为技术平均分与可用视觉分的较低值。标题数量和列表不符（item_count）或编号异常（list_sequence）每项扣 20 分。仅检查可识别的列表，不核实外部事实。renderer_unavailable、render_failed 或独立评审缺少模型时只能保存草稿。仅在 passed=true 且 delivery_status=ready 时交付。修正 draft 后使用 ppt.finalize 重新验收。
 
 ## 设计方向、素材和跨页评审
 
@@ -27,7 +27,7 @@
 - visual_plan.direction 描述设计方向，assets 逐页列出原生图示、图表、图文或配图建议。标题含销量、营收等数据语义且正文是同单位的分类数值时可自动生成可编辑图表。简短流程和架构清单可生成原生示意图。单一指标和长短差异较大的两段正文可生成非对称分栏。需要指定精确关系、系列或单位时请直接传 visual。
 - brand.assets 中 cover 和与标题完全相同的别名可自动绑定到没有固定布局的短文本页，按原有产物权限读取。imagery=native 禁用自动图片绑定。图片生成由 Agent 按授权使用 media.generate_image，创建工具本身不会调用图片服务。
 - directions 取 1 至 3，默认 1。启用渲染评审时，2 或 3 会先比较首页及一张可选正文页，用阻断数和技术分排序，同分保留首选。独立视觉评审可额外为各方案评分。variants 控制逐页换版次数，独立于整套方向数。未启用渲染或 preserve_layout=true 时不比较方向。
-- 配置独立视觉模型且明确传 independent=true 时，模型评审逐页预览和最终整套缩略图。validation.deck_review 包含一致性、节奏、叙事评分及 revise 页码。单项低于 85、存在待改页或逐页仍需修改时不通过视觉验收。模型只返回受限评分与动作。repairs 列出自动调整的字号层级、对齐和文字适配。需要改写或替换材料时保留原文，由 Agent 结合原材料复核。
+- 配置独立视觉模型且明确传 independent=true 时，模型评审逐页预览和最终整套缩略图。validation.deck_review 包含一致性、节奏、叙事评分及 revise 页码。单项低于 90、存在待改页或逐页仍需修改时不通过视觉验收。模型只返回受限评分与动作。repairs 列出自动调整的字号层级、对齐和文字适配。需要改写或替换材料时保留原文，由 Agent 结合原材料复核。
 - 在 backend 目录运行 `python -m pytest tests/tooling/test_deck_art.py -s`。八类样例覆盖发布会、技术方案、年度总结、经营分析、培训、商业计划、项目进度和学术研究。安装 LibreOffice 后还会输出合并样稿的渲染耗时、技术分、连续重复布局次数、返工页及逐页问题，在 pytest 临时目录写入 deck-benchmark.json。
 
 ## 第五至九阶段的调用方式
@@ -35,7 +35,7 @@
 - `ppt.content_reduce` 接收 text、max_points，返回原文摘句和完整 notes。数字、风险和限制可能使结果超出目标条数，检查 exceeds_target。设置 independent=true 可请求独立模型摘句。
 - `ppt.create_deck` 默认不拆页。auto_split=true 按文字长度和块数分页，保护指定的 cover、visual 和 elements 页。需要固定页数时先提炼内容。自由排版仍填 title 和 text，可将 text 设为空字符串。每个元素 box 依次为相对页面的左、上、宽、高，最多 20 个，不能重叠，纵向范围 0.20 到 0.94。
 - `ppt.icon_library` 支持 query、offset、limit。更新 Lucide 依赖后在仓库根运行 `node scripts/build_ppt_icons.mjs`。插图用授权的 `media.generate_image` 生成后引用，素材别名通过 brand.assets 映射到图片产物 ID。读取时重新校验权限。
-- `ppt.layout_candidates` 仅预估版式。create_deck 传 variants=2 或 3 会通过 LibreOffice 实际渲染，限拆页后 12 页以内。封面和固定图文布局不参与换版。validation.selected 按页返回从 0 起的方案编号，技术评分下降或出现新阻断问题时回退。
+- `ppt.layout_candidates` 仅预估版式。create_deck 传 variants=2 或 3 会通过 LibreOffice 实际渲染。封面和固定图文布局不参与换版。validation.selected 按页返回从 0 起的方案编号，技术评分下降或出现新阻断问题时回退。
 - 以租户 ID 为键配置环境变量 `PPT_REVIEW_MODELS='{"default":"vision-route"}'`，值为有视觉能力且区别于执行模型的路由。independent=true 会将预览图或摘句原文提交给该模型，遵守租户的数据使用要求。未指定 variants 时尝试为低分、存在阻断或建议修改的页面重新选版。未配置时仅做技术和适配度评分。候选评审不替代最终文件验收。
 - `ppt.save_design` 写入当前用户的完整 profile，需审批。字段包括 theme、palette（背景、正文、强调色，六位十六进制，不带井号）、font、footer、logo_artifact_id、preferred_design、assets。用 `ppt.design_memory` 读取，传 forget=true 给保存工具可删除。create_deck 通过 use_memory=true 启用，brand 可单次覆盖。这是个人偏好，未设置全组织强制策略。
 
@@ -103,4 +103,4 @@
 1. 以同一 PPT 调用 `ppt.ai_review`，每批指定最多六个 pages。返回的 PNG 通过平台已有图片回传通道供支持图像的模型查看。review_request 含完整文件摘要、总页数和各项满分。收到工具结果不等同于模型看到图片。
 2. 模型按实际看到的页面填写 reviews，包含 page、scores、reason、action。scores 按 composition、hierarchy、brevity、relevance、color、alignment、consistency、readability 分别给出整数分，满分依次为 20、15、15、15、10、10、10、5。评分是 Agent 报告，不是服务端独立视觉推理。
 3. 以 PPT 的 artifact_id 调用 `ppt.auto_fix`，传入 render_check=true，支持 source_sha256、reviews 和 max_rounds（1 至 3）。align、fit、emphasize_title 可触发排版调整，rewrite 和 replace_image 需单独改稿。程序重新渲染并检查候选，任何页面技术得分下降或新增阻断问题都会放弃候选。针对返回的新文件重新检查 needs_vision 页。
-4. `ppt.finalize` 默认只做技术检查。需要视觉门槛时传 require_vision=true、当前文件 source_sha256 和覆盖全稿的 reviews。每页至少 85 分且 action 为 none，技术验收也通过后才交付。无视觉模型时仅能声明技术检查结果。
+4. `ppt.finalize` 默认只做技术检查。需要视觉门槛时传 require_vision=true、当前文件 source_sha256 和覆盖全稿的 reviews。每页至少 90 分且 action 为 none，技术验收也通过后才交付。无视觉模型时仅能声明技术检查结果。

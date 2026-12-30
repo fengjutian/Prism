@@ -65,9 +65,9 @@ def test_automatic_retry_only_bad_pages():
     assert attempts[0][2:] == attempts[1][2:]
 
 
-@pytest.mark.parametrize("mode", ["default", "disabled", "missing"])
+@pytest.mark.parametrize("mode", ["default", "single", "missing"])
 def test_default_review(monkeypatch, mode):
-    if mode == "default" and not shutil.which("soffice"):
+    if mode != "missing" and not shutil.which("soffice"):
         pytest.skip("LibreOffice required")
     if mode == "missing":
         monkeypatch.setattr(local_files.shutil, "which", lambda _: None)
@@ -75,13 +75,15 @@ def test_default_review(monkeypatch, mode):
     args = {
         "slides": [{"title": "Workshop", "text": "Overview"}, {"title": "Roadmap", "text": "Q1: Plan\nQ2: Build"}]
     }
-    if mode == "disabled":
+    if mode == "single":
         args["variants"] = 1
     report = asyncio.run(local_files.execute(None, "call", "run", "ppt.create_deck", args, None))["validation"]
     assert report["visual_plan"]["theme"] == "forest"
     assert (
         report["review_status"]
-        == {"default": "technical_only", "disabled": "disabled", "missing": "renderer_unavailable"}[mode]
+        == {"default": "technical_only", "single": "technical_only", "missing": "renderer_unavailable"}[mode]
     )
-    if mode == "default":
+    if mode != "missing":
         assert report["rendered_pages"] == 2
+    else:
+        assert not report["passed"] and report["delivery_status"] == "draft"

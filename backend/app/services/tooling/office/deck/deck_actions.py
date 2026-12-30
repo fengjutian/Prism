@@ -157,7 +157,7 @@ def _excel(args, read):
     return local_office._save(deck, "pptx")
 
 
-def _sheet(sources, lock):
+def _sheet(sources, lock, *, pdf_bytes=None):
     columns = min(2, sum(len(nums) for _, nums in sources))
     width = 900
     result = Image.new(
@@ -166,7 +166,7 @@ def _sheet(sources, lock):
     draw = ImageDraw.Draw(result)
     index = 0
     for body, nums in sources:
-        _, pdf = advanced_office._office_pdf(".pptx", preview_copy(body))
+        pdf = pdf_bytes if pdf_bytes is not None else advanced_office._office_pdf(".pptx", preview_copy(body))[1]
         with lock, pymupdf.open(stream=pdf, filetype="pdf") as doc:
             for num in nums:
                 page = doc[num - 1]

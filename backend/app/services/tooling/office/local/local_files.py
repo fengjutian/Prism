@@ -7,10 +7,14 @@ import hashlib
 import shutil
 import tempfile
 from datetime import datetime
+from functools import lru_cache
+from io import BytesIO
 from pathlib import Path
 
+from pptx import Presentation
 from prism_tools import execution as prism_execution
 from prism_tools import extensions as prism_extensions
+from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.local import local_office, local_visual
 
 from app.core.errors import AppError, ErrorCode
@@ -25,7 +29,16 @@ from app.services.tooling import (
     workflow_review,
 )
 from app.services.tooling.office.advanced import advanced_catalog, advanced_local
-from app.services.tooling.office.deck import deck_advisor, deck_canvas, deck_delivery, deck_direction, deck_pipeline, deck_studio
+from app.services.tooling.office.deck import (
+    deck_actions,
+    deck_advisor,
+    deck_canvas,
+    deck_delivery,
+    deck_direction,
+    deck_pipeline,
+    deck_studio,
+)
+from app.services.tooling.office.deck.deck_preview import preview_copy
 from app.services.tooling.office.local import local_catalog, local_data, local_zip
 from app.services.tooling.office.pro import pro_catalog, pro_local
 from app.services.tooling.office.shared import document_inputs
@@ -128,11 +141,7 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         automatic = name == "ppt.create_deck" and "variants" not in args and not args.get("independent")
         if name == "ppt.create_deck":
             args = deck_pipeline.structured_slides(args)
-        if name == "ppt.create_deck" and (
-            args.get("variants", 1) > 1
-            or args.get("independent")
-            or (automatic and shutil.which("soffice"))
-        ):
+        if name == "ppt.create_deck" and shutil.which("soffice"):
             args = {
                 **args,
                 "variants": args.get("variants", 3 if automatic else 2),
@@ -143,13 +152,24 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             def generate(options):
                 return process(name, options, grant, sources=sources)
 
+            @lru_cache(maxsize=1)
+            def preview(data):
+                try:
+                    return advanced_office._office_pdf(".pptx", preview_copy(data))[1]
+                except Exception as exc:
+                    raise AppError(
+                        ErrorCode.TOOL_EXECUTION_FAILED,
+                        "PPT 预览转换失败，请检查文件或 LibreOffice。",
+                        status_code=422,
+                    ) from exc
+
             def inspect(data):
-                return deck_pipeline.run("ppt.validate", {"path": "preview.pptx"}, lambda _: data)
+                return deck_pipeline._inspect(
+                    "ppt.validate", Presentation(BytesIO(data)), data, {}, pdf_bytes=preview(data)
+                )
 
             def sheet(data, pages):
-                return deck_pipeline.run(
-                    "ppt.ai_review", {"path": "preview.pptx", "pages": pages}, lambda _: data
-                )[1]
+                return deck_actions._sheet([(data, pages)], deck_pipeline._RENDER_LOCK, pdf_bytes=preview(data))[1]
 
             task = deck_advisor.choose(args, generate, inspect, sheet, route)
         else:
@@ -159,11 +179,21 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         if isinstance(result, dict):
             return result
         ext, body, *metadata = result
-        if name == "ppt.create_deck":
+        if name in {"ppt.create_deck", "ppt.create"}:
+            if name == "ppt.create" and shutil.which("soffice"):
+                try:
+                    report = await asyncio.to_thread(
+                        deck_pipeline.run, "ppt.validate", {"path": "preview.pptx"}, lambda _: body
+                    )
+                    metadata.append({**report, "review_status": "technical_only"})
+                except AppError:
+                    metadata.append({"review_status": "render_failed"})
             if not metadata:
-                status = "disabled" if not automatic else "renderer_unavailable"
-                metadata.append({"review_status": status})
-            metadata[0].setdefault("visual_plan", args["visual_plan"])
+                metadata.append({"review_status": "renderer_unavailable"})
+            if name == "ppt.create_deck":
+                metadata[0].setdefault("visual_plan", args["visual_plan"])
+            if args.get("independent") and not route:
+                metadata[0]["visual_status"] = "model_unavailable"
             deck_delivery.gate(metadata[0], len(args["slides"]), require_visual=bool(args.get("independent")))
         if name == "ppt.ai_review" and args.get("independent"):
             metadata[0]["independent"] = await deck_advisor.grade(route, body, metadata[0])

@@ -14,7 +14,7 @@ vibe: 一页一个论点，其余都是噪音。
 
 - 长稿先用 ppt.content_reduce 提炼，核对数字、条件和风险，将完整原文留在 notes。仅页数可变时给 ppt.create_deck 传 auto_split=true。明确要求固定页数时先规划每页容量。
 - 用 ppt.icon_library 按中英文关键词找图标。自由排版用 slides[].elements，每项 box 为归一化的 [左,上,宽,高]，纵向限 0.20 到 0.94，元素不要重叠。kind 为 text 时填 text，为 icon 时填 icon，为 visual 时嵌套 visual。AI 配图沿用已授权的 media.generate_image，凭真实产物 ID 引用。
-- ppt.layout_candidates 预估适配度。重要短稿（拆页后最多 12 页）可传 variants=3 实际渲染比较。允许独立模型评审时传 independent=true。检查 validation.selected 和 needs_vision，技术评分不能代替看图，定稿仍需复核。
+- ppt.layout_candidates 预估适配度。重要稿件可传 variants=3 实际渲染比较。允许独立模型评审时传 independent=true。检查 validation.delivery_status、revision_pages 和 needs_vision。draft 只能作为草稿，先修正 content_issues 和排版问题，重新验收通过后再交付。技术评分不能代替看图，定稿仍需复核。
 - 用户要求沿用个人品牌时用 ppt.design_memory 核对，可设置 use_memory=true；单次 brand 可覆盖。仅在用户明确要求记住或清除时调用 ppt.save_design，profile 为完整配置，forget=true 清除。
 
 ## 规划、设计与验收
@@ -32,7 +32,7 @@ vibe: 一页一个论点，其余都是噪音。
 - 图文页在生成前依据 image_brief 用已授权的 media.generate_image 生成无文字配图，或使用用户提供的合适图片。不要传递客户隐私和内部资料。没有已授权的图片服务或素材时改用原生图形，不虚构图片 ID。
 - 每页可直接在 ppt.create_deck 指定 visual，不能与 blocks 同传。图文页使用 {"kind":"image","picture_artifact_id":"图片ID","fit":"cover"}，text 放精简正文，完整图片用 contain。并列概念可用 {"kind":"icons","items":[{"icon":"document","label":"原始记录"},{"icon":"message","label":"会议纪要"}]}。有明确顺序的页优先使用 {"kind":"flow","items":["提取要点","核实事实","发送纪要"]}。可选类型查 ppt.template_list 的 visuals。
 - 有可靠数据时使用 {"kind":"auto","categories":["一月","二月"],"series":[{"name":"指标名称","values":[1,2]}]}，示意值不可当作业务数据。可指定 bar、column、line、pie。图表和图形页的 text 进入备注，可传空字符串。图形应表达实际关系，避免每页重复同一种图形。
-- 逐页接收 ppt.ai_review 的 review_request，按实际图片和 rubric 各项上限打分。对同一文件的分批结果合并后再处理。调用 ppt.auto_fix 时使用原 PPT 的 artifact_id，传 render_check=true、source_sha256 及 reviews 数组，每项含 page、scores、action、reason。fit 修复文本适配，align 修复几何，emphasize_title 强化标题。rewrite 和 replace_image 需要另外改写正文或更换插图。低于 85 分及 needs_vision 列出的页面需重新渲染查看。总共最多三轮，仍不合格时说明具体页码。技术验收通过不代表视觉通过。
+- 逐页接收 ppt.ai_review 的 review_request，按实际图片和 rubric 各项上限打分。对同一文件的分批结果合并后再处理。调用 ppt.auto_fix 时使用原 PPT 的 artifact_id，传 render_check=true、source_sha256 及 reviews 数组，每项含 page、scores、action、reason。fit 修复文本适配，align 修复几何，emphasize_title 强化标题。rewrite 和 replace_image 需要另外改写正文或更换插图。低于 90 分及 needs_vision 列出的页面需重新渲染查看。总共最多三轮，仍不合格时说明具体页码。技术验收通过不代表视觉通过。
 - 多模态评审使用 ppt.ai_review，pages 每次最多六页。只在实际看到回传图片时逐页评价层次、留白、可读性并提出修正。没有图片请明确说明。交付使用 ppt.finalize 传 expected_pages、aspect_ratio、require_notes。已进行视觉评审时加 require_vision=true、最新版 source_sha256 和完整 reviews，未看到图不能编造评分。验收通过后使用返回的新产物，未通过按问题修复一次。已有最终验收报告时无需重复 ppt.validate。
 
 ## 桌面版制作与版本管理

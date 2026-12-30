@@ -26,8 +26,8 @@ from app.services.tooling.office.deck import (
     deck_canvas,
     deck_catalog,
     deck_composition,
-    deck_design,
     deck_delivery,
+    deck_design,
     deck_planner,
     deck_review,
     deck_studio,
@@ -211,13 +211,13 @@ def _rendered_issues(page, pix, slide):
     return issues
 
 
-def _inspect(name, deck, body, args):
+def _inspect(name, deck, body, args, *, pdf_bytes=None):
     count = len(deck.slides)
     target = args.get("page")
     if target and target > count:
         raise ValueError
     try:
-        _, pdf = advanced_office._office_pdf(".pptx", preview_copy(body))
+        pdf = pdf_bytes if pdf_bytes is not None else advanced_office._office_pdf(".pptx", preview_copy(body))[1]
     except Exception as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED, "PPT 预览转换失败，请检查文件或 LibreOffice。", status_code=422
@@ -230,37 +230,51 @@ def _inspect(name, deck, body, args):
         x, y = map(int, args["aspect_ratio"].split(":"))
         if abs(deck.slide_width / deck.slide_height - x / y) > 0.002:
             errors.append("aspect_ratio")
-    with _RENDER_LOCK, pymupdf.open(stream=pdf, filetype="pdf") as doc, zipfile.ZipFile(output, "w") as archive:
-        if len(doc) != count:
-            raise ValueError
-        batches = [[target]] if target else deck_delivery.batches(count)
-        for n in (n for batch in batches for n in batch):
-            page = doc[n - 1]
-            scale = 1600 / max(page.rect.width, page.rect.height)
-            pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
-            if name == "ppt.render":
-                png = pix.tobytes("png")
-                if target:
-                    return "png", png
-                archive.writestr(f"slide-{n:03}.png", png)
-                if output.tell() > 16 * 1024**2:
+    batches = [[target]] if target else deck_delivery.batches(count)
+    with zipfile.ZipFile(output, "w") as archive:
+        for batch in batches:
+            # Release the shared PyMuPDF lock and page cache between batches.
+            with _RENDER_LOCK, pymupdf.open(stream=pdf, filetype="pdf") as doc:
+                if len(doc) != count:
                     raise ValueError
-                continue
-            slide = deck.slides[n - 1]
-            analysis = slide_design.analyze(deck, slide, n)
-            issues = analysis["issues"] + _rendered_issues(page, pix, slide)
-            if args.get("require_notes") and not analysis["notes_excerpt"].strip():
-                issues.append(["missing_notes"])
-            content = deck_delivery.consistency(slide)
-            pages.append({"page": n, "score": max(0, 100 - _cost(issues) - 20 * len(content)),
-                          "issues": issues, "content_issues": content})
+                for n in batch:
+                    page = doc[n - 1]
+                    scale = 1600 / max(page.rect.width, page.rect.height)
+                    pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+                    if name == "ppt.render":
+                        png = pix.tobytes("png")
+                        if target:
+                            return "png", png
+                        archive.writestr(f"slide-{n:03}.png", png)
+                        if output.tell() > 16 * 1024**2:
+                            raise ValueError
+                        continue
+                    slide = deck.slides[n - 1]
+                    analysis = slide_design.analyze(deck, slide, n)
+                    issues = analysis["issues"] + _rendered_issues(page, pix, slide)
+                    if args.get("require_notes") and not analysis["notes_excerpt"].strip():
+                        issues.append(["missing_notes"])
+                    content = deck_delivery.consistency(slide)
+                    pages.append(
+                        {
+                            "page": n,
+                            "score": max(0, 100 - _cost(issues) - 20 * len(content)),
+                            "issues": issues,
+                            "content_issues": content,
+                        }
+                    )
     if name == "ppt.render":
         return "zip", output.getvalue()
-    critical = {"blank", "clipped", "outside", "missing_notes", "missing_text", "overlap"}
-    score = round(sum(p["score"] for p in pages) / count, 1)
-    passed = not errors and score >= deck_delivery.PASS_SCORE and not any(i[0] in critical for p in pages for i in p["issues"])
-    report = {"passed": passed, "score": score, "errors": errors, "pages": pages, "rendered_pages": len(pages),
-              "review_batches": batches}
+    score = round(sum(p["score"] for p in pages) / len(pages), 1)
+    passed = not errors and score >= deck_delivery.PASS_SCORE and not any(deck_review._issues(p) for p in pages)
+    report = {
+        "passed": passed,
+        "score": score,
+        "errors": errors,
+        "pages": pages,
+        "rendered_pages": len(pages),
+        "review_batches": batches,
+    }
     deck_delivery.gate(report, count)
     plain = [
         i

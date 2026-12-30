@@ -10,7 +10,7 @@ from pptx import Presentation
 from prism_tools.engines.local import local_office
 
 from app.core.errors import AppError
-from app.services.tooling.office.deck import deck_catalog, deck_delivery, deck_review
+from app.services.tooling.office.deck import deck_catalog, deck_delivery, deck_pipeline, deck_review
 
 
 def montage(images):
@@ -138,7 +138,9 @@ def refine(body, requests):
     deck = Presentation(io.BytesIO(body))
     for n, action in requests.items():
         slide = deck.slides[n - 1]
-        if action == "align":
+        if action == "reflow":
+            deck_pipeline._repair(deck, slide)
+        elif action == "align":
             boxes = [s for s in slide.shapes if s.has_text_frame and s.text.strip()]
             for shape in boxes:
                 anchor = next(
@@ -163,9 +165,11 @@ async def repair(body, report, rows, locked, inspect):
         if i in locked:
             continue
         action = row.get("action")
-        if action in ("fit", "align", "emphasize_title"):
+        if any(issue[0] in ("outside", "overlap") for issue in page["issues"]):
+            requests[i + 1] = "reflow"
+        elif action in ("fit", "align", "emphasize_title"):
             requests[i + 1] = action
-        elif any(issue[0] in ("clipped", "missing_text", "outside", "overlap") for issue in page["issues"]):
+        elif any(issue[0] in ("clipped", "missing_text") for issue in page["issues"]):
             requests[i + 1] = "fit"
     if not requests:
         return body, report, {}
@@ -179,9 +183,8 @@ async def repair(body, report, rows, locked, inspect):
         for a, b in zip(report["pages"], after["pages"], strict=True)
     ):
         return body, report, {}
-    if (
-        all(not rows[n - 1].get("action") or rows[n - 1]["action"] == "none" for n in requests)
-        and not any(b["score"] > a["score"] for a, b in zip(report["pages"], after["pages"], strict=True))
+    if all(not rows[n - 1].get("action") or rows[n - 1]["action"] == "none" for n in requests) and not any(
+        b["score"] > a["score"] for a, b in zip(report["pages"], after["pages"], strict=True)
     ):
         return body, report, {}
     return revised, after, requests
