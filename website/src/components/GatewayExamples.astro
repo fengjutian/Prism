@@ -1,0 +1,79 @@
+﻿---
+import { ArrowRight, ArrowDown } from 'lucide-react';
+const { lang } = Astro.props;
+const en = lang === 'en';
+const steps = [
+  ['quota', '预留配额', 'Reserve', '还有多少可用额度？', 'Is there room?'],
+  ['routes', '匹配路由', 'Route', '哪些候选满足请求？', 'Which models qualify?'],
+  ['resilience', '尝试调用', 'Attempt', '已经输出内容了吗？', 'Has output started?'],
+  ['settlement', '结算用量', 'Settle', '上游返回了用量吗？', 'Is usage available?'],
+];
+const examples = [
+  ['正常返回', 'Success', 'A 返回完整结果和 620 token 用量。', 'A returns a complete answer and reports 620 tokens.', 'A', '620', '释放 380 token', 'Release 380 tokens'],
+  ['输出前失败', 'Early failure', 'A 的重试机会耗尽，仍未输出。B 在截止前完成并报告 710 token。', 'A exhausts retries before output. B finishes within the deadline and reports 710 tokens.', 'A → B', '710', '释放 290 token', 'Release 290 tokens'],
+  ['输出后中断', 'Interrupted', 'A 已输出第一段，随后断开且未报告用量。保留部分结果，标记中断。', 'A disconnects after the first chunk without usage. Keep the partial response and mark it incomplete.', 'A', '1,000', '不切换到 B', 'No switch to B'],
+  ['全部失败', 'No output', 'A 和 B 都在输出前失败，本次调用没有返回任何内容。', 'Both A and B fail before emitting any output.', 'A → B', '0', '释放全部预留', 'Release the reservation'],
+];
+---
+<figure>
+  <figcaption>{en ? 'Request path · Select a stage for details' : '请求路径 · 点击节点查看对应规则'}</figcaption>
+  <div class="path">
+    {steps.map(([id, zh, english, note, hint], i) => (
+      <a href={'#' + id}>
+        <b>0{i + 1}</b><strong>{en ? english : zh}</strong>
+        <span>{en ? hint : note}</span>
+        {i < 3 && <><ArrowRight aria-hidden="true" size={18}/><ArrowDown aria-hidden="true" size={18}/></>}
+      </a>
+    ))}
+  </div>
+  <h3>{en ? 'What changes after the first chunk?' : '首段输出如何改变结果？'}</h3>
+  <p>{en ? 'Compare four simulated calls. Each reserves 1,000 tokens for a single run with primary A and fallback B. Figures illustrate the window quota only.' : '切换下面的模拟情景。每次运行只调用一次模型，预留 1,000 token，主候选为 A，备用为 B。这里仅演示窗口配额。'}</p>
+  <div class="cases">
+    {examples.map(([zh, english, note, hint, route, tokens, result, outcome], i) => (
+      <div class="case">
+        <input type="radio" name="gateway-scenario" id={'scenario-' + i} checked={i === 0}/>
+        <label for={'scenario-' + i}>{en ? english : zh}</label>
+        <div class="answer">
+          <p>{en ? hint : note}</p>
+          <dl>
+            <div><dt>{en ? 'Providers' : '尝试顺序'}</dt><dd>{route}</dd></div>
+            <div><dt>{en ? 'Tokens settled' : '结算 token'}</dt><dd>{tokens}</dd></div>
+            <div><dt>{en ? 'Outcome' : '处理结果'}</dt><dd>{en ? outcome : result}</dd></div>
+          </dl>
+        </div>
+      </div>
+    ))}
+  </div>
+</figure>
+<style>
+  figure { margin: 24px 0; container-type: inline-size; font-size: 14px; }
+  figcaption, dt, span { color: var(--muted); }
+  .path { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; margin-top: 14px; }
+  .path a[href] { display: grid; gap: 6px; position: relative; padding: 14px; border: 1px solid var(--line); border-radius: 10px; text-decoration: none; }
+  .path a:hover, .path a:focus-visible { border-color: var(--green2); }
+  .path :global(svg) { position: absolute; right: -23px; top: calc(50% - 9px); }
+  .path :global(svg:last-child) { display: none; }
+  b { font: 13px monospace; }
+  strong, dd { font-size: 16px; }
+  .cases { display: flex; flex-wrap: wrap; gap: 8px; }
+  .case { display: contents; }
+  input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  label { cursor: pointer; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--line); flex: 1 0 auto; text-align: center; }
+  input:focus-visible + label { outline: 2px solid currentColor; outline-offset: 2px; }
+  input:checked + label, .answer { background: color-mix(in srgb, var(--green) 8%, transparent); }
+  input:checked + label { border-color: var(--green2); font-weight: 650; }
+  .answer { display: none; order: 1; flex-basis: 100%; border-radius: 10px; padding: 18px; }
+  input:checked ~ .answer { display: block; }
+  .answer p { margin: 0 0 16px; }
+  dl { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 10px; margin: 0; padding-top: 14px; border-top: 1px solid var(--line); }
+  dd { margin: 4px 0 0; font-weight: 650; }
+  @container (max-width: 640px) {
+    .path, dl { grid-template-columns: 1fr; }
+    .path a[href] { grid-template-columns: auto 1fr; align-items: center; }
+    span { grid-column: 2; }
+    .path :global(svg) { display: none; }
+    .path :global(svg:last-child) { display: block; top: auto; bottom: -23px; right: calc(50% - 9px); }
+    label { flex-basis: 40%; }
+    dl div { display: flex; align-items: baseline; justify-content: space-between; }
+  }
+</style>

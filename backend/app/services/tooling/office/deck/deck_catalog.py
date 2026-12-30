@@ -137,6 +137,7 @@ def configure(name, schema):
         props.update(page=PAGE, after_page=PAGE)
     if name == "ppt.regenerate_slide":
         props.update(
+            redesign=choices("rows", "columns", "comparison", "example", "timeline", "steps", "focus", "cover"),
             title=string(300),
             text=string(3000),
             replacements={
@@ -172,6 +173,7 @@ def configure(name, schema):
                         "title",
                         "text",
                         "replacements",
+                        "redesign",
                         "notes",
                         "bilingual",
                         "layout",

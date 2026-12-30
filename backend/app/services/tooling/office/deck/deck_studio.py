@@ -183,7 +183,7 @@ def paginate(args, *, adaptive=False):
     result = deepcopy(args)
     out = []
     for spec in result["slides"]:
-        if any(k in spec for k in ("elements","visual","layout")) or spec.get("design") == "cover":
+        if any(k in spec for k in ("elements", "visual", "layout")) or spec.get("design") == "cover":
             out.append(spec)
             continue
         groups = []
@@ -193,9 +193,11 @@ def paginate(args, *, adaptive=False):
         blocks = spec.get("blocks") or [{"body": line} for line in spec["text"].splitlines() if line.strip()]
         if automatic:
             units = sum(deck_composition._units(b.get("heading", "") + b["body"]) for b in blocks)
-            if (spec.get("design", "auto") != "auto" or
-                (units <= cap * 2 and len(blocks) <= 6) or
-                (not spec.get("blocks") and deck_direction.native_visual(spec))):
+            if (
+                spec.get("design", "auto") != "auto"
+                or (units <= cap * 2 and len(blocks) <= 6)
+                or (not spec.get("blocks") and deck_direction.native_visual(spec))
+            ):
                 out.append(spec)
                 continue
         for block in blocks:

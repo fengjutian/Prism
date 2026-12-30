@@ -55,11 +55,13 @@ def assign_assets(args):
     slides = []
     for i, raw in enumerate(args["slides"]):
         slide = dict(raw)
-        alias = next((key for key in (f"page_{i+1}", slide["title"], "cover" if not i else None) if key in assets), None)
+        alias = next(
+            (key for key in (f"page_{i + 1}", slide["title"], "cover" if not i else None) if key in assets), None
+        )
         if (
             alias in assets
             and not any(k in slide for k in ("blocks", "visual", "elements", "layout"))
-            and (slide.get("design", "auto") in ("auto", "cover") or alias == f"page_{i+1}")
+            and (slide.get("design", "auto") in ("auto", "cover") or alias == f"page_{i + 1}")
             and len(slide["text"]) <= 180
         ):
             slide["visual"] = {"kind": "image", "asset": alias, "fit": "contain"}
@@ -99,16 +101,33 @@ def compose(slide, design, direction):
         slide["visual"] = visual
         return visual["kind"]
     parts = deck_composition._sections(slide)
-    if (direction["style"] in ("consulting", "analytics") and not direction["avoid_cards"]
-        and len(parts) == 4 and all(h and b and deck_composition._units(h+b) <= 55 for h,b in parts)
-        and design not in ("timeline", "steps")):
+    if (
+        direction["style"] in ("consulting", "analytics")
+        and not direction["avoid_cards"]
+        and len(parts) == 4
+        and all(h and b and deck_composition._units(h + b) <= 55 for h, b in parts)
+        and design not in ("timeline", "steps")
+    ):
         slide["elements"] = []
         for i, (heading, body) in enumerate(parts):
-            x, y = 0.06 + (i % 2)*0.46, 0.23 + (i // 2)*0.35
-            slide["elements"].extend([
-                {"kind":"text","text":heading,"box":[x,y,0.415,0.1],"bold":True,"size":direction["body_pt"]+3},
-                {"kind":"text","text":body,"box":[x,y+0.105,0.415,0.21],"size":direction["body_pt"]},
-            ])
+            x, y = 0.06 + (i % 2) * 0.46, 0.23 + (i // 2) * 0.35
+            slide["elements"].extend(
+                [
+                    {
+                        "kind": "text",
+                        "text": heading,
+                        "box": [x, y, 0.415, 0.1],
+                        "bold": True,
+                        "size": direction["body_pt"] + 3,
+                    },
+                    {
+                        "kind": "text",
+                        "text": body,
+                        "box": [x, y + 0.105, 0.415, 0.21],
+                        "size": direction["body_pt"],
+                    },
+                ]
+            )
         return "quadrants"
     if len(parts) != 2 or design not in ("columns", "rows", "focus"):
         return design

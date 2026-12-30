@@ -4,20 +4,31 @@ import re
 from decimal import Decimal
 
 ARCS = {
-    "training": (r"培训|教学|入门|training|workshop|beginner",
+    "training": (
+        r"培训|教学|入门|training|workshop|beginner",
         "学习目标|常见误区|操作示范|动手练习|结果核对|进阶应用|复习与反馈",
-        "Learning goals|Common mistakes|Demonstration|Guided practice|Check the result|Advanced use|Feedback"),
-    "launch": (r"发布|产品演示|launch|keynote",
+        "Learning goals|Common mistakes|Demonstration|Guided practice|Check the result|Advanced use|Feedback",
+    ),
+    "launch": (
+        r"发布|产品演示|launch|keynote",
         "用户难题|产品价值|场景演示|方案对比|使用反馈|上线计划|采用条件",
-        "Customer problem|Value proposition|Product demo|Alternatives|Feedback|Rollout|Adoption"),
-    "decision": (r"决策|董事|管理层|领导|预算|executive|board|decision",
+        "Customer problem|Value proposition|Product demo|Alternatives|Feedback|Rollout|Adoption",
+    ),
+    "decision": (
+        r"决策|董事|管理层|领导|预算|executive|board|decision",
         "建议与决策事项|事实依据|成本与收益|备选方案|主要风险|实施路径|验收标准",
-        "Decision requested|Evidence|Costs and benefits|Alternatives|Risks|Execution|Success criteria"),
-    "research": (r"研究|学术|论文|research|thesis",
+        "Decision requested|Evidence|Costs and benefits|Alternatives|Risks|Execution|Success criteria",
+    ),
+    "research": (
+        r"研究|学术|论文|research|thesis",
         "研究问题|已有证据|方法与样本|主要发现|局限性|讨论|后续验证",
-        "Research question|Prior evidence|Methods and sample|Findings|Limitations|Discussion|Next experiment"),
-    "briefing": (r".*", "现状与问题|事实与数据|可选方案|建议方案|实施路径|风险与应对|效果衡量",
-        "Context|Evidence|Options|Recommendation|Execution|Risks|Measurement"),
+        "Research question|Prior evidence|Methods and sample|Findings|Limitations|Discussion|Next experiment",
+    ),
+    "briefing": (
+        r".*",
+        "现状与问题|事实与数据|可选方案|建议方案|实施路径|风险与应对|效果衡量",
+        "Context|Evidence|Options|Recommendation|Execution|Risks|Measurement",
+    ),
 }
 
 
@@ -37,20 +48,34 @@ def image_jobs(slides, direction):
     for n, slide in enumerate(slides, 1):
         if any(key in slide for key in ("visual", "elements", "layout", "blocks")):
             continue
-        if n != 1 and (n == len(slides) or not re.search(
-            r"场景|案例|示范|演示|产品|应用|demo|case study|product|example", slide["title"], re.I
-        )):
+        if n != 1 and (
+            n == len(slides)
+            or not re.search(
+                r"场景|案例|示范|演示|产品|应用|demo|case study|product|example", slide["title"], re.I
+            )
+        ):
             continue
-        jobs.append({"page": n, "tool": "media.generate_image",
-                     "arguments": {"prompt": slide["image_brief"], "size": "1024x1536"},
-                     "asset": f"page_{n}"})
+        jobs.append(
+            {
+                "page": n,
+                "tool": "media.generate_image",
+                "arguments": {"prompt": slide["image_brief"], "size": "1024x1536"},
+                "asset": f"page_{n}",
+            }
+        )
         if len(jobs) == 4:
             break
     return jobs
 
 
 def chart_from_lines(lines, title):
-    pairs = [re.fullmatch(r"([^:：\n]{1,30})[:：]\s*(-?\d{1,10}(?:\.\d{1,4})?)\s*(%|万元|亿元|元|万|亿|人|台|件|次|天|小时)?", line) for line in lines]
+    pairs = [
+        re.fullmatch(
+            r"([^:：\n]{1,30})[:：]\s*(-?\d{1,10}(?:\.\d{1,4})?)\s*(%|万元|亿元|元|万|亿|人|台|件|次|天|小时)?",
+            line,
+        )
+        for line in lines
+    ]
     if not all(pairs) or len({m[3] for m in pairs}) != 1:
         return None
     labels = [m[1].strip() for m in pairs]
@@ -59,17 +84,30 @@ def chart_from_lines(lines, title):
     unit = pairs[0][3] or ""
     values = [Decimal(m[2]) for m in pairs]
     share = re.search(r"占比|份额|构成|share|breakdown", title, re.I)
-    if not (share or unit or re.search(r"统计|趋势|销量|营收|增长|分布|数据|数量|销售|收入|利润|sales|revenue|trend|volume|count", title, re.I)):
+    if not (
+        share
+        or unit
+        or re.search(
+            r"统计|趋势|销量|营收|增长|分布|数据|数量|销售|收入|利润|sales|revenue|trend|volume|count", title, re.I
+        )
+    ):
         return None
-    kind = "pie" if share and unit == "%" and sum(values) == 100 and min(values) >= 0 and len(values) <= 6 else "auto"
+    kind = (
+        "pie" if share and unit == "%" and sum(values) == 100 and min(values) >= 0 and len(values) <= 6 else "auto"
+    )
     suffix = f" ({unit})" if unit and unit not in title else ""
-    return {"kind": kind, "categories": labels,
-            "series": [{"name": title[:60-len(suffix)] + suffix, "values": list(map(float, values))}]}
+    return {
+        "kind": kind,
+        "categories": labels,
+        "series": [{"name": title[: 60 - len(suffix)] + suffix, "values": list(map(float, values))}],
+    }
 
 
 # Compare only named facts with an explicit period or scope. Do not equate
 # unrelated values (e.g. regional sales and a company-wide total).
-_FACT = re.compile(r"^(.{1,64}?)\s*[:：=]\s*([+-]?\d{1,15}(?:\.\d{1,6})?)\s*(%|万元|亿元|元|万|亿|人|台|件|次|天|小时)?[。;；]?$")
+_FACT = re.compile(
+    r"^(.{1,64}?)\s*[:：=]\s*([+-]?\d{1,15}(?:\.\d{1,6})?)\s*(%|万元|亿元|元|万|亿|人|台|件|次|天|小时)?[。;；]?$"
+)
 _SCOPE = re.compile(r"20\d{2}|Q[1-4]\b|第.季度|截至|FY\d+", re.I)
 
 
@@ -122,8 +160,16 @@ def audit_deck(deck, pages, reference):
         row["has_title"] = bool(heading.strip())
 
 
-WEIGHTS = {"accuracy": 20, "narrative": 15, "visual": 15, "layout": 15, "imagery": 10,
-           "data": 10, "consistency": 10, "file": 5}
+WEIGHTS = {
+    "accuracy": 20,
+    "narrative": 15,
+    "visual": 15,
+    "layout": 15,
+    "imagery": 10,
+    "data": 10,
+    "consistency": 10,
+    "file": 5,
+}
 
 
 def score_deck(report):

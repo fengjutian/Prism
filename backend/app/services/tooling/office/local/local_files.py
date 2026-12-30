@@ -165,7 +165,11 @@ async def execute(db, invocation_id, run_id, name, args, grant):
 
             def inspect(data):
                 return deck_pipeline._inspect(
-                    "ppt.validate", Presentation(BytesIO(data)), data, {"reference_text": args.get("reference_text", "")}, pdf_bytes=preview(data)
+                    "ppt.validate",
+                    Presentation(BytesIO(data)),
+                    data,
+                    {"reference_text": args.get("reference_text", "")},
+                    pdf_bytes=preview(data),
                 )
 
             def sheet(data, pages):

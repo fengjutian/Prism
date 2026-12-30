@@ -13,6 +13,7 @@ from PIL import Image, ImageDraw
 from pptx import Presentation
 from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE
+from pptx.enum.shapes import MSO_SHAPE_TYPE
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.deck import slide_design
 from prism_tools.engines.local import local_office
@@ -41,7 +42,17 @@ def _plan(args):
     theme, direction = deck_direction.guidance(args, theme)
     points = args.get("points") or sections
     titles = [topic, *points, "Next steps" if en else "行动清单"]
-    weights = [1, *[5 if title in ("操作示范", "动手练习", "Demonstration", "Guided practice", "产品演示", "Product demo", "场景演示") else 3 for title in points], 2]
+    weights = [
+        1,
+        *[
+            5
+            if title
+            in ("操作示范", "动手练习", "Demonstration", "Guided practice", "产品演示", "Product demo", "场景演示")
+            else 3
+            for title in points
+        ],
+        2,
+    ]
     slides = []
     elapsed = 0
     for i, title in enumerate(titles):
@@ -95,6 +106,42 @@ def _plan(args):
         if en
         else [f"有哪些证据可以支持“{points[0]}”？", f"{audience}开始执行时最需要防范什么风险？"],
     }
+
+
+def redesign_text(deck, slide, options):
+    """Recompose only explicitly selected text slides, keeping slide identity and notes."""
+    title = slide.shapes.title
+    if (
+        title is None
+        or not options.get("text")
+        or any(key in options for key in ("layout", "replacements", "bilingual", "move_to"))
+    ):
+        raise ValueError
+    if any(
+        not shape.has_text_frame or shape.shape_type not in (MSO_SHAPE_TYPE.TEXT_BOX, MSO_SHAPE_TYPE.PLACEHOLDER)
+        for shape in slide.shapes
+    ):
+        raise ValueError
+    placeholder = slide.slide_layout.placeholders.get(1)
+    if placeholder is None:
+        raise ValueError
+    for shape in list(slide.shapes):
+        if shape.shape_id != title.shape_id:
+            shape._element.getparent().remove(shape._element)
+    slide.shapes.clone_placeholder(placeholder)
+    spec = {
+        "title": options.get("title", title.text),
+        "text": options["text"],
+        "condense": False,
+        "design": options["redesign"],
+    }
+    if len(deck_composition._sections(spec)) > 6:
+        raise ValueError
+    deck_composition.compose(
+        deck, slide, spec, options["page"] - 1, len(deck.slides), options.get("theme", "business")
+    )
+    if "notes" in options:
+        slide.notes_slide.notes_text_frame.text = options["notes"]
 
 
 def _file(path, read, ext):
@@ -188,7 +235,9 @@ def run_design(name, args, read, lock, inspect):
     if name == "ppt.template_list":
         return {
             "themes": {k: v.split() for k, v in catalog.THEMES.items()},
-            "styles": {k: {"theme": v[0], "imagery": v[1], "body_pt": v[3]} for k,v in deck_direction.STYLES.items()},
+            "styles": {
+                k: {"theme": v[0], "imagery": v[1], "body_pt": v[3]} for k, v in deck_direction.STYLES.items()
+            },
             "layouts": catalog.LAYOUTS,
             "designs": deck_composition.DESIGNS,
             "visuals": {
@@ -252,10 +301,12 @@ def run_design(name, args, read, lock, inspect):
                 raise ValueError
             if len({e["page"] for e in edits}) != len(edits) or "move_to" in args:
                 raise ValueError
-            for edit in edits:
-                design.regenerate(deck, deck.slides[edit["page"] - 1], {**args, **edit})
         else:
-            design.regenerate(deck, deck.slides[args["page"] - 1], args)
+            edits = [args]
+        for edit in edits:
+            options = {**args, **edit}
+            operation = redesign_text if options.get("redesign") else design.regenerate
+            operation(deck, deck.slides[edit["page"] - 1], options)
     elif name in {"ppt.apply_theme", "ppt.beautify"}:
         logo = None
         if "baseline" in args:

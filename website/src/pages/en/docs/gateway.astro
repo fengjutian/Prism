@@ -3,16 +3,25 @@ import { Info } from 'lucide-react';
 import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
 import GatewayFlow from '../../../components/GatewayFlow.astro';
+import GatewayExamples from '../../../components/GatewayExamples.astro';
 
 const sections = [
   { id: 'concept', label: 'Concept diagram' },
   { id: 'duties', label: 'Gateway duties' },
+  { id: 'identity', label: 'From model ID to provider' },
   { id: 'routes', label: 'Providers and routes' },
+  { id: 'eligibility', label: 'Candidate eligibility' },
   { id: 'resilience', label: 'Retry and circuit breaking' },
+  { id: 'timeouts', label: 'Three timeout clocks' },
+  { id: 'breaker', label: 'Circuit recovery' },
   { id: 'quota', label: 'Quota gate' },
+  { id: 'settlement', label: 'Concurrent reservations' },
+  { id: 'ranking', label: 'Price and quality ranking' },
   { id: 'observability', label: 'Observability and API' },
+  { id: 'ledger', label: 'Daily budget reconciliation' },
   { id: 'walkthrough', label: 'Work through route precedence' },
   { id: 'diagnosis', label: 'Triage gateway failures' },
+  { id: 'rollout', label: 'Rollout and rollback' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -63,7 +72,11 @@ const retry = `gateway.stream():
   <section id="concept">
     <h2>Concept diagram</h2>
     <p>A call starts with a logical model ID, passes the quota gate, then expands into a candidate chain. Before the first token it may retry or switch; after that it only settles.</p>
-    <GatewayFlow lang="en" />
+    <GatewayExamples lang="en" />
+    <details class="overview">
+      <summary>Full diagram · scroll horizontally</summary>
+      <GatewayFlow lang="en" />
+    </details>
   </section>
 
   <section id="duties">
@@ -80,6 +93,22 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
     <p>Keeping providers "dumb" is deliberate: retry depends on whether bytes were already sent, and quota is cross-request state. Only the gateway knows both.</p>
   </section>
 
+  <section id="identity">
+    <h2>From model ID to provider</h2>
+    <p>Consider a report assistant requesting report-pro. Operations maps it to large on provider a with small on b as fallback. Record three names separately when tracing a call.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Identity</th><th>Example</th><th>Use</th></tr></thead>
+        <tbody>
+          <tr><td>Logical ID</td><td>report-pro</td><td>Agent.model and runs.model preserve the business entry point across runs.</td></tr>
+          <tr><td>Provider ID</td><td>a or b</td><td>Check runs.provider_id to identify the actual service.</td></tr>
+          <tr><td>Upstream model</td><td>large or small</td><td>Pair it with the provider to inspect prices, quality scores and circuit state.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If the same logical ID reaches different providers, capture image presence, input size and configuration version first. Check ranking and circuit state next. The final provider ID alone cannot reconstruct skipped candidates.</p>
+  </section>
+
   <section id="routes">
     <h2>Providers and routes</h2>
     <p>Provider lists and route rules are configured only through environment variables, never through the API. The database holds quota numbers, not credentials.</p>
@@ -92,6 +121,24 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
       <li><code>Agent.model</code> and <code>runs.model</code> keep the logical ID while <code>runs.provider_id</code> records the actual upstream, so routing changes do not rewrite history.</li>
       <li>When <code>MODEL_PROVIDERS</code> is empty, legacy variables synthesize one upstream and existing deployments need no changes.</li>
     </ul>
+  </section>
+
+  <section id="eligibility">
+    <h2>Candidate eligibility</h2>
+    <p>Assume text-only A has an 8,000-token input limit. B supports images through its protocol and has a 16,000-token limit. Keep A ahead of B with healthy circuits and sufficient budget.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Request</th><th>Decision</th><th>Expected outcome</th></tr></thead>
+        <tbody>
+          <tr><td>Text, 7,200 tokens</td><td>Exactly 90% of A’s limit.</td><td>Try A first.</td></tr>
+          <tr><td>Text, 7,201 tokens</td><td>Above A’s threshold and within B’s 14,400.</td><td>Skip A and try B.</td></tr>
+          <tr><td>Image, 2,000 tokens</td><td>Only B supports images end to end.</td><td>Try B directly.</td></tr>
+          <tr><td>Text, 14,401 tokens</td><td>Both thresholds exceeded.</td><td>413. Reduce context.</td></tr>
+          <tr><td>Image with B removed</td><td>No eligible vision provider remains.</td><td>422. Check model and protocol support.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Use the gateway input estimate. Keep system instructions, history, retrieved passages and tools fixed while varying one input. Long history can exclude A even for a short final question.</p>
   </section>
 
   <section id="resilience">
@@ -108,6 +155,40 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
     <p>The circuit is keyed by <code>(provider_id, upstream_model)</code>: a 30-second sliding window opens at 20+ samples with more than 50% errors, then allows one probe after a 15-second cooldown. Open candidates are skipped; when all are open the call returns <code>503 model_unavailable</code>.</p>
   </section>
 
+  <section id="timeouts">
+    <h2>Three timeout clocks</h2>
+    <p>Suppose the overall deadline is 20 seconds and a provider allows 12 seconds per attempt. Each row is an independent case before any output reaches the client.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Elapsed</th><th>Remaining</th><th>Decision</th></tr></thead>
+        <tbody>
+          <tr><td>0 s</td><td>20 s</td><td>First attempt gets at most 12 seconds.</td></tr>
+          <tr><td>9 s</td><td>11 s</td><td>A permitted next attempt gets at most 11 seconds.</td></tr>
+          <tr><td>16 s</td><td>4 s</td><td>Below five seconds. Stop with 504.</td></tr>
+          <tr><td>Upstream 429</td><td>Decreases during backoff</td><td>Cap Retry-After at five seconds and check the remaining budget again.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>MODEL_IDLE_TIMEOUT_SECONDS defaults to 90 seconds and measures gaps between stream events. Reasoning events reset idle time while the overall deadline keeps advancing. If an active stream fails at a predictable elapsed time, inspect the overall deadline.</p>
+  </section>
+
+  <section id="breaker">
+    <h2>Circuit recovery</h2>
+    <p>Inspect a:large over a rolling 30-second window. Opening requires both a minimum sample count and a failure rate strictly above half. These are independent snapshots.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Window or state</th><th>Test</th><th>Next call</th></tr></thead>
+        <tbody>
+          <tr><td>15 failures in 19</td><td>Too few samples.</td><td>This window alone cannot open the circuit.</td></tr>
+          <tr><td>10 in 20</td><td>Exactly 50%.</td><td>Threshold not exceeded.</td></tr>
+          <tr><td>11 in 20</td><td>55% failure rate.</td><td>Open and look for a fallback.</td></tr>
+          <tr><td>After 15 seconds</td><td>Half-open.</td><td>Admit one probe. Success closes the circuit and failure reopens it.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The a:small circuit is independent. With local state, each worker sees its own samples. Record replica, upstream model and timestamp when only some requests bypass A.</p>
+  </section>
+
   <section id="quota">
     <h2>Quota gate</h2>
     <p>Quota moves from after-the-fact counting to reservation and settlement, covering the agent loop, subagents, scheduled tasks, memory distillation and summarization.</p>
@@ -120,6 +201,42 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
       <li>Expired reservations are reclaimed by a background loop. Resuming the same run after HITL approval does not reserve twice.</li>
       <li>Internal calls without a <code>key_id</code> fall back to the tenant quota rather than being allowed through.</li>
     </ul>
+  </section>
+
+  <section id="settlement">
+    <h2>Concurrent reservations</h2>
+    <p>Start with 4,000 tokens left in the window. With the character estimator, 3,200 input characters and an output cap of 2,048 require ceil(3,200 ÷ 3.2) + 2,048 = 3,048 tokens.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Event</th><th>Available</th><th>Reason</th></tr></thead>
+        <tbody>
+          <tr><td>A reserves</td><td>952</td><td>Held tokens are unavailable to concurrent requests.</td></tr>
+          <tr><td>B requests 1,200</td><td>952</td><td>Insufficient headroom. Rejection holds no new tokens.</td></tr>
+          <tr><td>A reports 1,400 used</td><td>2,600</td><td>Release 1,648. Final consumption is 1,400.</td></tr>
+          <tr><td>B requests 1,200 again</td><td>1,400</td><td>With no other activity, the reservation now fits.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If A succeeds without usage, the reservation is settled in full and 952 remain. Compare runs.usage_source with the window totals to distinguish provider usage from estimates. Reserved amounts do not establish the supplier invoice.</p>
+  </section>
+
+  <section id="ranking">
+    <h2>Price and quality ranking</h2>
+    <p>Assume the route supplies a:large and b:small. Prices are illustrative USD per million tokens and scores use one hypothetical evaluation set. At 2,000 input and 500 maximum output tokens, A costs an estimated $0.030 and B $0.003.</p>
+    <CodeBlock lang="bash" title="Price and quality ranking" code={`MODEL_PRICE_CURRENCY=USD
+MODEL_PRICES='{"a:large":{"input":10,"output":20},"b:small":{"input":1,"output":2}}'
+MODEL_GOVERNANCE='{"default":{"strategy":"cost","daily_tokens":1000000,"daily_cost_micros":10000000,"quality":{"a:large":98,"b:small":80}}}'`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Strategy</th><th>First</th><th>Ranking rule</th></tr></thead>
+        <tbody>
+          <tr><td>ordered</td><td>A</td><td>Keep the original order with A first.</td></tr>
+          <tr><td>cost</td><td>B</td><td>Lower estimated cost first. Break ties by higher quality.</td></tr>
+          <tr><td>quality</td><td>A</td><td>98 beats 80. Break ties by lower estimated cost.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>MODEL_GOVERNANCE applies to Gateway.stream. A tenant policy takes precedence over the entire wildcard policy without merging. Prices prefer provider:model and unrated candidates trail rated ones. Restart all replicas with consistent currency, policies, prices and Redis database.</p>
   </section>
 
   <section id="observability">
@@ -137,6 +254,25 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
       </table>
     </div>
     <p>The inbound layer reuses platform API keys, permissions, quotas and circuit breaking; it is not an unauthenticated proxy. Redis-backed circuit and quota modes can be enabled with <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code>, falling back to in-process or database implementations when unavailable.</p>
+  </section>
+
+  <section id="ledger">
+    <h2>Daily budget reconciliation</h2>
+    <p>With governance enabled, daily checks include used and held amounts per tenant in UTC. The example’s 10,000,000 micro-units equal $10. An omitted limit is unlimited and zero allows no spend. Run these commands from backend.</p>
+    <CodeBlock lang="bash" title="Daily budget reconciliation" code={`python -m app.services.usage_reporting.model_governance default --model chat
+python -m app.services.usage_reporting.model_governance default --day 2026-12-22`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Signal</th><th>Meaning</th><th>Follow-up</th></tr></thead>
+        <tbody>
+          <tr><td>estimated / unpriced</td><td>Estimated and unpriced call counts.</td><td>Check price coverage for the actual upstream model.</td></tr>
+          <tr><td>held_tokens / held_cost</td><td>Outstanding reservations.</td><td>Compare active requests with gateway_settlement_failed logs.</td></tr>
+          <tr><td>gateway_cost_anomaly</td><td>Threshold, reservation overrun or spending spike.</td><td>Compare sample size and mean by department and model.</td></tr>
+          <tr><td>unallocated</td><td>No department match.</td><td>Inspect mappings in key, user, agent order.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>The --model preview assumes 1,000 input and 1,000 output tokens. Real requests can rank differently. Upstream totals overlap logical RunCost figures, so keep them separate. Budget rejection of every candidate yields 429. An unavailable governance ledger yields 503.</p>
   </section>
 
   <section id="walkthrough">
@@ -164,6 +300,23 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
     <p>Related walkthrough · <a href="/en/docs/model-switching#walkthrough">Rehearse a fallback rollout</a></p>
   </section>
 
+  <section id="rollout">
+    <h2>Rollout and rollback</h2>
+    <p>Save the original test tenant routes, capabilities, ranking and prices. Use four fixed inputs and record logical model, provider, time to first chunk, final status and usage source. Change one setting at a time.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Test</th><th>Action</th><th>Pass condition</th></tr></thead>
+        <tbody>
+          <tr><td>Routing</td><td>Submit exact, prefix and wildcard IDs with short text.</td><td>Each first choice follows the expected rule.</td></tr>
+          <tr><td>Capabilities</td><td>Attach a test image to the same question.</td><td>Only vision-capable candidates handle it or 422 is returned.</td></tr>
+          <tr><td>Streaming</td><td>Disconnect a mock primary before and after output.</td><td>Eligible early fallback only. Later interruption preserves partial output.</td></tr>
+          <tr><td>Concurrency</td><td>Request two reservations exceeding available headroom together.</td><td>Both cannot be held simultaneously. Reconcile the final balance.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>If one replica consistently selects the wrong upstream, compare configuration versions and circuits. For a confirmed regression restore prior routes and policies, restart affected replicas and replay the same inputs. Retain both sets of run IDs. Rollback cannot undo supplier charges.</p>
+  </section>
+
   <section id="boundaries">
     <h2>Boundaries</h2>
     <ul>
@@ -180,3 +333,8 @@ Provider: OpenAI-compatible / Ollama / Anthropic / Mock
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  .overview summary { cursor: pointer; font-weight: 600; }
+  .overview :global(.diagram-scroll svg) { min-width: 1040px; }
+</style>

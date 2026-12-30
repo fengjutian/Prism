@@ -3,16 +3,25 @@ import { Info } from 'lucide-react';
 import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
 import GatewayFlow from '../../components/GatewayFlow.astro';
+import GatewayExamples from '../../components/GatewayExamples.astro';
 
 const sections = [
   { id: 'concept', label: '概念图' },
   { id: 'duties', label: '网关职责' },
+  { id: 'identity', label: '从逻辑模型到实际调用' },
   { id: 'routes', label: '上游与路由' },
+  { id: 'eligibility', label: '能力筛选与候选淘汰' },
   { id: 'resilience', label: '重试与熔断' },
+  { id: 'timeouts', label: '三种超时与重试时间线' },
+  { id: 'breaker', label: '熔断状态与恢复探测' },
   { id: 'quota', label: '配额闸门' },
+  { id: 'settlement', label: '并发预留与结算算例' },
+  { id: 'ranking', label: '按成本或质量排序' },
   { id: 'observability', label: '观测与接口' },
+  { id: 'ledger', label: '每日预算与费用对账' },
   { id: 'walkthrough', label: '路由匹配演练' },
   { id: 'diagnosis', label: '网关故障分流' },
+  { id: 'rollout', label: '上线验收与回退' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -63,7 +72,11 @@ const retry = `gateway.stream():
   <section id="concept">
     <h2>概念图</h2>
     <p>一次调用从逻辑模型 ID 开始，先过配额闸门，再展开候选链；首 token 之前可以重试或换候选，首 token 之后只结算不切换。</p>
-    <GatewayFlow lang="zh" />
+    <GatewayExamples lang="zh" />
+    <details class="overview">
+      <summary>完整网关图 · 可横向滚动查看</summary>
+      <GatewayFlow lang="zh" />
+    </details>
   </section>
 
   <section id="duties">
@@ -80,6 +93,22 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
     <p>Provider 保持「笨」是刻意的：重试取决于是否已经吐过内容，配额是跨请求状态，这两件事只有网关知道。</p>
   </section>
 
+  <section id="identity">
+    <h2>从逻辑模型到实际调用</h2>
+    <p>用报表助手做一次追踪。助手请求 report-pro，运维把它映射到 a 的 large，另配 b 的 small 作为备用。这里有三种名字，排查时要把它们分开记录。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>标识</th><th>示例</th><th>用途</th></tr></thead>
+        <tbody>
+          <tr><td>逻辑模型</td><td>report-pro</td><td>保存在 Agent.model 和 runs.model，便于对比同一业务入口的历史运行。</td></tr>
+          <tr><td>上游标识</td><td>a 或 b</td><td>通过 runs.provider_id 核对本次实际使用的服务。</td></tr>
+          <tr><td>上游模型</td><td>large 或 small</td><td>与上游标识组合后，用于查价格、质量分和熔断状态。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>如果连续两次的逻辑模型相同，上游却不同，先保存请求是否带图、输入长度和当时的配置版本。再检查候选排序和熔断状态。只看最终的 provider_id，无法还原前面跳过了哪些候选。</p>
+  </section>
+
   <section id="routes">
     <h2>上游与路由</h2>
     <p>上游清单与路由规则只走环境变量，不接受 API 写入；数据库里只放非敏感的路由配额数字，密钥永远不进库。</p>
@@ -92,6 +121,24 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
       <li><code>Agent.model</code> 与 <code>runs.model</code> 保留逻辑 ID，<code>runs.provider_id</code> 记录实际上游，换上游不污染历史报表。</li>
       <li><code>MODEL_PROVIDERS</code> 为空时用旧变量合成单上游，存量部署零改动。</li>
     </ul>
+  </section>
+
+  <section id="eligibility">
+    <h2>能力筛选与候选淘汰</h2>
+    <p>假设主候选 A 只支持文本，输入上限为 8,000 token。备用 B 支持图片，协议也能传图，输入上限为 16,000。下面固定顺序 A → B，假设两者健康、预算充足。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>请求</th><th>判断过程</th><th>预期结果</th></tr></thead>
+        <tbody>
+          <tr><td>纯文本，7,200 token</td><td>A 的 90% 边界正好是 7,200，没有超过。</td><td>先尝试 A。</td></tr>
+          <tr><td>纯文本，7,201 token</td><td>超过 A 的边界，仍在 B 的 14,400 以内。</td><td>跳过 A，尝试 B。</td></tr>
+          <tr><td>带图，2,000 token</td><td>A 不支持图片，B 的模型与协议都支持。</td><td>直接尝试 B。</td></tr>
+          <tr><td>纯文本，14,401 token</td><td>两个候选都超过输入边界。</td><td>返回 413，先缩短上下文。</td></tr>
+          <tr><td>带图，移除 B</td><td>剩下的模型无法消费图片。</td><td>返回 422，检查视觉能力声明和协议。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>这里的数字是网关估算的输入量。做边界测试时，固定系统提示、历史、检索片段和工具清单，只改变一个变量。用户最后一句话很短，也可能因为历史过长而跳过 A。</p>
   </section>
 
   <section id="resilience">
@@ -108,6 +155,40 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
     <p>熔断按 <code>(provider_id, upstream_model)</code> 维度统计：30 秒滑动窗口，样本 ≥ 20 且错误率 &gt; 50% 打开，冷却 15 秒后放一个探测请求。打开期间跳过该候选、走候选链；全部打开返回 <code>503 model_unavailable</code>。</p>
   </section>
 
+  <section id="timeouts">
+    <h2>三种超时与重试时间线</h2>
+    <p>假设总截止时间为 20 秒，上游单次超时为 12 秒。一次连接失败后还有没有机会切换，取决于已经花掉的时间。下面各行表示独立情形，均假设尚未向客户端输出。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>时刻</th><th>剩余时间</th><th>处理方式</th></tr></thead>
+        <tbody>
+          <tr><td>第 0 秒</td><td>20 秒</td><td>首次尝试最多使用 12 秒。</td></tr>
+          <tr><td>第 9 秒</td><td>11 秒</td><td>若允许下一次尝试，单次超时最多为 11 秒。</td></tr>
+          <tr><td>第 16 秒</td><td>4 秒</td><td>不足 5 秒，不再发起新尝试，返回 504。</td></tr>
+          <tr><td>上游返回 429</td><td>随等待递减</td><td>Retry-After 最多等待 5 秒，等待后重新检查剩余时间。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>流空闲计时器 MODEL_IDLE_TIMEOUT_SECONDS 默认 90 秒，只看相邻事件之间的静默期。持续返回推理事件可以重置空闲计时，但不能延长总截止时间。若每隔几秒都有输出却仍在固定时刻失败，优先核对总截止时间。</p>
+  </section>
+
+  <section id="breaker">
+    <h2>熔断状态与恢复探测</h2>
+    <p>以 a:large 为例，观察同一个 30 秒滑动窗口。触发条件同时要求样本量足够且错误率严格大于一半。下表展示不同窗口快照。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>窗口或状态</th><th>判断</th><th>下一次调用</th></tr></thead>
+        <tbody>
+          <tr><td>19 次中失败 15 次</td><td>样本不足 20。</td><td>不会仅凭这个窗口打开熔断。</td></tr>
+          <tr><td>20 次中失败 10 次</td><td>刚好 50%。</td><td>未越过错误率阈值。</td></tr>
+          <tr><td>20 次中失败 11 次</td><td>错误率为 55%。</td><td>打开熔断，优先找可用备用。</td></tr>
+          <tr><td>冷却 15 秒后</td><td>进入半开探测。</td><td>放行一个探测请求，成功后恢复，失败则重新打开。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>同一服务上的 a:small 有独立状态。默认进程内模式下，不同 worker 观察到的样本也不同。排查“有时绕过 A、有时仍请求 A”时，把副本标识、上游模型和采样时间一起记录。</p>
+  </section>
+
   <section id="quota">
     <h2>配额闸门</h2>
     <p>配额从「事后统计」变成「事前预留 + 事后结算」，覆盖 Agent 循环、子代理、定时任务、记忆提炼与摘要压缩。</p>
@@ -120,6 +201,42 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
       <li>过期的预留由后台循环回收；HITL 审批续跑同一个 run 不重复预留。</li>
       <li>没有 <code>key_id</code> 的内部调用落到租户配额，而不是放行。</li>
     </ul>
+  </section>
+
+  <section id="settlement">
+    <h2>并发预留与结算算例</h2>
+    <p>假设当前窗口还剩 4,000 token。使用默认字符估算，输入 3,200 个字符，输出上限为 2,048。第一次调用需要预留 ceil(3,200 ÷ 3.2) + 2,048 = 3,048 token。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>时点</th><th>可用余额</th><th>原因</th></tr></thead>
+        <tbody>
+          <tr><td>请求 A 完成预留</td><td>952</td><td>预留中的额度不能再分配给其他并发请求。</td></tr>
+          <tr><td>请求 B 同时申请 1,200</td><td>952</td><td>余额不足，拒绝 B。此次拒绝不消耗新的额度。</td></tr>
+          <tr><td>A 报告实际使用 1,400</td><td>2,600</td><td>释放差额 1,648，最终消费 1,400。</td></tr>
+          <tr><td>B 重新申请 1,200</td><td>1,400</td><td>假设没有其他请求，此时可完成预留。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>若 A 成功却没有返回 usage，按预留额结算，可用余额仍为 952。对比 runs.usage_source 和窗口用量时，先确认数据来自上游还是预留估算。预留值不代表供应商账单。</p>
+  </section>
+
+  <section id="ranking">
+    <h2>按成本或质量排序</h2>
+    <p>以下配置假定路由已经提供 a:large 和 b:small 两个候选。价格单位为每百万 token 的美元，分数来自假设的同一套评测。以预计输入 2,000、输出上限 500 为例，A 的预计费用是 0.030 美元，B 是 0.003 美元。</p>
+    <CodeBlock lang="bash" title="按成本或质量排序" code={`MODEL_PRICE_CURRENCY=USD
+MODEL_PRICES='{"a:large":{"input":10,"output":20},"b:small":{"input":1,"output":2}}'
+MODEL_GOVERNANCE='{"default":{"strategy":"cost","daily_tokens":1000000,"daily_cost_micros":10000000,"quality":{"a:large":98,"b:small":80}}}'`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>策略</th><th>首选</th><th>排序依据</th></tr></thead>
+        <tbody>
+          <tr><td>ordered</td><td>A</td><td>保持原候选顺序，假设 A 排在前面。</td></tr>
+          <tr><td>cost</td><td>B</td><td>预计总价低者优先，同价再比较质量分。</td></tr>
+          <tr><td>quality</td><td>A</td><td>98 分高于 80 分，同分再比较预计总价。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>MODEL_GOVERNANCE 只作用于 Gateway.stream。实际租户策略优先，未命中才使用 * 的完整策略，两者不会合并。价格优先匹配 provider:model，未评分候选排在有评分者之后。修改配置后重启全部副本，保持币种、策略、价格与 Redis 数据库一致。</p>
   </section>
 
   <section id="observability">
@@ -137,6 +254,25 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
       </table>
     </div>
     <p>入站兼容层复用平台 API Key、权限与现有配额 / 熔断，不是无鉴权代理。Redis 版熔断与配额可以通过 <code>GATEWAY_CIRCUIT_BACKEND=redis</code> / <code>GATEWAY_QUOTA_BACKEND=redis</code> 开启，不可用时回退到进程内 / 数据库实现。</p>
+  </section>
+
+  <section id="ledger">
+    <h2>每日预算与费用对账</h2>
+    <p>启用成本治理时，租户每天按 UTC 单独检查已用量与预占量。上例的 10,000,000 微单位相当于 10 美元。省略限额表示不限制，填写 0 表示没有可用额度。运维人员可以在 backend 目录运行下列命令。</p>
+    <CodeBlock lang="bash" title="每日预算与费用对账" code={`python -m app.services.usage_reporting.model_governance default --model chat
+python -m app.services.usage_reporting.model_governance default --day 2026-12-22`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>报表信号</th><th>如何理解</th><th>核对动作</th></tr></thead>
+        <tbody>
+          <tr><td>estimated / unpriced</td><td>估算次数与未计价次数。</td><td>核对价格表是否覆盖实际供应商模型。</td></tr>
+          <tr><td>held_tokens / held_cost</td><td>仍在预占的数量和金额。</td><td>对照活跃请求和 gateway_settlement_failed 日志，检查是否有遗留预占。</td></tr>
+          <tr><td>gateway_cost_anomaly</td><td>金额超过单次阈值、超出预占或出现异常波动。</td><td>按部门和实际模型核对样本量及历史均值。</td></tr>
+          <tr><td>unallocated</td><td>没有命中部门映射。</td><td>按 key、user、agent 的顺序检查 ID 映射。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>带 --model 的排序预览使用输入和输出各 1,000 token，可能与真实请求的排序不同。按实际上游分组的金额和按逻辑模型统计的 RunCost 有重叠，不要相加。所有候选都因预算被拒时返回 429，治理账本不可用时返回 503。</p>
   </section>
 
   <section id="walkthrough">
@@ -164,6 +300,23 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
     <p>相关演练 · <a href="/docs/model-switching#walkthrough">备用模型上线演练</a></p>
   </section>
 
+  <section id="rollout">
+    <h2>上线验收与回退</h2>
+    <p>先在测试租户保存原始路由、模型能力、排序策略与单价。固定四类输入，分别记录逻辑模型、实际上游、首段等待时间、结束状态及用量来源。一次只改变一项配置。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>测试</th><th>操作</th><th>通过条件</th></tr></thead>
+        <tbody>
+          <tr><td>路由回归</td><td>固定短文本，依次请求精确、前缀和通配 ID。</td><td>三条请求都能解释首选来源。</td></tr>
+          <tr><td>能力回归</td><td>对同一问题增加一张测试图。</td><td>只由支持图片的候选处理，或明确返回 422。</td></tr>
+          <tr><td>流式回归</td><td>让模拟主候选分别在首段前后断开。</td><td>输出前允许按规则切换，输出后保留中断状态且不拼接。</td></tr>
+          <tr><td>并发回归</td><td>让两次预留之和超过剩余额度。</td><td>预留期间不会同时放行，结算后余额可复算。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>如果某个副本持续选择错误上游，先比较各副本的配置版本和熔断状态。确认是变更造成后，恢复原路由与治理配置并重启相关副本。用同一批输入复测，保留变更前后的运行标识。回退配置不会撤销已产生的供应商费用。</p>
+  </section>
+
   <section id="boundaries">
     <h2>边界</h2>
     <ul>
@@ -180,3 +333,8 @@ Provider：OpenAI 兼容 / Ollama / Anthropic / Mock
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  .overview summary { cursor: pointer; font-weight: 600; }
+  .overview :global(.diagram-scroll svg) { min-width: 1040px; }
+</style>
