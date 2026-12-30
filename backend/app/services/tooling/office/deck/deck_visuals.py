@@ -10,7 +10,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Pt
 
-from app.services.tooling.office.deck import deck_charts
+from app.services.tooling.office.deck import deck_charts, deck_standards
 from app.services.tooling.office.deck import deck_design as design
 from app.services.tooling.office.deck.deck_catalog import choices, string
 
@@ -93,6 +93,32 @@ VISUAL = {
         ),
     ]
 }
+
+
+def finish_charts(slide, spec, args):
+    if args.get("preserve_layout") or "template_page" in spec:
+        return
+    style = deck_standards.rules(args)
+    visuals = [s["visual"] for s in [spec,*spec.get("elements",[])] if "categories" in s.get("visual",{})]
+    for shape, visual in zip((s for s in slide.shapes if s.has_chart), visuals, strict=False):
+        chart = shape.chart
+        chart.font.name = style.font
+        chart.font.size = Pt(style.chart_pt)
+        categories = visual["categories"]
+        if len(chart.series)!=1 or len(categories)>10 or visual["kind"] not in ("auto","column","bar","line","area","pie","doughnut"):
+            continue
+        plot = chart.plots[0]
+        plot.has_data_labels = True
+        labels = plot.data_labels
+        labels.font.size = Pt(style.chart_pt)
+        unit = spec.get("unit","").replace('"',"")
+        fmt = "#,##0" if all(float(x).is_integer() for x in chart.series[0].values if x is not None) else "#,##0.00"
+        labels.number_format = fmt + (f'"{unit}"' if unit else "")
+        if spec.get("emphasis") in categories:
+            _,ink,accent = design.palette({"theme":args.get("theme","business"),**args.get("brand",{})})
+            for category, point in zip(categories,chart.series[0].points,strict=True):
+                point.format.fill.solid()
+                point.format.fill.fore_color.rgb = accent if category==spec["emphasis"] else ink
 
 
 def chart_kind(categories):

@@ -11,6 +11,8 @@ from app.services.tooling.office.deck import deck_checkpoint, deck_delivery
 
 
 def simpler(spec):
+    if "table" in spec or "type" in spec:
+        return None
     if "elements" in spec:
         items = deepcopy(spec["elements"])
         if len(items) > 8:

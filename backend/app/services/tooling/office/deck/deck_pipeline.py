@@ -34,6 +34,10 @@ from app.services.tooling.office.deck import (
     deck_planner,
     deck_professional,
     deck_review,
+    deck_components,
+    deck_ir,
+    deck_standards,
+    deck_tables,
     deck_studio,
     deck_visuals,
 )
@@ -67,6 +71,8 @@ def schema_for(name, schema):
         props["slides"]["items"]["properties"]["notes"] = {"type": "string", "maxLength": 4000}
         if name == "ppt.create_deck":
             props.update(deck_studio.OPTIONS)
+            props.update(deck_ir.OPTIONS)
+            props["slides"]["items"]["properties"].update(deck_ir.FIELDS)
             presentation_options = {
                 "polish": {"type": "boolean"},
                 "transition": deck_catalog.choices("none", "fade", "wipe", "push"),
@@ -312,8 +318,14 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
 def structured_slides(args):
     if "visual_plan" in args:
         return args
+    if any(set(s) & {"type","table","message","data","steps","conclusion"} for s in args["slides"]):
+        args = deck_studio.normalize_diagrams(args)
+    args = deck_tables.paginate(deck_ir.prepare(args))
     prepared = deck_studio.paginate(_upgrade_outline(deck_professional.edit_copy(args)), adaptive=True)
     result = deck_planner.plan({**prepared, "auto_split": False})
+    deck_ir.timing(result)
+    result["visual_plan"]["standards"] = deck_standards.describe(result)
+    result["visual_plan"]["seconds"] = [s.get("seconds") for s in result["slides"]]
     result["visual_plan"]["polished_input_pages"] = prepared.get("polished_pages", [])
     return result
 
@@ -356,6 +368,12 @@ def run(name, args, read):
             _style(deck, args.get("theme", "business"))
 
         def build(deck, slide, spec, index):
+            if name == "ppt.create_deck" and ("table" in spec or spec.get("type") in deck_ir.COMPONENTS):
+                renderer = deck_tables if "table" in spec else deck_components
+                renderer.render(deck, slide, spec, args)
+                if spec.get("notes"):
+                    slide.notes_slide.notes_text_frame.text = spec["notes"]
+                return
             if name == "ppt.create_deck" and "elements" in spec:
                 notes = deck_canvas.canvas(deck, slide, spec, args, read)
                 if notes:
@@ -391,6 +409,9 @@ def run(name, args, read):
             for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
                 build(deck, slide, spec, index)
         if name == "ppt.create_deck":
+            for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
+                deck_standards.apply(deck, slide, spec, args, index)
+                deck_visuals.finish_charts(slide, spec, args)
             deck_canvas.apply_brand(deck, args, read)
             if template is not None:
                 deck_professional.apply_template(deck, template, args)

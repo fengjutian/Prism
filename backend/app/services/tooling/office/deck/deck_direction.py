@@ -60,7 +60,8 @@ def assign_assets(args):
         )
         if (
             alias in assets
-            and not any(k in slide for k in ("blocks", "visual", "elements", "layout"))
+            and slide.get("type") in (None, "cover", "image")
+            and not any(k in slide for k in ("blocks", "visual", "elements", "layout","table"))
             and (slide.get("design", "auto") in ("auto", "cover") or alias == f"page_{i + 1}")
             and len(slide["text"]) <= 180
         ):

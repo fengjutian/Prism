@@ -18,6 +18,8 @@ from prism_tools.engines.local import local_office
 
 from app.services.tooling.office.deck import deck_catalog as catalog
 from app.services.tooling.office.deck import (
+    deck_ir,
+    deck_standards,
     deck_composition,
     deck_direction,
     deck_intelligence,
@@ -235,6 +237,9 @@ def _sheet(sources, lock, *, pdf_bytes=None):
 def run_design(name, args, read, lock, inspect):
     if name == "ppt.template_list":
         return {
+            "scenarios": {k: dict(style=s,theme=t,density=d) for k,(s,t,d) in deck_ir.TEMPLATES.items()},
+            "slide_types": list(deck_ir.TYPES),
+            "standards": deck_standards.describe({}),
             "themes": {k: v.split() for k, v in catalog.THEMES.items()},
             "styles": {
                 k: {"theme": v[0], "imagery": v[1], "body_pt": v[3]} for k, v in deck_direction.STYLES.items()

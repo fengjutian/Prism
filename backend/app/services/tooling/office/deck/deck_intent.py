@@ -4,6 +4,8 @@ import json
 import math
 from copy import deepcopy
 
+from app.services.tooling.office.deck import deck_ir
+
 
 def model_contract(schema, *, compact=False):
     contract = deepcopy(schema)
@@ -25,6 +27,9 @@ def model_contract(schema, *, compact=False):
         steps={"type": "array", "minItems": 2, "maxItems": 8, "items": {"type": "string", "maxLength": 80}},
         conclusion={"type": "string", "maxLength": 600},
     )
+    if "type" in fields:
+        fields["data"] = {"anyOf":[fields["data"],{"type":"array","minItems":1,"maxItems":100,"items":{"type":"object","minProperties":2,"maxProperties":8,"additionalProperties":deck_ir.CELL}}]}
+        fields["message"] = {"type":"string","maxLength":600}
     item["required"] = [key for key in item.get("required", []) if key != "text"]
     tip = "图表传 data（标签到数值的对象），流程传 steps（字符串数组），二选一。结论用 conclusion，普通页传 text。"
     if compact:
@@ -106,7 +111,7 @@ def compile_slide(slide):
         if not isinstance(values, dict) or slide.get("layout") not in (None, "图表加结论", "chart"):
             return
         visual = {
-            "kind": "auto",
+            "kind": slide.get("type") if slide.get("type") in deck_ir.CHARTS else "auto",
             "categories": list(values),
             "series": [
                 {
@@ -141,7 +146,21 @@ def preflight(slides):
     for page, slide in enumerate(slides, 1):
         if not isinstance(slide, dict):
             continue
-        keys = [k for k in ("elements", "visual", "blocks") if k in slide]
+        keys = [k for k in ("elements", "visual", "blocks","table") if k in slide]
+        kind = slide.get("type")
+        if "table" in slide:
+            table = slide["table"]
+            for n,row in enumerate(table["rows"]):
+                if len(row)!=len(table["columns"]):
+                    issues.append((page,f"table.rows[{n}]","length_mismatch"))
+            if any(i>len(table["rows"]) for i in table.get("highlight_rows",[])):
+                issues.append((page,"table.highlight_rows","out_of_range"))
+        elif kind=="table":
+            issues.append((page,"table","required"))
+        if kind in deck_ir.COMPONENTS and kind!="table" and set(keys)-{"blocks"}:
+            issues.append((page,"type","mutually_exclusive"))
+        if kind in (*deck_ir.CHARTS,*deck_ir.GRAPHICS,"data_insight") and not set(keys)&{"visual","elements"}:
+            issues.append((page,"type","missing_visual"))
         if len(keys) > 1:
             issues.append((page, "+".join(keys), "mutually_exclusive"))
         elements = slide.get("elements", [])
