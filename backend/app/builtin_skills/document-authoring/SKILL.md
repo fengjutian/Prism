@@ -27,7 +27,7 @@ description: Write long-form enterprise documents (proposal / report / weekly / 
 3. 骨架定了再动手，**不要边写边改结构**——改结构等于整篇重写；
 4. 有明确读者时，在骨架里写一行"读者：X；他看完要做的决定：Y"。
 
-## 二、模板：只继承样式，不手写字体
+## 二、根据用户要求和模板排版
 
 模板由执行器镜像提供，路径固定：
 
@@ -38,7 +38,7 @@ description: Write long-form enterprise documents (proposal / report / weekly / 
 | `weekly` | `{{DOCX_TEMPLATE_WEEKLY_PATH}}` | 单页，四个小节标题已就位 |
 | `minutes` | `{{DOCX_TEMPLATE_MINUTES_PATH}}` | 单页，议题/结论/待办（带表头的表格）/下次议程 |
 
-**只用模板给的样式名**，不要设 `font.name`、不要设字号、不要设行距：
+用户明确的格式要求优先，其余沿用模板。没有模板时按文档用途选统一样式。优先通过样式控制字体、字号、行距和段间距，保留原有局部强调。示例：
 
 ```python
 from docx import Document
@@ -48,9 +48,8 @@ doc.add_heading("2. 目标", level=1)          # 样式名必须叫 Heading 1/2/
 doc.add_paragraph("……", style="Body Text")   # 正文样式名固定为 Body Text
 ```
 
-- 中文文档里 `font.name` 只影响西文，中文走 `w:eastAsia`；手写字体**一定**会出现
-  "标题是黑体、正文变成宋体"这种一眼假的效果，而且你在纯文本里看不见。
-- 模板自带封面与页眉/页脚，**不要**自己插封面、不要自己写页码域。
+- 中文字体同步设置 `w:eastAsia`，渲染时检查字体替换。需要时按节设置页边距、纸张方向、页眉页脚和页码。
+- 先检查模板的封面、目录域、页码域及分节关系。按需新增或更新，保留首页和奇偶页差异，避免重复。目录、页码要在刷新域后核对，未刷新时告知用户在 Word 中更新域。
 - 封面占位符由模板提供，逐段替换即可：`{{title}}` / `{{subtitle}}` / `{{owner}}` / `{{date}}` / `{{header}}`。
   占位符可能被拆在多个 run 里，稳妥做法是**按段落合并文本后重写**：
 
@@ -117,9 +116,14 @@ python3 /workspace/append.py
 | 2. 结构 | 标题层级齐、章节数与骨架一致、表格有表头 | 缺哪章就说缺哪章，不要用"已完成"糊过去 |
 | 3. 版面 | `render.py` 渲染 PNG，**只看关键页** | 渲染不可用就明说"未做目视核对" |
 
-第三段有两条纪律：
+### Word 专用工具（按当前授权使用）
 
-- **一次最多 4 张图**。只渲染关键页：封面、含表格的页、最长/最密的页。
+- 上传的文档用 artifact_id，连续操作传上一步返回的新产物 ID。批量填充用 word.template 或 word.mail_merge。读结构用 word.headings、word.tables 和 word.statistics。
+- 整套排版用 word.apply_theme，theme 可选 default、blue、green、warm、dark，family 为字体名，points 为正文字号（磅），margin 为四边等距（毫米）。仅改一项用 word.style、word.margins、word.toc 或 word.page_numbers。差异化页边距、指定目录位置等复杂要求用 office.exec。
+- 要求保留修订时用 word.track_changes，old 给唯一匹配的正文或表格文字，new 给替换内容，空字符串表示删除。逐次传入新副本。含域、链接或已有修订的段落无法安全修改时，保留原件并给出修改清单。用 Word 审阅视图核对，普通段落读取可能略过修订文字。
+- 先用 word.layout_check 获取页数和疑点页。空白、贴边、孤立标题、未填占位符均需复核，自动检查无法证明没有遮挡。用 word.render 按 page 从 1 开始预览，需要 PDF 时用 word.export_pdf。多页预览可导出一次 PDF，再用 pdf.render 分页查看，避免反复转换。不要绕过转换器对外部引用和嵌入对象的限制。
+
+- **一次最多 4 张图**。逐页检查时分批查看，抽查优先看疑点页、封面、含表格的页和最密的页。
   渲染 12 页不会让模型看到 12 页，只会让平台丢掉其中 8 张。
 - 每次用新的预览目录（已存在会直接失败）：
   ```sh
@@ -139,8 +143,6 @@ python3 /workspace/append.py
 
 ## 边界（不要做）
 
-- 不手写字体、字号、行距、页边距——要不同的版式，换模板，不要改样式。
-- 不自己插页码域 / 目录域 / 分节符。模板有就有，没有就不要。
 - 不把 Markdown 原样塞进 Word（`# 标题` 会变成普通文本）。要标题就用 `add_heading`。
 - 不为了"一次写完"压缩内容。宁可多一轮续写，也不要少写章节。
 - 不在文档里编造数据、引用、人名。需要数据就问用户，或说明"此处缺数据"。

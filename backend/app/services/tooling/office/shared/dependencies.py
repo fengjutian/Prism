@@ -28,6 +28,11 @@ def _dependencies(tools):
                 except AppError:
                     checked["7-Zip"] = False
             programs = ("7-Zip",)
+        elif name in {"word.render", "word.layout_check", "word.export_pdf"}:
+            programs = ("soffice",)
+            if name != "word.export_pdf":
+                checked["PyMuPDF"] = find_spec("pymupdf") is not None
+                programs += ("PyMuPDF",)
         elif name in local_catalog.EXTENSIONS and name.split(".", 1)[0] in {
             "pdf",
             "word",
