@@ -22,6 +22,7 @@ import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
 import {taskForAgent} from "./agentTasks";
+import {wordTaskPrompts} from "./wordTaskPrompts";
 import {TaskPreflight} from "./TaskPreflight";
 import "./tasks.css";
 
@@ -303,15 +304,14 @@ export function TasksPage() {
       (agent) =>
         agent.skill_names?.includes("document-authoring") && agent.skill_names.includes("office-documents"),
     );
+  const wordTemplates = wordTaskPrompts(t);
   if (wordAgent) {
     const word = {
       id: `make-word:${wordAgent.id}`,
       agent: wordAgent,
       task: {
         title: t("生成一份 Word 文档"),
-        prompt: t(
-          "请为部门主管制作一页 Word 会议纪要。客服试点拟于周五开放给 10 人，须经主管批准。小周周四中午前修正退款规则，小陈当天下午复测。请区分已定事项和待决策事项，用表格列出负责人、任务和截止时间，交付可编辑的 .docx 文件。",
-        ),
+        prompt: wordTemplates[0][2],
       },
     };
     recommendations.push(word);
@@ -326,14 +326,6 @@ export function TasksPage() {
   const [checkDrafts, setCheckDrafts] = useState<Record<string, string>>({});
   const [wordTemplate, setWordTemplate] = useState("minutes");
   const [collaborate, setCollaborate] = useState(false);
-  const wordTemplates = [
-    ["minutes", t("会议纪要"), ""],
-    ["official", t("公文"), t("主送单位、事项与依据、执行要求、落款与日期")],
-    ["technical", t("技术方案"), t("目标、架构、接口、实施计划、风险与验收")],
-    ["bid", t("投标书"), t("投标函、资质、需求响应、实施与服务、报价、偏离说明")],
-    ["contract", t("合同"), t("合同主体、标的、价款、验收、争议解决、签署")],
-    ["research", t("研究报告"), t("摘要、研究问题、数据与方法、结果、局限与建议、参考文献")],
-  ];
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
@@ -405,14 +397,7 @@ export function TasksPage() {
   const isWord = selectedRecommendation?.id.startsWith("make-word:");
   const template = isWord && wordTemplates.find(([key]) => key === wordTemplate && key !== "minutes");
   const draftKey = template ? `${selectedRecommendation?.id}:${wordTemplate}` : selectedRecommendation?.id;
-  const selectedCheckOriginal = template
-    ? t(
-        "使用{0}模板（{1}），生成可编辑的 Word 文档。按以下章节组织内容：{2}。缺少的材料标为待补充。",
-        template[1],
-        template[0],
-        template[2],
-      )
-    : (selectedTask?.prompt ?? "");
+  const selectedCheckOriginal = template ? template[2] : (selectedTask?.prompt ?? "");
   const selectedCheckPrompt = selectedRecommendation
     ? (checkDrafts[draftKey ?? selectedRecommendation.id] ?? selectedCheckOriginal)
     : "";

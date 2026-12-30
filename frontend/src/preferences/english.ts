@@ -2983,28 +2983,180 @@ export const english = new Map<string, string>([
   ["合同", "Contract"],
   ["研究报告", "Research report"],
   [
-    "使用{0}模板（{1}），生成可编辑的 Word 文档。按以下章节组织内容：{2}。缺少的材料标为待补充。",
-    "Use the {0} template ({1}) to create an editable Word document. Include these sections: {2}. Mark missing material as pending.",
+    "为运营总监整理《客服助手试点上线评审纪要》，控制在 2 页。开头直接回答周五能否开放试用、还差哪些证据、由谁作最终决定。",
+    "Prepare two pages of minutes for the operations director on the support assistant pilot. Lead with whether Friday’s trial can proceed, the evidence still needed and who decides.",
   ],
   [
-    "主送单位、事项与依据、执行要求、落款与日期",
-    "Recipients, purpose and basis, actions, signature and date",
+    "会议记录（模拟）。周三 16:00，运营希望周五先开放给 10 名客服，产品要求覆盖退款和转人工两类场景。主管明确表示复测通过后再决定，尚未批准上线。",
+    "Simulated notes. At 4 pm Wednesday, Operations proposed a Friday trial for ten agents. Product wants refunds and human handoffs covered. The manager will decide after retesting and has not approved launch.",
   ],
   [
-    "目标、架构、接口、实施计划、风险与验收",
-    "Goals, architecture, interfaces, implementation, risks and acceptance",
+    "质检抽查 120 条回复，102 条通过，12 条退款规则错误，6 条漏掉转人工提示。核对合计，列出各类占比。把样本通过率和实际处理效率分开，后者尚未测量。",
+    "Of 120 responses, 102 passed, 12 used incorrect refund rules and six omitted a handoff prompt. Reconcile counts and show percentages. Processing efficiency has not been measured.",
   ],
   [
-    "投标函、资质、需求响应、实施与服务、报价、偏离说明",
-    "Bid letter, qualifications, requirements, service plan, pricing and deviations",
+    "小周周四中午前修订退款规则，小陈当天下午复测。转人工提示的修复人、复测样本量和通过门槛尚未明确。分列已决定、提议和待确认事项，保留原始相对时间。",
+    "Zhou will revise refund rules by Thursday noon. Chen will retest that afternoon. Handoff ownership, retest size and pass criteria are open. Separate decisions, proposals and outstanding questions. Keep relative dates.",
   ],
   [
-    "合同主体、标的、价款、验收、争议解决、签署",
-    "Parties, scope, price, acceptance, dispute resolution and signatures",
+    "用可编辑表格列出行动项、负责人、截止时间、完成证据、依赖和状态。把复测报告与主管审批串起来，注明复测失败或审批未完成时如何通知试点人员。",
+    "Build an editable action table with owners, deadlines, evidence, dependencies and status. Link the retest report to approval and propose how to notify participants if either gate fails.",
   ],
   [
-    "摘要、研究问题、数据与方法、结果、局限与建议、参考文献",
-    "Abstract, questions, data and methods, results, limitations and references",
+    "末尾附一段可发给主管的 100 字内决策请求，并列出下次复盘要采集的基线、指标和采样周期。建议内容单独标注，不写成会上达成的共识。",
+    "End with a decision request of up to 60 words and a proposed baseline, measures and sampling period for the review. Label suggestions separately from agreed actions.",
+  ],
+  [
+    "以集团信息中心名义起草《关于开展知识库权限核查工作的通知》，供办公室核稿。主送各分公司及总部各部门，正文控制在 2 页以内，另附可填写的登记表。",
+    "Draft a notice from Group IT for the executive office to review. Address all branches and headquarters departments. Keep the knowledge-base access review notice within two pages plus a fillable register.",
+  ],
+  [
+    "模拟背景。近期抽检 60 个共享空间，发现 8 个仍有离岗人员权限、5 个包含长期有效的外链，两类可能重叠。交代核查原因和范围，不把两项简单相加或推断已发生泄露。",
+    "Simulated context. Of 60 spaces sampled, eight retained access for former staff and five had persistent public links. The groups may overlap. Explain the scope without adding counts or claiming a breach.",
+  ],
+  [
+    "按“谁来办、办什么、何时交、交给谁”写清要求。各部门在通知发出后 3 个工作日内确认责任人，7 个工作日内完成自查，10 个工作日内向信息中心提交整改结果。",
+    "Specify the owner, action, deadline and recipient. Departments must name owners within three working days of issue, complete self-assessment within seven and submit results to Group IT within ten.",
+  ],
+  [
+    "分别说明离岗账号、外部共享链接和跨部门访问的核验方法。必要的例外访问须记录业务理由、批准人和到期日。未能按期整改的项目要列出临时措施与计划完成日期。",
+    "Describe checks for departed staff, public links and cross-department access. Record the need, approver and expiry of exceptions. Overdue actions require interim measures and target dates.",
+  ],
+  [
+    "附件一为整改登记表，含空间编号、问题类别、责任部门、整改措施、复核人、证据编号和状态。附件二为汇总回执，允许零问题报送。表中不收集口令、完整访问链接或个人敏感信息。",
+    "Attach a remediation register with space ID, issue category, department, action, reviewer, evidence ID and status. Add a summary return allowing a nil report. Exclude passwords, full access links and sensitive personal information.",
+  ],
+  [
+    "使用规范、简洁的通知语气。核对正文与附件的编号、时限和报送口径。发文字号、签发人、正式日期、邮箱及联系电话留待核定，不模拟印章或虚构制度依据。",
+    "Use concise administrative language. Check attachment numbers, deadlines and reporting rules. Leave the reference number, signatory, issue date and contacts for confirmation. Do not fabricate seals or policy citations.",
+  ],
+  [
+    "为架构评审会编制《企业知识库私有化部署技术方案》，预计 8–12 页。首屏写明推荐方案、选择理由、主要风险和本次需要批准的资源。",
+    "Write an 8–12 page private knowledge-base deployment proposal for architecture review. Open with the recommendation, rationale, major risks and resources requiring approval.",
+  ],
+  [
+    "模拟约束。5 人团队，6 周交付，服务 1,200 名员工。存量文档 20 万份，每天新增或更新约 2,000 份，峰值 80 个并发查询。沿用现有单点登录，原文与索引不得离开内网。",
+    "Assume five people, six weeks and 1,200 employees. Start with 200,000 documents, about 2,000 daily changes and 80 concurrent searches. Reuse SSO and keep documents and indexes on the internal network.",
+  ],
+  [
+    "对比纯关键词检索和关键词与向量混合检索。围绕中文召回、权限过滤、硬件成本、索引更新和维护难度做权衡。列明评分依据，缺少实测数据的地方给出验证实验。",
+    "Compare keyword and hybrid vector retrieval for Chinese recall, access filtering, hardware cost, freshness and operational complexity. Explain ratings and design experiments for unmeasured claims.",
+  ],
+  [
+    "绘制部署架构图和查询时序图，标注信任边界。走通文档入库、解析、去重、增量索引、权限同步、检索、引用回跳与删除传播。说明单点登录失效和权限缓存过期时的处理。",
+    "Include deployment and query sequence diagrams with trust boundaries. Trace ingestion, parsing, deduplication, indexing, permissions, citation links and deletion. Explain SSO failures and stale permissions.",
+  ],
+  [
+    "给出一个检索请求及响应示例，说明字段、分页、超时、错误处理和审计信息。按平均文件大小、切片数量和副本数列出容量估算公式，未知参数提供两档假设。",
+    "Show a search request and response with fields, pagination, timeouts, errors and audit data. Estimate capacity from file size, chunks and replicas, with two scenarios for unknown inputs.",
+  ],
+  [
+    "按周拆分负责人、交付物、联调依赖和退出条件。列出演练步骤、灰度范围、回滚触发条件、恢复责任人及旧索引保留方案。",
+    "Plan weekly owners, outputs, integration dependencies and exit criteria. Detail rehearsals, phased rollout, rollback triggers, recovery ownership and retention of the old index.",
+  ],
+  [
+    "验收目标为峰值负载下查询 P95 不超过 2 秒、权限撤销 5 分钟内生效、越权用例全部拒绝。每项给出数据集、测量方法、通过标准与失败处置，明确这些是目标值。",
+    "Target search P95 of at most two seconds at peak load, revocations effective within five minutes and denial of all unauthorized test cases. Specify datasets, measurements, pass criteria and failure responses. Label these as targets.",
+  ],
+  [
+    "为评标委员会编制《海桥集团企业知识库建设项目投标文件》内部评审稿，预计 12–18 页。首页标明项目名称、投标人、版本、日期与文件状态，第二页用一张表概括报价、工期、关键响应和待决事项。",
+    "Prepare a 12–18 page internal bid review draft for the Haiqiao Group knowledge-base project. Show the project, bidder, version, date and status on the cover. Summarize price, schedule, key responses and open decisions on page two.",
+  ],
+  [
+    "模拟招标条件。含税最高限价 80 万元，合同生效后 90 个自然日内完成部署和验收，验收后提供 12 个月运维。技术、商务和价格权重分别为 50%、20%、30%。未提供评分细则时不预测得分。",
+    "Simulated tender. The tax-inclusive ceiling is CNY 800,000. Deployment and acceptance are due within 90 calendar days of contract effectiveness, followed by 12 months of support. Technical, commercial and price weights are 50%, 20% and 30%. Do not predict scores without scoring rules.",
+  ],
+  [
+    "模拟需求。支持 3,000 名用户、迁移 20 万份历史文档、接入统一身份认证、按部门隔离权限。100 并发下检索 P95 不超过 2 秒，撤权 5 分钟内生效，提供两场管理员培训。性能要求列为待测试的验收目标。",
+    "Assume 3,000 users, migration of 200,000 documents, single sign-on and departmental access control. At 100 concurrent searches, P95 must be at most two seconds. Revocations take effect within five minutes. Provide two administrator workshops. Treat performance as untested acceptance targets.",
+  ],
+  [
+    "先写投标函草案，再列资格与业绩证明清单。逐项说明需要的文件、有效期、签章要求、附件位置及缺口。投标主体、授权代表、证书编号和客户案例均须有依据，缺证时明确标注“待举证”。",
+    "Draft the bid letter and an evidence register for qualifications and past performance. List required files, validity, signature requirements, attachment locations and gaps. Mark unsupported bidder details, representatives, certificates and client references as evidence pending.",
+  ],
+  [
+    "制作逐条响应矩阵。每行写明条款编号、原始要求、拟响应内容、实现方式、验收证据、偏离情况和正文页码。没有正式编号时使用“模拟要求 01”等临时编号。无法确认的条款不得填为完全满足。",
+    "Create a compliance matrix with clause ID, source requirement, proposed response, implementation, acceptance evidence, deviation and page reference. Use provisional IDs such as Sample 01 when needed. Do not claim full compliance with unconfirmed terms.",
+  ],
+  [
+    "技术方案配部署图和迁移流程图，解释权限映射、增量同步、失败重试与回滚。写一个迁移批次的核对示例，说明如何用源文件数、成功数、失败数及重复数核平总量，并抽查权限和内容完整性。",
+    "Include deployment and migration diagrams covering permission mapping, incremental sync, retries and rollback. Reconcile a sample batch using source, successful, failed and duplicate counts. Include access and content integrity checks.",
+  ],
+  [
+    "将 90 天拆为需求确认、环境部署、迁移联调、试运行和验收五阶段。列明起止日、负责人角色、前置依赖、交付物和验收条件。给出环境延期 10 天时的调整方案及仍需采购方确认的事项。",
+    "Divide the 90 days into requirements, deployment, migration and integration, trial operations and acceptance. Show dates, roles, dependencies, deliverables and exit criteria. Model a ten-day environment delay and decisions needed from the buyer.",
+  ],
+  [
+    "按含税人民币编制可编辑报价表。软件许可 32 万元，实施 18 万元，迁移 12 万元，培训 2 场、每场 1 万元，运维 12 个月、每月 1 万元。逐行列数量、单价和小计，计算总价及距限价的余额，核对投标函和报价表的大小写金额。",
+    "Build an editable tax-inclusive CNY price table. License 320,000, implementation 180,000, migration 120,000, two workshops at 10,000 each and twelve support months at 10,000 each. Show quantity, unit price, subtotal, total and headroom. Reconcile numeric and written amounts with the bid letter.",
+  ],
+  [
+    "单列服务边界和商务偏离表。说明硬件、第三方授权、差旅与额外迁移是否包含在报价内。未给定的付款节点、质保责任、响应时限和违约条件列为澄清项，不代替投标人作承诺。",
+    "Separate service scope from commercial deviations. Clarify coverage for hardware, third-party licenses, travel and additional migration. Flag unspecified payment dates, warranties, response times and penalties for clarification without making commitments.",
+  ],
+  [
+    "末页给出递交前核对清单，按阻止递交、需要澄清、可优化三类排序。复核强制条款、报价、工期、签章位置、目录页码与附件索引。内部评审意见与拟递交正文分开，未核实前保留草稿标识。",
+    "Finish with a submission checklist grouped into blockers, clarifications and improvements. Verify mandatory clauses, price, schedule, signatures, contents and attachments. Keep internal notes separate and retain draft status until verified.",
+  ],
+  [
+    "为采购、业务和法务联合审阅起草《企业知识库实施与运维服务合同》讨论稿。主合同预计 6–8 页，另附交付清单、验收表和商务待确认事项。明确标注“内部讨论稿，未经双方确认”。",
+    "Draft a 6–8 page knowledge-base implementation and support agreement for procurement, business and legal review. Attach a deliverables register, acceptance form and open commercial issues. Mark it as an unconfirmed internal draft.",
+  ],
+  [
+    "模拟交易条件。甲方采购软件部署、文档迁移和管理员培训，乙方负责实施及验收后 12 个月运维。项目含税总价 76 万元，合同生效后 90 个自然日内完成验收。主体全称、地址、账户和联系人留空待核。",
+    "Simulated terms. The buyer purchases deployment, migration and administrator training. The supplier delivers implementation and twelve months of support after acceptance. The tax-inclusive total is CNY 760,000 with acceptance within 90 calendar days. Leave identities, addresses, accounts and contacts unconfirmed.",
+  ],
+  [
+    "按范围、双方职责、交付与验收、付款、变更、数据处理、成果权属、保密、违约、终止和争议解决组织条款。每项义务说明责任方、触发条件、期限和证明文件。",
+    "Cover scope, responsibilities, delivery, acceptance, payment, changes, data handling, ownership, confidentiality, breach, termination and dispute resolution. Identify the party, trigger, deadline and evidence for each obligation.",
+  ],
+  [
+    "拟按启动 30%、初验 40%、终验 30% 付款。计算各期人民币金额并核对总额。列出每一期所需凭证、开票条件和未决期限，区分初验、终验和运维起算日。",
+    "Propose payments of 30% on kickoff, 40% on preliminary acceptance and 30% on final acceptance. Reconcile installment amounts. Specify supporting documents, invoicing conditions, open deadlines and the start of support.",
+  ],
+  [
+    "附件以迁移完整性、权限隔离、性能和培训为验收项目。说明取样方法、失败整改、复验和签认步骤。对客户延期提供环境、追加迁移量两种情形，分别列通知、评估和书面变更流程。",
+    "Include migration integrity, access isolation, performance and training in the acceptance form. Define sampling, remediation, retesting and sign-off. Give notice, assessment and written change procedures for delayed environments and added migration volume.",
+  ],
+  [
+    "逐项检查正文与附件中的金额、期限、定义、编号和交叉引用。责任上限、适用法律、管辖地及知识产权归属等未商定内容标为待协商，单列双方需要决定的问题，不编造法条或代签。",
+    "Check amounts, dates, definitions, numbering and cross-references in the agreement and exhibits. Flag unresolved liability limits, governing law, jurisdiction and intellectual property for negotiation. Do not invent statutes or signatures.",
+  ],
+  [
+    "向运营委员会提交《客服助手四周试点评估报告》，预计 6–10 页。回答是否应从 10 人扩展到 50 人。首页给出建议、最有力的证据、主要不确定性，以及下一次决策需要补齐的数据。",
+    "Prepare a 6–10 page four-week support assistant pilot evaluation for the operations committee. Decide whether to expand from ten to fifty users. Lead with a recommendation, strongest evidence, uncertainties and missing decision data.",
+  ],
+  [
+    "模拟数据。试点前一周处理 1,000 单，平均每单 8.0 分钟，质检 100 单通过 92 单。试点第 1 至 4 周分别处理 980、1,050、1,120、1,150 单，平均耗时分别为 7.8、7.2、6.9、6.8 分钟。",
+    "Simulated baseline week: 1,000 tickets, 8.0 minutes per ticket and 92 of 100 audits passed. Pilot weeks one through four handled 980, 1,050, 1,120 and 1,150 tickets at 7.8, 7.2, 6.9 and 6.8 minutes per ticket.",
+  ],
+  [
+    "每周质检 100 单，依次通过 88、90、93、95 单。第 3 周调整了退款政策，第 4 周新增两名熟练坐席。说明样本范围、时间窗口和统计口径，区分全量工单和质检样本。",
+    "Weekly audits sampled 100 tickets each, with 88, 90, 93 and 95 passes. Refund policy changed in week three and two experienced agents joined in week four. Define the population, window and measures. Distinguish all tickets from audited samples.",
+  ],
+  [
+    "用可复算的表格展示每周单量、耗时和通过率。按工单量加权计算试点平均耗时，并与基线比较。分别报告相对耗时变化和通过率的百分点变化，展示分子、分母与舍入规则。",
+    "Show weekly volume, handling time and audit pass rates in a reproducible table. Weight pilot time by ticket volume and compare with baseline. Report relative handling-time change and percentage-point quality change, including denominators and rounding.",
+  ],
+  [
+    "绘制两张带基线的趋势图，分别展示效率和质量。标注政策调整和人员变化。解释末周表现与四周整体结果是否一致，讨论样本选择、业务难度和缺少对照组对结论的影响。",
+    "Plot separate efficiency and quality trends with baselines. Annotate policy and staffing changes. Compare week four with the pooled pilot and discuss selection, ticket difficulty and the missing control group.",
+  ],
+  [
+    "比较立即扩围、延长试点、暂停扩围三种选择，列出收益、风险和触发条件。提出一轮可执行的对照试验，说明分组、采样、观察周期、质量底线和停止规则。将建议阈值与已批准目标分开。",
+    "Compare immediate expansion, a longer pilot and a pause. Give benefits, risks and decision triggers. Design a controlled trial with assignment, sampling, duration, quality safeguards and stopping rules. Separate proposed thresholds from approved targets.",
+  ],
+  [
+    "附数据字典、计算示例、资料来源和待核实清单。没有真实外部资料时只引用本题模拟数据，不杜撰文献、访谈或因果结论。",
+    "Append a data dictionary, worked example, sources and verification checklist. Without external evidence, cite only the supplied simulated data. Do not invent publications, interviews or causal findings.",
+  ],
+  [
+    "以上案例仅供演示。若我提供真实附件或另行指定项目，以我的材料为准，整套替换示例，不把两者混用。资料冲突时列明出处和差异，关键事实不足时先询问，其余缺项标注待补充。",
+    "This is a demonstration. If I supply files or specify a different project, replace the example completely with my material. Identify sources of conflicting facts, ask about critical gaps and mark other omissions as pending.",
+  ],
+  [
+    "交付可编辑的 .docx，使用原生标题、列表和表格。优先沿用所附模板，长文加入自动目录、页码和图表题注。重新打开文件，核对数字与章节，预览并修复错页、表格截断和标题孤行。回复中附文件链接、待确认项和实际检查范围。",
+    "Deliver an editable .docx with native headings, lists and tables. Follow any supplied template. Include a contents field, page numbers and captions in long documents. Reopen and check numbers and sections. Preview and correct pagination, clipped tables and stranded headings. Return the link, open questions and actual verification scope.",
   ],
   ["保存并更新索引", "Save and reindex"],
   ["提交中…", "Submitting…"],

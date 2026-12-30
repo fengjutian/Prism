@@ -159,14 +159,22 @@ it.each(["首次添加", "企业文档专家", "Word 专家"])(
         expect(createWord).not.toHaveBeenCalled();
       }
       expect(container.querySelectorAll(".task-word-install")).toHaveLength(0);
-      for (const label of ["研究报告", "联合数据分析、Visio 和 PPT 专家", "开始任务"]) {
+      for (const label of ["投标书", "研究报告", "联合数据分析、Visio 和 PPT 专家", "开始任务"]) {
         const button = Array.from(document.querySelectorAll("button")).find(
           (el) => el.textContent?.trim() === label,
         );
         expect(button).toBeTruthy();
         await act(async () => button?.click());
+        if (label === "投标书") {
+          const content = document.querySelector(".task-prompt");
+          expect(content?.querySelectorAll("li")).toHaveLength(12);
+          expect(content?.textContent).toContain("逐条响应矩阵");
+          expect(content?.textContent).toContain("80 万元");
+          expect(content?.textContent).toContain("待举证");
+        }
       }
-      expect(useChat.getState().pendingPrompt).toContain("research");
+      expect(useChat.getState().pendingPrompt).toContain("按工单量加权");
+      expect(useChat.getState().pendingPrompt).not.toContain("逐条响应矩阵");
       expect(useChat.getState().pendingPrompt).toContain("Visio 制图专家");
       expect(useWorkspace.getState().activeAgentId).toBe("word");
     } finally {
