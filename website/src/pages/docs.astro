@@ -136,7 +136,7 @@ const sections = [
           <a href="https://github.com/fengjutian/Prism"><GitBranch size={15} /> GitHub 仓库</a>
           <a href="https://github.com/fengjutian/Prism/blob/main/docs/architecture.md"><BookOpen size={15} /> 架构设计</a>
           <a href="https://github.com/fengjutian/Prism/blob/main/docs/api-contract.md"><FileText size={15} /> API 契约</a>
-          <a href="https://github.com/fengjutian/Prism/blob/main/docs/security.md"><ShieldCheck size={15} /> 安全基线</a>
+          <a href="/docs/security"><ShieldCheck size={15} /> 安全基线</a>
         </div>
       </div>
     </section>
@@ -154,7 +154,7 @@ const sections = [
         ))}
         <strong>深入阅读</strong>
         {docsInGroup('docs').map((doc) => <a href={docHref(doc.slug, 'zh')}>{docLabel(doc, 'zh')}</a>)}
-        {docGroups.filter((group) => group.id !== 'docs').map((group) => (
+        {docGroups.filter((group) => group.id === 'gateway').map((group) => (
           <>
             <strong>{docGroupLabel(group, 'zh')}</strong>
             {docsInGroup(group.id).map((doc) => <a href={docHref(doc.slug, 'zh')}>{docLabel(doc, 'zh')}</a>)}

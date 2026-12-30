@@ -31,9 +31,12 @@ const en = lang === 'en';
 const prefix = en ? '/en' : '';
 const docsHref = `${prefix}/docs`;
 const activeDoc = docBySlug.get(active);
-const activeIndex = docs.findIndex((doc) => doc.slug === active);
-const prevDoc = activeIndex > 0 ? docs[activeIndex - 1] : undefined;
-const nextDoc = activeIndex >= 0 && activeIndex < docs.length - 1 ? docs[activeIndex + 1] : undefined;
+const security = activeDoc?.group === 'security';
+const section = security ? 'security' : active === 'architecture' ? 'architecture' : 'docs';
+const collection = docs.filter(doc => (doc.group === 'security') === security);
+const activeIndex = collection.findIndex((doc) => doc.slug === active);
+const prevDoc = activeIndex > 0 ? collection[activeIndex - 1] : undefined;
+const nextDoc = activeIndex >= 0 && activeIndex < collection.length - 1 ? collection[activeIndex + 1] : undefined;
 const updated = activeDoc?.updated ?? '2026-12';
 
 const labels = en
@@ -72,13 +75,13 @@ const labels = en
 ---
 
 <BaseLayout title={title} description={description} lang={lang} alternate={alternate}>
-  <SiteHeader lang={lang} />
+  <SiteHeader section={section} lang={lang} />
 
   <main class="docs-main">
     <section class="docs-hero">
       <div class="wrap">
-        <a class="docs-back" href={docsHref}>← {labels.back}</a>
-        <span class="kicker">{kicker}</span>
+        <a class="docs-back" href={security && active !== 'security' ? docHref('security', lang) : docsHref}>← {security && active !== 'security' ? (en ? 'Security baseline' : '安全基线') : labels.back}</a>
+        <span class="kicker">{security ? (en ? 'SECURITY & GOVERNANCE' : '安全与治理') : kicker}</span>
         <h1>{heading}</h1>
         <p>{intro}</p>
         <div class="docs-hero-links">
@@ -90,11 +93,12 @@ const labels = en
     </section>
 
     <div class="wrap docs-shell">
-      <aside class="docs-nav" aria-label={en ? 'Documentation contents' : '文档目录'}>
+      <aside class="docs-nav" aria-label={security ? (en ? 'Security topics' : '安全专题') : (en ? 'Documentation contents' : '文档目录')}>
         <a class:list={['docs-search-link', { 'is-active-page': active === 'search' }]} href={`${docsHref}/search`} aria-label={labels.search}>
           <Search size={14} aria-hidden="true" /> {labels.search}
         </a>
 
+        {!security && <>
         <strong>{labels.docs}</strong>
         <a href={docsHref}>{labels.quickstart}</a>
         {docsInGroup('docs').map((doc) => (
@@ -102,7 +106,9 @@ const labels = en
              aria-current={active === doc.slug ? 'page' : undefined}>{docLabel(doc, lang)}</a>
         ))}
 
-        {docGroups.filter((group) => group.id !== 'docs').map((group) => (
+        </>}
+
+        {docGroups.filter(group => group.id === (security ? 'security' : 'gateway')).map((group) => (
           <>
             <strong>{docGroupLabel(group, lang)}</strong>
             {docsInGroup(group.id).map((doc) => (
@@ -112,6 +118,7 @@ const labels = en
           </>
         ))}
 
+        {!security && <>
         <strong>{en ? 'Practical guides' : '实战指南'}</strong>
         {guides.map(g => (
           <a href={`${docsHref}/${g.slug}`} class:list={[{ 'is-active-page': active === g.slug }]}
@@ -122,6 +129,7 @@ const labels = en
         <a href={`${docsHref}#tools`}>{labels.tools}</a>
         <a href={`${docsHref}#sdk`}>{labels.sdk}</a>
         <a href={`${docsHref}#api`}>{labels.api}</a>
+        </>}
       </aside>
 
       {sections.length > 0 && (

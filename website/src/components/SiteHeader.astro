@@ -6,12 +6,13 @@ import { ThemeToggle } from './ThemeToggle';
 interface Props {
   /** true 表示当前在首页，锚点链接直接用 #hash。 */
   home?: boolean;
+  section?: 'security' | 'architecture' | 'docs';
   lang?: 'zh' | 'en';
   /** 语言切换目标；缺省时按当前路径推导。 */
   altHref?: string;
 }
 
-const { home = false, lang = 'zh', altHref: altHrefProp } = Astro.props;
+const { home = false, section, lang = 'zh', altHref: altHrefProp } = Astro.props;
 const en = lang === 'en';
 const prefix = en ? '/en' : '';
 const link = (hash: string) => (home ? hash : `${prefix}/${hash}`);
@@ -20,6 +21,7 @@ const architectureHref = `${prefix}/docs/architecture`;
 const securityHref = `${prefix}/docs/security`;
 
 const path = Astro.url.pathname.replace(/\/$/, '') || '/';
+const current = section ?? (path === docsHref ? 'docs' : undefined);
 const altHref = altHrefProp ?? (en ? path.replace(/^\/en/, '') || '/' : `/en${path === '/' ? '' : path}`);
 
 const labels = en
@@ -33,9 +35,9 @@ const labels = en
   </a>
   <nav class="desktop-nav" aria-label={en ? 'Main navigation' : '主导航'}>
     <a href={link('#capabilities')}>{labels.capabilities}</a>
-    <a href={architectureHref}>{labels.architecture}</a>
-    <a href={securityHref}>{labels.security}</a>
-    <a href={docsHref} class:list={['nav-docs', { active: !home }]}>{labels.docs}</a>
+    <a href={architectureHref} class:list={{ active: current === 'architecture' }} aria-current={current === 'architecture' ? 'location' : undefined}>{labels.architecture}</a>
+    <a href={securityHref} class:list={{ active: current === 'security' }} aria-current={current === 'security' ? 'location' : undefined}>{labels.security}</a>
+    <a href={docsHref} class:list={{ active: current === 'docs' }} aria-current={current === 'docs' ? 'location' : undefined}>{labels.docs}</a>
     <a href={link('#start')}>{labels.start}</a>
   </nav>
   <ThemeToggle lang={lang} client:load />
@@ -43,10 +45,18 @@ const labels = en
     {en ? '中文' : 'EN'}
   </a>
   <a class="github-link" href="https://github.com/fengjutian/Prism"><Code2 size={18} /> GitHub <ArrowUpRight size={16} /></a>
-  <MobileMenu home={home} lang={lang} altHref={altHref} client:load />
+  <MobileMenu current={current} home={home} lang={lang} altHref={altHref} client:load />
 </header>
 
 <style>
+  .desktop-nav a.active, :global(.mobile-links a[aria-current]) {
+    font-weight: 650;
+    text-decoration: underline;
+    text-decoration-color: var(--green);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 7px;
+  }
+
   .lang-switch {
     margin-right: 10px;
     padding: 7px 11px;
