@@ -10,7 +10,7 @@ from pathlib import PurePath
 from .business_data import money, numeric, threshold
 
 PII = re.compile(
-    r"(?P<email>[\w.+-]+@[\w.-]+\.\w+)|(?P<id>(?<!\d)\d{17}[\dxX](?!\d))|"
+    r"(?P<email>[\w.+-]{1,128}@[\w.-]{1,255}\.\w+)|(?P<id>(?<!\d)\d{17}[\dxX](?!\d))|"
     r"(?P<phone>(?<!\d)1[3-9]\d{9}(?!\d))"
 )
 DATE = re.compile(r"(?<!\d)(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})日?(?!\d)")
@@ -81,10 +81,13 @@ def analyze(op, a, docs):
             suggestions[p] = f"{n:03}-{title}{suffix}"
         return suggestions
     if op == "timeline":
-        return sorted(
-            [{"date": iso(m), "line": i, "text": s} for _, i, s in lines for m in DATE.finditer(s)][:1000],
-            key=lambda e: e["date"],
-        )
+        events = []
+        for _, i, s in lines:
+            dates = sorted({iso(m) for m in DATE.finditer(s)})
+            if len(dates) > 10 or len(events) + len(dates) > 1000:
+                raise ValueError("Too many events")
+            events.extend({"date": d, "line": i, "text": s} for d in dates)
+        return sorted(events, key=lambda e: e["date"])
     if op in {"citation", "verify_citations"}:
         queries = strings([a["query"]] if op == "citation" else a["quotes"])
         return {

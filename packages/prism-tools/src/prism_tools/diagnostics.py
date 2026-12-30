@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 
-GROUPS = ("office", "media", "developer", "browser", "workflow", "ocr", "mcp", "all")
+GROUPS = ("office", "media", "developer", "browser", "workflow", "ocr", "mcp", "knowledge", "parquet", "all")
 
 
 def requirements(group):
@@ -50,7 +50,10 @@ def satisfies(spec):
 
 def health(registry):
     groups = {}
+    installed = metadata.metadata("prism-tools").get_all("Provides-Extra", [])
     for group in GROUPS:
+        if group not in installed:
+            continue  # Editable source may be newer than installed package metadata.
         missing = [s for s in requirements(group) if not satisfies(s)]
         groups[group] = {"missing": missing, "install": f"prism-tools --install {group}" if missing else None}
     probes = {name: bool(shutil.which(name)) for name in ("git", "7z", "7zz", "ffmpeg", "ffprobe", "soffice")}

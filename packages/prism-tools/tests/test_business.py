@@ -112,6 +112,10 @@ class BusinessTests(unittest.TestCase):
         paths = ["t", "v"]
         args = {"paths": paths, "query": "Prism"}
         self.assertEqual(self.call("knowledge.hybrid_search", **args)["mode"], "bm25")
+        self.r = ToolRegistry(embed=lambda texts: [[1.0, 0.0] for _ in texts])
+        hybrid = self.call("knowledge.hybrid_search", **args)
+        self.assertEqual(hybrid["mode"], "hybrid")
+        self.assertEqual(hybrid["hits"][0]["vector"], 1)
         self.assertTrue(self.call("knowledge.rerank", **args))
         self.assertEqual(self.call("knowledge.citation", **args)["Prism"][0]["line"], 1)
         self.assertEqual(self.call("knowledge.coverage", paths=paths, topics=["Prism", "X"])["missing"], ["X"])

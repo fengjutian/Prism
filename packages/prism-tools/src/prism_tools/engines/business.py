@@ -49,7 +49,7 @@ def run(kind, op, a, reader, embed, embedding_name, index):
     raw = {p: reader(p) for p in paths}
     expanded = 0
     for body in raw.values():
-        if body.startswith(b"PK"):
+        if body.startswith(b"PK\x03\x04"):
             with zipfile.ZipFile(io.BytesIO(body)) as z:
                 expanded += sum(m.file_size for m in z.infolist())
             if expanded > 32 * 1024**2:
@@ -64,7 +64,7 @@ def run(kind, op, a, reader, embed, embedding_name, index):
     docs = {}
     remaining = 1024**2
     for p, b in raw.items():
-        text = optional("office").extract(b) if b.startswith((b"%PDF", b"PK")) else b.decode("utf-8-sig")
+        text = optional("office").extract(b) if b.startswith((b"%PDF", b"PK\x03\x04")) else b.decode("utf-8-sig")
         remaining -= len(text.encode())
         if remaining < 0:
             raise ValueError("Extracted text exceeds 1 MiB")

@@ -178,15 +178,19 @@ def analyze(op, a, tables):
         t = threshold(a)
         if len(rows) * len(tables[1]) > 50000 or any(len(str(r[key])) > 100 for tab in tables for r in tab):
             raise ValueError("Too many comparisons or key too long")
+        candidates = [
+            (i, str(v[key]).strip().casefold())
+            for i, v in enumerate(tables[1])
+            if v[key] is not None and str(v[key]).strip()
+        ]
+        if not candidates:
+            return []
         hits = []
         for r in rows:
             s = str(r[key]).strip().casefold()
             if not s or r[key] is None:
                 continue
-            score, i = max(
-                (SequenceMatcher(None, s, str(v[key] or "").strip().casefold()).ratio(), -i)
-                for i, v in enumerate(tables[1])
-            )
+            score, i = max((SequenceMatcher(None, s, value).ratio(), -i) for i, value in candidates)
             if score >= t:
                 hits.append({"left": r, "right": tables[1][-i], "score": score})
         return hits
