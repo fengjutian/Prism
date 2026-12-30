@@ -5742,6 +5742,214 @@ export const english = new Map<string, string>([
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
   ["生成一份 Word 文档", "Create a Word document"],
+  ["任务目标", "Goal"],
+  ["受众与场景", "Audience and context"],
+  ["输入材料", "Inputs"],
+  ["执行方法", "Approach"],
+  ["交付形式", "Deliverable"],
+  ["验收标准", "Acceptance criteria"],
+  ["缺失与异常", "Missing information and exceptions"],
+  [
+    "先明确需要解决的问题、期望产生的变化，以及本次不在范围内的工作。",
+    "Identify the problem, the desired outcome and what is out of scope.",
+  ],
+  [
+    "结合实际使用者和使用场合决定内容深度，优先说明对方需要理解的信息和下一步行动。",
+    "Tailor the level of detail to the audience and context. Lead with what they need to know and do next.",
+  ],
+  [
+    "优先使用我提供的资料和对话中的已知事实，标明关键依据的出处，示例与真实数据分开。",
+    "Use the supplied materials and facts from this conversation first. Cite key evidence and separate examples from real data.",
+  ],
+  [
+    "交付一份可以直接使用的完整成果，按重要性组织内容，便于接手人快速找到关键结论和行动项。",
+    "Deliver a complete, usable result in priority order so the recipient can quickly locate conclusions and actions.",
+  ],
+  [
+    "如果缺少会改变结果的关键信息，请先向我确认。其余缺项明确标注，材料有冲突时列出差异，不自行编造。",
+    "Ask me about missing facts that would change the result. Mark other gaps and identify conflicts without inventing details.",
+  ],
+  [
+    "交付可编辑的 Word 文档（.docx），使用原生标题、段落和表格，保留原始文件。",
+    "Deliver an editable Word document (.docx) with native headings, paragraphs and tables. Preserve the original.",
+  ],
+  [
+    "交付可编辑的 .pptx 文件，每页附讲稿，注明图表数据的来源和统计范围。",
+    "Deliver an editable .pptx with speaker notes and sources and coverage for chart data.",
+  ],
+  [
+    "交付可编辑的 .vsdx 文件，并提供预览图，保留原生形状和连接线。",
+    "Deliver an editable .vsdx file and a preview, preserving native shapes and connectors.",
+  ],
+  [
+    "以可复现的步骤、预期结果和验证记录交付，明确哪些操作还没有执行。",
+    "Provide reproducible steps, expected results and verification records. Mark operations not yet performed.",
+  ],
+  [
+    "交付一页决策摘要、分析正文和可追溯的证据清单。",
+    "Provide a one-page decision brief, analysis and traceable evidence list.",
+  ],
+  [
+    "先交付完整正文，保留人物口吻与叙述节奏。",
+    "Deliver the full prose first, preserving character voices and narrative rhythm.",
+  ],
+  [
+    "缺失内容保留待确认标记；不擅自填入人名、数字、来源或结论。",
+    "Mark missing information as pending. Do not invent names, figures, sources or conclusions.",
+  ],
+  ["提示词引擎", "Prompt Engine"],
+  ["补全提示词", "Improve prompt"],
+  ["检测到明确限制，已保留原文。", "Explicit constraints detected. The original is unchanged."],
+  ["已覆盖主要要求，无需补充。", "The main requirements are covered."],
+  ["本地检查 · {0} · 已覆盖 {1}/{2} 项", "Local check · {0} · {1}/{2} covered"],
+  ["选择要补充的要求，原文会保留。", "Select additions to keep. Your original text will be preserved."],
+  ["应用所选", "Apply selected"],
+  ["撤销补全", "Undo additions"],
+  ["补全后的提示词", "Improved prompt"],
+  ["原文已变化，请重新检查。", "The draft changed. Check it again."],
+  ["周报", "Weekly report"],
+  [
+    "将本周交付、尚未完成的事项、需要协调的问题和下周计划分开，注明每项工作的负责人和期限。",
+    "Separate deliveries, open items, decisions needed and next week’s plan. Name owners and deadlines.",
+  ],
+  [
+    "核对目标与实际结果的差距，区分开发完成、验收通过和正式上线，给每项进度附上依据。",
+    "Check targets against actuals. Distinguish development, acceptance and release and give evidence for each status.",
+  ],
+  [
+    "按议题整理已决定、待确认与被否决的事项，为每个待办记录责任人、截止时间及前置条件。",
+    "Group decisions, open questions and rejected options by topic. Give owners, due dates and dependencies.",
+  ],
+  [
+    "逐项回查原始发言，确认提议没有被写成决议，未明确的责任人和日期保持待确认。",
+    "Check the notes for proposals misreported as decisions. Keep unassigned owners and dates open.",
+  ],
+  ["投标响应", "Tender response"],
+  [
+    "按招标条款逐项写明响应、实施方式、证明材料和偏离情况。将资格、技术、商务与报价分开。",
+    "Map each clause to a response, implementation, evidence and deviations. Separate eligibility, technical and commercial terms and price.",
+  ],
+  [
+    "复算数量、单价、税费和总价，核对限价、工期与强制条款。没有证明材料的项目列为待举证。",
+    "Recalculate quantities, prices, tax and total. Check the ceiling, schedule and mandatory clauses. Flag missing evidence.",
+  ],
+  ["合同审阅", "Contract review"],
+  [
+    "按条款梳理各方义务、触发条件、履行期限和证明文件，单列仍需双方协商的内容。",
+    "Map obligations, triggers, deadlines and evidence by clause. List terms still open to negotiation.",
+  ],
+  [
+    "交叉核对正文与附件中的主体、金额、日期、定义和引用编号，列出需人工确认的差异。",
+    "Cross-check parties, amounts, dates, definitions and references across the agreement and exhibits. Flag discrepancies.",
+  ],
+  ["演示汇报", "Presentation"],
+  [
+    "按听众需要做出的决定安排叙事顺序，逐页写出一个结论、支撑材料、配图意图和讲稿过渡。",
+    "Organize around the audience decision. Give one takeaway, evidence, visual intent and transition per slide.",
+  ],
+  [
+    "核对逐页时长与总时长、图表来源和单位，检查标题溢出、文字遮挡和投影可读性。",
+    "Check per-slide timing, totals, chart sources and units, title overflow, overlap and readability on a projector.",
+  ],
+  ["流程制图", "Process diagram"],
+  [
+    "按角色划分泳道，标明起止节点、判断条件、交接信息和退回路径。每条分支都写清下一步去向。",
+    "Use lanes by role. Label endpoints, decisions, handoffs and returns. Give each branch a destination.",
+  ],
+  [
+    "用正常通过、临界条件和退回重试各走查一次，核对分支标签、连线方向、孤立节点与最终状态。",
+    "Trace success, boundary and resubmission paths. Verify branch labels, connector direction, isolated nodes and final states.",
+  ],
+  ["研究与分析", "Research and analysis"],
+  [
+    "先统一时间窗口、样本和计算口径。用一个可复算的例子说明主要发现，再对照一种可能的相反解释。",
+    "Align periods, samples and definitions. Include a reproducible calculation and a competing explanation.",
+  ],
+  [
+    "逐项核实关键数字的来源、日期、分母和单位，区分观测事实、推断与估算，说明证据的适用范围。",
+    "Verify sources, dates, denominators and units. Distinguish observations, inferences and estimates and explain limits.",
+  ],
+  ["文档写作", "Document writing"],
+  [
+    "先安排读者最需要的结论，再组织依据和行动建议。给关键章节设置清晰标题，把长明细放入附件。",
+    "Lead with the reader’s decision, then evidence and actions. Give sections clear headings and move long details to appendices.",
+  ],
+  [
+    "核对关键事实、数字、图表与正文是否一致。检查标题层级和分页，说明尚未核实的版面问题。",
+    "Check facts, numbers and figures against the text. Review hierarchy and pagination and report any unverified layout issues.",
+  ],
+  ["创作与校阅", "Creative writing and editing"],
+  [
+    "限定叙述视角，明确人物当下的目标与阻力。用动作、对白和选择推动转折，保留原有语气。",
+    "Set viewpoint, immediate motivation and obstacles. Drive turns through action, dialogue and choices while retaining the voice.",
+  ],
+  [
+    "核对时间、距离、人物知道的信息和因果关系。检查伏笔能否回收，人物行为是否符合此前动机。",
+    "Check chronology, distances, character knowledge and causality. Verify that clues pay off and actions follow motivations.",
+  ],
+  ["语言与翻译", "Language and translation"],
+  [
+    "按使用对象和场合选择语域，区分字面含义与真实意图，优先使用目标语言的自然表达。",
+    "Choose register for the audience and occasion. Preserve intent with idiomatic wording in the target language.",
+  ],
+  [
+    "逐句核对专有名词、数字、否定、条件和承诺力度，确保没有遗漏原文信息或擅自增加含义。",
+    "Check names, numbers, negation, conditions and commitments sentence by sentence for omissions and additions.",
+  ],
+  ["沟通与观察", "Communication and observation"],
+  [
+    "按时间还原可观察的行为，区分当事人的原话和旁观者的理解，用开放式问题澄清不确定之处。",
+    "Reconstruct observable behavior. Separate direct statements from interpretations and use open questions to clarify.",
+  ],
+  [
+    "检查每个判断是否有具体线索支持，考虑另一种可能的解释，避免根据单次事件给人贴标签。",
+    "Check the evidence for each inference, consider alternatives and avoid labeling people based on one event.",
+  ],
+  ["界面与交互", "Interface design"],
+  [
+    "按用户进入、操作和恢复的顺序描述交互，写清状态变化、关键文案以及加载、空白和出错时的行为。",
+    "Trace entry, action and recovery. Specify transitions, key copy, loading, empty and error states.",
+  ],
+  [
+    "分别验证窄屏、键盘操作和长文本，列出可复现的步骤、预期界面与仍依赖真实接口的部分。",
+    "Check narrow screens, keyboard navigation and long text. List steps, expected states and outstanding API dependencies.",
+  ],
+  ["运行排查", "Operations"],
+  [
+    "按时间对齐用户现象、监控信号和最近变更。按可能性与影响排列假设，对每项列出只读核查步骤和反证。",
+    "Align user symptoms, metrics and recent changes. Rank hypotheses by likelihood and impact and give read-only checks and counterevidence.",
+  ],
+  [
+    "以正常时段为基线定义恢复条件和观察窗口，标明仍缺少的证据以及需要升级处理的情况。",
+    "Define recovery and the observation window against a healthy baseline. Flag missing evidence and escalation conditions.",
+  ],
+  ["工程与测试", "Engineering and testing"],
+  [
+    "从一条实际输入追踪主要处理步骤和状态变化。标出依赖、权限边界与中断后的恢复方式，说明关键取舍。",
+    "Trace a concrete input through the main steps and states. Identify dependencies, access boundaries, recovery and trade-offs.",
+  ],
+  [
+    "覆盖正常、边界和失败恢复三类用例，逐项列准备条件、操作和预期结果，区分已实测与待验证内容。",
+    "Cover standard, boundary and recovery cases with setup, actions and expected results. Distinguish tested from unverified behavior.",
+  ],
+  ["项目规划", "Project planning"],
+  [
+    "按截止日期倒排里程碑，列出负责人、前置依赖、产出和最迟决策点，指出可并行与必须串行的工作。",
+    "Work back from the deadline. Identify owners, dependencies, outputs, decision dates and sequential versus parallel work.",
+  ],
+  [
+    "为每个里程碑指定可观察的完成信号和评审人，说明资源不足或延期时应保留的范围和停止条件。",
+    "Specify evidence of completion and reviewers for milestones. Identify minimum scope and stop conditions under delays.",
+  ],
+  ["通用任务", "General task"],
+  [
+    "从材料中选一个具体例子说明关键步骤和取舍，再把同样的方法应用到完整任务。",
+    "Use a concrete example to explain key steps and decisions, then apply the approach to the full task.",
+  ],
+  [
+    "逐项对照原始要求检查结果，指出一项容易遗漏的边界情况，明确哪些结论仍需人工核实。",
+    "Check the result against the original requirements, identify one edge case and flag conclusions still needing human review.",
+  ],
   [
     "最近一件事让我心烦。请先听我描述发生了什么，再用自己的话复述，问我有没有理解偏差。一次只问一个问题，陪我分清事实、当时的想法、身体感受和在意的需要。最后帮我写一句能表达感受的话，再选一个今天能做的小行动。",
     "Something has been bothering me. Listen, reflect back what you heard and check your understanding. Ask one question at a time to separate events, thoughts, bodily sensations and needs. Help me put the feeling into words and choose one small action today.",

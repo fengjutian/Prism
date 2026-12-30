@@ -15,6 +15,7 @@ import {matchSlashCommand, planSlashCommand, suggestSlashCommands} from "../slas
 import {ComposerAttachments} from "./ComposerAttachments";
 import {ChatReferences} from "../conversation/ChatReferences";
 import {VoiceInput} from "./VoiceInput";
+import {PromptAssistant} from "../../prompt-engine/PromptAssistant";
 import "./composer.css";
 import type {Artifact, KnowledgeBase, KnowledgeDocumentMetadata} from "../../../types";
 
@@ -574,6 +575,15 @@ export function ChatComposer({
                 </Popover.Positioner>
               </Popover.Portal>
             </Popover.Root>
+          )}
+          {input.trim() && !input.trimStart().startsWith("/") && (
+            <PromptAssistant
+              compact
+              source={input}
+              hasAttachments={hasAttachments}
+              disabled={disabled}
+              onApply={setInput}
+            />
           )}
           {assist}
         </div>

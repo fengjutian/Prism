@@ -22,6 +22,7 @@ import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
 import {taskForAgent} from "./agentTasks";
+import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
 import {wordTaskPrompts} from "./wordTaskPrompts";
 import {TaskPreflight} from "./TaskPreflight";
 import "./tasks.css";
@@ -167,6 +168,7 @@ function TaskContent({
     <div className="task-prompt">
       <div className="task-prompt-header">
         <h4>{t("任务内容")}</h4>
+        <PromptAssistant source={prompt} title={title} onApply={onChange} />
         {prompt !== original && (
           <Button
             type="link"
