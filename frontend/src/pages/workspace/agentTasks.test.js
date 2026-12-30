@@ -23,7 +23,8 @@ it("中英文内置角色都有完整的推荐任务", () => {
     const task = taskForAgent({name});
     expect(task.title, path).not.toContain("试点方案");
     expect(task.prompt, path).not.toMatch(/自检|\{\{|[：:]$/);
-    expect(task.prompt.length, path).toBeGreaterThanOrEqual(120);
+    expect(task.prompt.length, path).toBeGreaterThanOrEqual(150);
+    expect(task.prompt, path).toContain("\n\n");
   }
 });
 
@@ -41,6 +42,11 @@ it("内置快捷提示补齐输入和交付要求", () => {
   const agents = Object.values(experts).filter((agent) => agent.quick_prompts?.length);
   expect(agents.length).toBeGreaterThanOrEqual(31);
   for (const agent of agents) {
+    for (const quick of agent.quick_prompts) {
+      expect(quick.prompt.length, quick.title).toBeGreaterThanOrEqual(120);
+      expect(quick.prompt.length, quick.title).toBeLessThanOrEqual(500);
+      expect(quick.prompt, quick.title).toContain("\n\n");
+    }
     const {title, prompt} = taskForAgent({...agent, name: agent.name || agent.quick_prompts[0].title});
     expect(prompt, title).not.toMatch(/\{\{|[：:]$/);
     expect(prompt.length, title).toBeGreaterThanOrEqual(120);

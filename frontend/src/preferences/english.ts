@@ -5742,38 +5742,186 @@ export const english = new Map<string, string>([
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
   ["生成一份 Word 文档", "Create a Word document"],
-  ["取两个不同时间段做对照，分别记录谁在场、谁先发起互动、谁没有参与。给出一份匿名观察记录和三句不带预设的追问。解释如果只访问常来的人，会漏掉哪些声音。","Compare two time periods. Record attendance, who initiated interactions and who did not participate. Include anonymous field notes, three neutral questions and the bias of interviewing only regulars."],
-  ["按首次到访、操作中断和再次打开三条路径呈现。每一步写清读者想做什么、画面上能看到什么、下一步在哪里。为预约失败写一条能帮助恢复的文案，并说明大字号和键盘操作如何验收。","Cover first use, interruption and return. Show intent, visible cues and next actions. Write actionable reservation failure copy and define large-text and keyboard checks."],
-  ["用同一个借阅编号串起终端记录、服务端状态和库存变化。分别推演超时后重复扫码、离线记录乱序到达两种情况。给出关键状态表和可观察的日志字段，说明如何确认库存只变动一次。","Trace one loan ID through terminal, server and stock changes. Walk through repeated scans and out-of-order offline records. Show states and logs that verify a single stock adjustment."],
-  ["先列原始数据与计算公式，明确金额单位、确认期间以及哪些费用按固定成本处理。将经营结果与现金流分开。若一张大额发票跨期入账，说明受影响的表格、复核凭证和更正顺序。","Show inputs, formulas, units, periods and fixed-cost assumptions. Separate operating results from cash flow. Trace a late invoice to affected schedules, evidence and corrections."],
-  ["把三分钟拆成探索、协作和冲刺三段，写出各自的光线、声音和操作反馈。模拟一名玩家提前触发机关时另一名玩家看到的变化，设计不直接泄露解法的提示。记录首次配合耗时与重复失败位置。","Divide three minutes into discovery, cooperation and a final push. Describe feedback for both players, an early trigger, a non-spoiling hint and measures for coordination and recurring failure."],
-  ["区分直线距离和实际可通行路程。标注过街等待、封路和出入口限制，分别列出施工前后的可达范围。用两条现场抽查路线检验结果，解释数据缺失会高估还是低估覆盖率。","Distinguish straight-line and walkable distance. Account for crossings, closures and entrances. Compare accessibility before and during construction, spot-check two routes and explain bias from gaps."],
-  ["围绕一次客户续约异议设计情境题，分别写出初级、合格和优秀表现。安排两名评审独立评分，用分歧案例说明怎样复核。把发现的短板转成第 15、30、60 天可观察的学习任务。","Use a renewal objection to distinguish novice, competent and excellent responses. Calibrate two independent reviewers on a disagreement and design observable learning tasks for days 15, 30 and 60."],
-  ["分别从采购、业务和供应商角度模拟一次涨价和一次合同终止。明确通知期限、数据交接格式、费用承担和交接失败时的处理。把可接受方案与谈判底线分开，尚未达成的条款保持草案状态。","Model a price increase and termination for buyer, users and supplier. Cover notice, data handover, costs and failure. Separate negotiation limits from acceptable options and mark unsettled terms as drafts."],
-  ["围绕同一场活动给出两个不同开场，一个突出阅读体验，一个突出结识同好。写清地点、时长、名额和候补规则。模拟报名已满与临时取消两种回复，区分浏览、报名、到场及复访。","Write alternative hooks for reading and social motivations. Cover place, duration, capacity, waitlisting, full bookings and cancellations. Distinguish views, signups, attendance and repeat visits."],
-  ["用同一张表展示从点击到报名再到付费的损失量、转化率和单人成本。说明重复报名、退款和归因窗口怎样影响判断。下一轮只改变一个变量，预先约定最小观察量、预算上限和退出条件。","Tabulate losses, conversion and cost from clicks to payments. Consider duplicates, refunds and attribution. Change one variable and define sample, budget and stopping rules."],
-  ["分别以全部新用户和已创建笔记用户为分母，写出两种留存指标能回答的问题。针对入口难找和担心误删各设计一次验证，说明如何用行为记录和访谈交叉判断，避免单凭点击增长宣布成功。","Contrast retention among all signups and note creators. Test discovery and deletion concerns separately, combining behavior with interviews rather than equating clicks with success."],
-  ["把任务标在工作日时间轴上，区分可并行步骤和必须串行的依赖。对照按原范围交付、缩减演示范围和延期三条路径，给出最晚决策时间。附一段发给客户的变更说明，避免提前承诺。","Map sequential and parallel work to weekdays. Compare full delivery, a smaller demo and delay. Set a decision deadline and draft an honest customer update."],
-  ["为业务负责人和采购分别设计一次沟通，写出首问、可能回答和下一步。用试用剩余时间验证迁移工作量与团队采用情况，给出试用结束前一天的决策记录，列明谁有权决定及尚缺的证据。","Plan conversations with procurement and the sponsor. Test migration effort and adoption during the trial. Specify evidence and authority needed on the penultimate day."],
-  ["用一张表关联资源、访问主体、授权来源、有效期和审计事件。覆盖在职、调岗、离职三种状态。说明日志保留期不足时哪些事实无法还原，提出不会误伤正常协作的整改和回退方案。","Map resources to users, grant sources, expiry and audit events. Cover active, transferred and former staff. Identify gaps in retention and reversible remediation."],
-  ["给出一段从进入展厅到返回列表的操作脚本。逐步描述视线焦点、手势范围、反馈延迟和取消路径。为误触、跟踪丢失和坐姿用户分别提供恢复方法，并说明如何记录不适与任务完成率。","Script a visit from entry to return. Specify gaze, gestures, latency and cancellation. Address accidental selection, tracking loss and seated use. Track comfort and completion."],
-  ["把两个人的三个工作日分到具体交付物上。展示第一天可供讨论的样稿、第二天需要验证的最大疑点和第三天的评审材料。如果投入减少一半，列出必须保留的内容、可延期部分和判断理由。","Allocate two people over three days. Show a first-day draft, a second-day uncertainty to test and third-day review materials. Explain what to protect or defer at half capacity."],
-  ["按批次核对用料缺口、到料时间、加工产能和检验缓冲。展示备用供应商不同采购比例下的增量成本，未知单价用变量表示。指出最后可下单日，并拟一段延期风险通知。","Reconcile material gaps, lead times, capacity and inspection buffers by batch. Model supplier mix and extra costs with variables for unknown prices. Set the order deadline and draft a delay warning."],
-  ["把订单、咨询和退款请求分开统计，说明可能重叠的范围。给两名值班人员分配队列，列出优先级、升级时间和交接字段。分别写一条延迟通知与退款确认，避免承诺未经仓库核实的时间。","Distinguish orders, inquiries and refunds, including overlap. Assign two queues, escalation times and handoff fields. Draft delay and refund messages without unverified promises."],
-  ["选一件包裹贯穿用例，记录每次请求前后的柜门、包裹和领取记录状态。加入并发扫码、网络恢复、输入错误、操作中断后返回四种情形。明确如何证明只完成一次领取，并给出缺陷报告样例。","Trace one parcel through door, package and pickup states, concurrent scans, reconnection, incorrect input and return. Show proof of exactly one pickup and a sample defect report."],
-  ["以负责人能直接决策的一页摘要开头。用表格列原定目标、实际结果、差异原因和证据，另列待办、负责人、截止时间及前置条件。把已批准的决定和仍在讨论的建议分开，未知日期标为待确认。最后写出需要主管答复的两个具体问题。","Open with a one-page decision brief. Tabulate goals, actual results, gaps and evidence, then actions, owners, deadlines and dependencies. Separate approvals from proposals, flag unknown dates and ask two specific questions for the manager."],
-  ["按员工、主管、部门经理和人事四条泳道排布。分别走查请假正好三天、超过三天、主管驳回后重新提交、经理驳回后重新提交四条路径。判断分支标出条件，退回线回到修改节点，确认只有审批通过才能备案和通知。交付可编辑的 .vsdx，附节点编号与走查结果，未实际打开的文件注明未验证。","Use lanes for staff, supervisor, department manager and HR. Trace exactly three days, longer leave and resubmission after rejection by either reviewer. Label branches, route rejections to editing and verify filing and notification require approval. Deliver an editable .vsdx with node IDs and walkthrough results. Report any unverified file."],
-  ["先写听众离场时应能回答的三个问题。逐页列结论式标题、支撑事实、图表建议和口头过渡，按页分配时间并核对总时长。数据图标明单位、来源和比较基准，附两道听众可能追问的问题与有依据的回答。交付可编辑演示稿，并注明实际预览过哪些页面。","Define three audience takeaways. For each slide specify a takeaway title, evidence, visual, transition and speaking time. Check total duration. Label units, sources and baselines. Prepare two likely questions with supported answers. Deliver editable slides and state which pages were previewed."],
-  ["先明确叙述视角、人物此刻知道的事和读者暂时不知道的事。用一个具体动作改变局势，让关键线索在前后两处产生不同含义。核对时间、空间、人物动机与因果；校阅时并列原句、修改稿和理由，创作时直接交付正文，将创作说明放在文末。","Define viewpoint and differences between character and reader knowledge. Use an action to turn the scene and a clue whose meaning changes. Check chronology, space, motivation and causality. For edits compare originals, revisions and reasons. For fiction present the prose before any notes."],
-  ["先按时间还原当事人的可观察行为。分别从个人处境和群体互动提出解释，每个解释列支持线索、反例和仍缺的材料。演示一次不带指责的开场、一次澄清和一次尊重对方不愿回答的收尾。不要凭片段给人贴标签，说明哪些新信息会改变判断。","Reconstruct observable behavior in order. Consider personal context and group dynamics with evidence, counterexamples and gaps. Model a neutral opening, clarification and respectful ending if someone declines. Avoid labels and identify what would change the interpretation."],
-  ["给出适合当前对象的自然表达和一个更正式的版本，逐句说明语气差异。保留人名、数字、时态和承诺程度。列出两个常见误用，解释为什么容易引起误会。最后给一组可替换的句型和两道迁移练习，把参考答案单独放在末尾。","Give natural and formal versions, explaining tone sentence by sentence. Preserve names, numbers, tense and commitment. Discuss two likely misunderstandings. Provide reusable patterns and two practice questions with answers at the end."],
-  ["先列原始材料、时间范围、单位和样本边界。用一张可复算的表格展示指标、公式与结果，至少演算一行。对最关键的判断给出另一种解释，并指出用哪项新增数据可以区分。比较继续投入和暂缓两种选择，明确复核日期、决策条件及证据不足之处。","List inputs, period, units and sample boundaries. Show formulas and results in a reproducible table with one worked row. Give an alternative explanation and discriminating evidence. Compare investment with delay and define review dates, decision criteria and gaps."],
-  ["面向非专业读者，先区分研究问题、作者观察和推论。注明样本范围、证据来源及不确定性，举出一个相关性被误读为因果的例子。用通俗类比解释术语并指出类比的局限。结尾给出阅读原始资料时值得核实的问题，避免把研究发现外推到个人。","For non-specialists, separate research questions, observations and interpretations. Explain population, evidence and uncertainty. Illustrate confusion between correlation and causation. Give an analogy and its limits. End with questions for reading primary sources and avoid extrapolation to individuals."],
-  ["按首次进入、完成主要操作和失败后恢复三段描述用户路径。给出组件层级、关键文案、加载与空状态，并用窄屏、长文本和键盘操作分别检验。交付时列出已实现的交互、需要真实接口支持的部分和复核步骤。只使用已获授权的素材与数据。","Map first entry, primary action and recovery. Specify components, copy, loading and empty states. Test narrow screens, long text and keyboard use. Identify working interactions, API dependencies and review steps. Use authorized assets and data."],
-  ["先记录用户可见现象、影响范围、时间线和最近变更。按可能性与影响排列三个假设，每项给支持证据、反证和只读核验步骤。对照正常时段说明如何判断恢复。将可能改变环境的操作单列为待审批方案，写清风险、停止条件、回退和复查时间。","Record symptoms, impact, timeline and recent changes. Rank three hypotheses by likelihood and impact, giving evidence, counterevidence and read-only checks. Define recovery against a baseline. Keep state changes separate with approval, risks, stopping conditions, rollback and review time."],
-  ["先列使用者、约束、成功标准与明确不做的范围。用一个有效输入贯穿主要步骤，再分析输入不完整或处理中断时的可见结果。按影响排序列出风险、预防措施和验证证据。最后给出正常、边界和异常三类验收样例，分别写明准备条件、操作与期望结果，区分已验证事实和待验证假设。","Identify users, constraints, success criteria and exclusions. Trace valid input and incomplete or interrupted cases. Rank risks with mitigations and evidence. Provide normal, boundary and failure acceptance cases with prerequisites, actions and expected results. Distinguish verified facts from assumptions."],
-  ["把目标写成一个到期时能判定是否实现的结果。倒排工作节点，逐项列负责人角色、依赖、交付物和完成标准。对人手减少一半或关键材料晚到两天的情况，分别给出保留范围和延期清单。附首日可以直接使用的工作样稿，以及最后一次评审的决策问题。","Define a measurable outcome and reverse-plan owners, dependencies, outputs and completion criteria. Show what to keep or delay at half staffing or with a two-day input delay. Include a usable first-day sample and final decision questions."],
-  ["先说明交付给谁、对方拿到后要完成什么。选取材料中一个具体片段，展示从输入到成品的处理过程，再给出可以直接使用的完整结果。区分已知事实、示例和待核实内容。指出一个容易被忽略的例外及应对方式，并列出使用者验收时要看的证据。","Identify the audience and desired outcome. Work through a concrete input and deliver a usable result. Separate facts, examples and uncertainties. Include a commonly missed exception, its handling and evidence the recipient should check."],
+  [
+    "最近一件事让我心烦。请先听我描述发生了什么，再用自己的话复述，问我有没有理解偏差。一次只问一个问题，陪我分清事实、当时的想法、身体感受和在意的需要。最后帮我写一句能表达感受的话，再选一个今天能做的小行动。",
+    "Something has been bothering me. Listen, reflect back what you heard and check your understanding. Ask one question at a time to separate events, thoughts, bodily sensations and needs. Help me put the feeling into words and choose one small action today.",
+  ],
+  [
+    "我明明想做好一件事，却总是拖到最后。请从最近一次具体经历问起，按时间还原准备开始、转去做别的事和临近截止时的感受。帮我比较任务不清、担心失败和精力不足这几种可能。设计一个十分钟内能开始的小尝试，约定怎样观察是否有帮助。",
+    "I want to do a good job but keep putting it off. Ask about the last time and reconstruct how I felt at the start, when distracted and near the deadline. Explore uncertainty, fear of failure and low energy. Suggest a ten-minute experiment and how to tell if it helps.",
+  ],
+  [
+    "我想拒绝一个请求，又担心伤感情。请先了解我们的关系、请求内容和我愿意承担的范围。给出温和、直接两种开场，然后扮演对方提出一次追问，让我练习回应。等我说完再指出哪些表达清晰，哪里可能被误解为我已经答应。",
+    "I want to decline a request without hurting the relationship. Ask about the context and my boundaries. Offer gentle and direct openings, then role-play a follow-up. After my response, identify clear language and anything that could sound like agreement.",
+  ],
+  [
+    "我想弄清自己真正重视什么。请一次问一个问题，从一次让我投入的经历和一次让我疲惫的选择开始。帮我区分自己的期待、旁人的期待和现实约束。最后整理出几个可能的价值取向，让我自己排序，并选一件小事试着验证。",
+    "Help me explore my priorities one question at a time. Start with an absorbing experience and a draining decision. Separate my expectations, others’ expectations and practical constraints. Let me rank possible values and choose a small test.",
+  ],
+  [
+    "最近很多事情挤在一起，我想先找回一点余裕。请帮我把压力来源按今天必须处理、可以延后和需要别人协助分组。问我现在有多少时间和精力，陪我选一件可以减轻负担的小事。给一段具体的求助措辞，结束时再问问我的感受。",
+    "I feel overloaded. Help sort pressures into things due today, things that can wait and things that require help. Ask about time and energy, choose one manageable step, draft a request for help and check how I feel afterward.",
+  ],
+  [
+    "我和一个重要的人总因同一件事争执。请从最近一次对话入手，帮我分开双方说过的话和我推测的意思，找出气氛开始变化的时刻。示范一句不指责的开场、一个澄清问题和一个具体请求。也帮我准备在谈话升级时礼貌暂停的说法。",
+    "I keep arguing with someone important to me. Separate what was said from what I inferred and identify when the tone shifted. Model a neutral opening, a clarifying question and a specific request. Help me phrase a respectful pause.",
+  ],
+  [
+    "我有一个还没想清楚的想法。先问我最想改变的现状，再逐步弄清它能帮到谁、手头有哪些材料、最大的限制是什么。一次只问一个关键问题。信息足够后，整理成一句目标、一份最小可行方案、仍待验证的假设和我今天就能迈出的第一步。",
+    "I have a rough idea. Ask one question at a time about the problem, audience, available material and constraints. Once clear, summarize the goal, a minimal plan, open assumptions and the first step I can take today.",
+  ],
+  [
+    "我在几个选项之间犹豫。请先了解选项、最在意的结果和不能接受的代价。用同一套标准比较收益、投入、风险和可逆性，标出缺少证据的地方。试着改变最重要的一个假设，看建议是否改变。最后给出有条件的推荐和决定前值得再问的问题。",
+    "I am weighing several options. Ask about desired outcomes and unacceptable costs. Compare benefit, effort, risk and reversibility on the same basis, flagging gaps. Change one key assumption and give a conditional recommendation plus a final question.",
+  ],
+  [
+    "我想把一个目标变成能执行的计划。先问我截止时间、可投入的精力和目前进展，再从验收标准倒排里程碑。每步写清需要的材料、预计耗时、依赖和完成信号。给出第一天的具体安排，再准备一份进度落后时可以缩减的清单。",
+    "Help me plan a goal. Ask about deadlines, capacity and progress. Work backward from acceptance criteria. For each step list inputs, time, dependencies and evidence of completion. Plan day one and identify scope to trim if I fall behind.",
+  ],
+  [
+    "我想围绕一个主题寻找灵感。请先确认受众、场合、资源和希望留下的印象。分别从实用、情感、反常识三个方向提出创意，每个方向写一个可展示的小样，说明亮点和最可能失败的地方。选两个最值得比较的版本，设计一次低成本试验。",
+    "Ask about my audience, setting, resources and desired impression. Explore practical, emotional and counterintuitive directions. Give each a sample, strength and likely failure point. Choose two versions and design an inexpensive comparison.",
+  ],
+  [
+    "我想复盘一次经历。请先按时间梳理预期、关键决定、实际行动和结果，提醒我区分当时已知的信息与事后才知道的事。找出一次值得保留的做法和一次可以改变的选择，讨论各自的证据。最后写成下次遇到类似情况能使用的提醒清单。",
+    "Help me review expectations, key decisions, actions and outcomes in order. Separate what I knew then from hindsight. Identify one practice to keep and one decision to change, with evidence. Turn the findings into a checklist for next time.",
+  ],
+  [
+    "请先问我想学的主题、已有基础和准备用它解决的问题。用一个生活例子讲清核心概念，再换一个场景说明这个类比在哪里会失效。给我一道可以自己尝试的小题，等我回答后再反馈。最后根据我的误解安排下一步练习和复习要点。",
+    "Ask what I want to learn, what I already know and how I will use it. Explain the idea with an everyday example and show the analogy’s limits. Give one exercise, wait for my answer, then adapt the next practice and review to my mistakes.",
+  ],
+  [
+    "以一页周报向负责人说明本周结果和下周计划。用表格列原定目标、实际结果、差异原因和证据，标明负责人、截止时间、前置依赖和需要协调的资源。区分已交付与仅完成开发的事项，未知日期标为待确认。最后写出需要主管答复的两个具体问题。",
+    "Prepare a one-page weekly report with results and next week’s plan. Tabulate goals, actuals, gaps and evidence with owners, dates, dependencies and resources. Distinguish delivered work from completed development, flag unknown dates and ask two questions for the manager.",
+  ],
+  [
+    "取两个不同时间段做对照，分别记录谁在场、谁先发起互动、谁没有参与。给出一份匿名观察记录和三句不带预设的追问。解释如果只访问常来的人，会漏掉哪些声音。",
+    "Compare two time periods. Record attendance, who initiated interactions and who did not participate. Include anonymous field notes, three neutral questions and the bias of interviewing only regulars.",
+  ],
+  [
+    "按首次到访、操作中断和再次打开三条路径呈现。每一步写清读者想做什么、画面上能看到什么、下一步在哪里。为预约失败写一条能帮助恢复的文案，并说明大字号和键盘操作如何验收。",
+    "Cover first use, interruption and return. Show intent, visible cues and next actions. Write actionable reservation failure copy and define large-text and keyboard checks.",
+  ],
+  [
+    "用同一个借阅编号串起终端记录、服务端状态和库存变化。分别推演超时后重复扫码、离线记录乱序到达两种情况。给出关键状态表和可观察的日志字段，说明如何确认库存只变动一次。",
+    "Trace one loan ID through terminal, server and stock changes. Walk through repeated scans and out-of-order offline records. Show states and logs that verify a single stock adjustment.",
+  ],
+  [
+    "先列原始数据与计算公式，明确金额单位、确认期间以及哪些费用按固定成本处理。将经营结果与现金流分开。若一张大额发票跨期入账，说明受影响的表格、复核凭证和更正顺序。",
+    "Show inputs, formulas, units, periods and fixed-cost assumptions. Separate operating results from cash flow. Trace a late invoice to affected schedules, evidence and corrections.",
+  ],
+  [
+    "把三分钟拆成探索、协作和冲刺三段，写出各自的光线、声音和操作反馈。模拟一名玩家提前触发机关时另一名玩家看到的变化，设计不直接泄露解法的提示。记录首次配合耗时与重复失败位置。",
+    "Divide three minutes into discovery, cooperation and a final push. Describe feedback for both players, an early trigger, a non-spoiling hint and measures for coordination and recurring failure.",
+  ],
+  [
+    "区分直线距离和实际可通行路程。标注过街等待、封路和出入口限制，分别列出施工前后的可达范围。用两条现场抽查路线检验结果，解释数据缺失会高估还是低估覆盖率。",
+    "Distinguish straight-line and walkable distance. Account for crossings, closures and entrances. Compare accessibility before and during construction, spot-check two routes and explain bias from gaps.",
+  ],
+  [
+    "围绕一次客户续约异议设计情境题，分别写出初级、合格和优秀表现。安排两名评审独立评分，用分歧案例说明怎样复核。把发现的短板转成第 15、30、60 天可观察的学习任务。",
+    "Use a renewal objection to distinguish novice, competent and excellent responses. Calibrate two independent reviewers on a disagreement and design observable learning tasks for days 15, 30 and 60.",
+  ],
+  [
+    "分别从采购、业务和供应商角度模拟一次涨价和一次合同终止。明确通知期限、数据交接格式、费用承担和交接失败时的处理。把可接受方案与谈判底线分开，尚未达成的条款保持草案状态。",
+    "Model a price increase and termination for buyer, users and supplier. Cover notice, data handover, costs and failure. Separate negotiation limits from acceptable options and mark unsettled terms as drafts.",
+  ],
+  [
+    "围绕同一场活动给出两个不同开场，一个突出阅读体验，一个突出结识同好。写清地点、时长、名额和候补规则。模拟报名已满与临时取消两种回复，区分浏览、报名、到场及复访。",
+    "Write alternative hooks for reading and social motivations. Cover place, duration, capacity, waitlisting, full bookings and cancellations. Distinguish views, signups, attendance and repeat visits.",
+  ],
+  [
+    "用同一张表展示从点击到报名再到付费的损失量、转化率和单人成本。说明重复报名、退款和归因窗口怎样影响判断。下一轮只改变一个变量，预先约定最小观察量、预算上限和退出条件。",
+    "Tabulate losses, conversion and cost from clicks to payments. Consider duplicates, refunds and attribution. Change one variable and define sample, budget and stopping rules.",
+  ],
+  [
+    "分别以全部新用户和已创建笔记用户为分母，写出两种留存指标能回答的问题。针对入口难找和担心误删各设计一次验证，说明如何用行为记录和访谈交叉判断，避免单凭点击增长宣布成功。",
+    "Contrast retention among all signups and note creators. Test discovery and deletion concerns separately, combining behavior with interviews rather than equating clicks with success.",
+  ],
+  [
+    "把任务标在工作日时间轴上，区分可并行步骤和必须串行的依赖。对照按原范围交付、缩减演示范围和延期三条路径，给出最晚决策时间。附一段发给客户的变更说明，避免提前承诺。",
+    "Map sequential and parallel work to weekdays. Compare full delivery, a smaller demo and delay. Set a decision deadline and draft an honest customer update.",
+  ],
+  [
+    "为业务负责人和采购分别设计一次沟通，写出首问、可能回答和下一步。用试用剩余时间验证迁移工作量与团队采用情况，给出试用结束前一天的决策记录，列明谁有权决定及尚缺的证据。",
+    "Plan conversations with procurement and the sponsor. Test migration effort and adoption during the trial. Specify evidence and authority needed on the penultimate day.",
+  ],
+  [
+    "用一张表关联资源、访问主体、授权来源、有效期和审计事件。覆盖在职、调岗、离职三种状态。说明日志保留期不足时哪些事实无法还原，提出不会误伤正常协作的整改和回退方案。",
+    "Map resources to users, grant sources, expiry and audit events. Cover active, transferred and former staff. Identify gaps in retention and reversible remediation.",
+  ],
+  [
+    "给出一段从进入展厅到返回列表的操作脚本。逐步描述视线焦点、手势范围、反馈延迟和取消路径。为误触、跟踪丢失和坐姿用户分别提供恢复方法，并说明如何记录不适与任务完成率。",
+    "Script a visit from entry to return. Specify gaze, gestures, latency and cancellation. Address accidental selection, tracking loss and seated use. Track comfort and completion.",
+  ],
+  [
+    "把两个人的三个工作日分到具体交付物上。展示第一天可供讨论的样稿、第二天需要验证的最大疑点和第三天的评审材料。如果投入减少一半，列出必须保留的内容、可延期部分和判断理由。",
+    "Allocate two people over three days. Show a first-day draft, a second-day uncertainty to test and third-day review materials. Explain what to protect or defer at half capacity.",
+  ],
+  [
+    "按批次核对用料缺口、到料时间、加工产能和检验缓冲。展示备用供应商不同采购比例下的增量成本，未知单价用变量表示。指出最后可下单日，并拟一段延期风险通知。",
+    "Reconcile material gaps, lead times, capacity and inspection buffers by batch. Model supplier mix and extra costs with variables for unknown prices. Set the order deadline and draft a delay warning.",
+  ],
+  [
+    "把订单、咨询和退款请求分开统计，说明可能重叠的范围。给两名值班人员分配队列，列出优先级、升级时间和交接字段。分别写一条延迟通知与退款确认，避免承诺未经仓库核实的时间。",
+    "Distinguish orders, inquiries and refunds, including overlap. Assign two queues, escalation times and handoff fields. Draft delay and refund messages without unverified promises.",
+  ],
+  [
+    "选一件包裹贯穿用例，记录每次请求前后的柜门、包裹和领取记录状态。加入并发扫码、网络恢复、输入错误、操作中断后返回四种情形。明确如何证明只完成一次领取，并给出缺陷报告样例。",
+    "Trace one parcel through door, package and pickup states, concurrent scans, reconnection, incorrect input and return. Show proof of exactly one pickup and a sample defect report.",
+  ],
+  [
+    "以负责人能直接决策的一页摘要开头。用表格列原定目标、实际结果、差异原因和证据，另列待办、负责人、截止时间及前置条件。把已批准的决定和仍在讨论的建议分开，未知日期标为待确认。最后写出需要主管答复的两个具体问题。",
+    "Open with a one-page decision brief. Tabulate goals, actual results, gaps and evidence, then actions, owners, deadlines and dependencies. Separate approvals from proposals, flag unknown dates and ask two specific questions for the manager.",
+  ],
+  [
+    "按员工、主管、部门经理和人事四条泳道排布。分别走查请假正好三天、超过三天、主管驳回后重新提交、经理驳回后重新提交四条路径。判断分支标出条件，退回线回到修改节点，确认只有审批通过才能备案和通知。交付可编辑的 .vsdx，附节点编号与走查结果，未实际打开的文件注明未验证。",
+    "Use lanes for staff, supervisor, department manager and HR. Trace exactly three days, longer leave and resubmission after rejection by either reviewer. Label branches, route rejections to editing and verify filing and notification require approval. Deliver an editable .vsdx with node IDs and walkthrough results. Report any unverified file.",
+  ],
+  [
+    "先写听众离场时应能回答的三个问题。逐页列结论式标题、支撑事实、图表建议和口头过渡，按页分配时间并核对总时长。数据图标明单位、来源和比较基准，附两道听众可能追问的问题与有依据的回答。交付可编辑演示稿，并注明实际预览过哪些页面。",
+    "Define three audience takeaways. For each slide specify a takeaway title, evidence, visual, transition and speaking time. Check total duration. Label units, sources and baselines. Prepare two likely questions with supported answers. Deliver editable slides and state which pages were previewed.",
+  ],
+  [
+    "先明确叙述视角、人物此刻知道的事和读者暂时不知道的事。用一个具体动作改变局势，让关键线索在前后两处产生不同含义。核对时间、空间、人物动机与因果；校阅时并列原句、修改稿和理由，创作时直接交付正文，将创作说明放在文末。",
+    "Define viewpoint and differences between character and reader knowledge. Use an action to turn the scene and a clue whose meaning changes. Check chronology, space, motivation and causality. For edits compare originals, revisions and reasons. For fiction present the prose before any notes.",
+  ],
+  [
+    "先按时间还原当事人的可观察行为。分别从个人处境和群体互动提出解释，每个解释列支持线索、反例和仍缺的材料。演示一次不带指责的开场、一次澄清和一次尊重对方不愿回答的收尾。不要凭片段给人贴标签，说明哪些新信息会改变判断。",
+    "Reconstruct observable behavior in order. Consider personal context and group dynamics with evidence, counterexamples and gaps. Model a neutral opening, clarification and respectful ending if someone declines. Avoid labels and identify what would change the interpretation.",
+  ],
+  [
+    "给出适合当前对象的自然表达和一个更正式的版本，逐句说明语气差异。保留人名、数字、时态和承诺程度。列出两个常见误用，解释为什么容易引起误会。最后给一组可替换的句型和两道迁移练习，把参考答案单独放在末尾。",
+    "Give natural and formal versions, explaining tone sentence by sentence. Preserve names, numbers, tense and commitment. Discuss two likely misunderstandings. Provide reusable patterns and two practice questions with answers at the end.",
+  ],
+  [
+    "先列原始材料、时间范围、单位和样本边界。用一张可复算的表格展示指标、公式与结果，至少演算一行。对最关键的判断给出另一种解释，并指出用哪项新增数据可以区分。比较继续投入和暂缓两种选择，明确复核日期、决策条件及证据不足之处。",
+    "List inputs, period, units and sample boundaries. Show formulas and results in a reproducible table with one worked row. Give an alternative explanation and discriminating evidence. Compare investment with delay and define review dates, decision criteria and gaps.",
+  ],
+  [
+    "面向非专业读者，先区分研究问题、作者观察和推论。注明样本范围、证据来源及不确定性，举出一个相关性被误读为因果的例子。用通俗类比解释术语并指出类比的局限。结尾给出阅读原始资料时值得核实的问题，避免把研究发现外推到个人。",
+    "For non-specialists, separate research questions, observations and interpretations. Explain population, evidence and uncertainty. Illustrate confusion between correlation and causation. Give an analogy and its limits. End with questions for reading primary sources and avoid extrapolation to individuals.",
+  ],
+  [
+    "按首次进入、完成主要操作和失败后恢复三段描述用户路径。给出组件层级、关键文案、加载与空状态，并用窄屏、长文本和键盘操作分别检验。交付时列出已实现的交互、需要真实接口支持的部分和复核步骤。只使用已获授权的素材与数据。",
+    "Map first entry, primary action and recovery. Specify components, copy, loading and empty states. Test narrow screens, long text and keyboard use. Identify working interactions, API dependencies and review steps. Use authorized assets and data.",
+  ],
+  [
+    "先记录用户可见现象、影响范围、时间线和最近变更。按可能性与影响排列三个假设，每项给支持证据、反证和只读核验步骤。对照正常时段说明如何判断恢复。将可能改变环境的操作单列为待审批方案，写清风险、停止条件、回退和复查时间。",
+    "Record symptoms, impact, timeline and recent changes. Rank three hypotheses by likelihood and impact, giving evidence, counterevidence and read-only checks. Define recovery against a baseline. Keep state changes separate with approval, risks, stopping conditions, rollback and review time.",
+  ],
+  [
+    "先列使用者、约束、成功标准与明确不做的范围。用一个有效输入贯穿主要步骤，再分析输入不完整或处理中断时的可见结果。按影响排序列出风险、预防措施和验证证据。最后给出正常、边界和异常三类验收样例，分别写明准备条件、操作与期望结果，区分已验证事实和待验证假设。",
+    "Identify users, constraints, success criteria and exclusions. Trace valid input and incomplete or interrupted cases. Rank risks with mitigations and evidence. Provide normal, boundary and failure acceptance cases with prerequisites, actions and expected results. Distinguish verified facts from assumptions.",
+  ],
+  [
+    "把目标写成一个到期时能判定是否实现的结果。倒排工作节点，逐项列负责人角色、依赖、交付物和完成标准。对人手减少一半或关键材料晚到两天的情况，分别给出保留范围和延期清单。附首日可以直接使用的工作样稿，以及最后一次评审的决策问题。",
+    "Define a measurable outcome and reverse-plan owners, dependencies, outputs and completion criteria. Show what to keep or delay at half staffing or with a two-day input delay. Include a usable first-day sample and final decision questions.",
+  ],
+  [
+    "先说明交付给谁、对方拿到后要完成什么。选取材料中一个具体片段，展示从输入到成品的处理过程，再给出可以直接使用的完整结果。区分已知事实、示例和待核实内容。指出一个容易被忽略的例外及应对方式，并列出使用者验收时要看的证据。",
+    "Identify the audience and desired outcome. Work through a concrete input and deliver a usable result. Separate facts, examples and uncertainties. Include a commonly missed exception, its handling and evidence the recipient should check.",
+  ],
   [
     "制作会议纪要、技术方案和研究报告，交付可编辑的 Word 文件。",
     "Create editable Word files for minutes, technical proposals and research reports.",
