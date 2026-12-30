@@ -1,15 +1,14 @@
 """Model-facing shortcuts. The gateway validates the expanded native contract."""
 
+import json
 import math
 from copy import deepcopy
 
 
-def model_contract(schema, model, capabilities):
+def model_contract(schema, *, compact=False):
     contract = deepcopy(schema)
     item = contract["properties"]["slides"]["items"]
     fields = item["properties"]
-    limit = getattr(capabilities, "max_input_tokens", None)
-    compact = "minimax" in (model or "").lower() or bool(limit and limit <= 32768)
     if compact:
         fields.pop("elements", None)
         fields.pop("visual", None)
@@ -31,6 +30,44 @@ def model_contract(schema, model, capabilities):
     if compact:
         tip += "只用简化结构或 blocks，不要传坐标、visual、elements 或 layout。"
     return contract, tip
+
+
+def _invalid_deck_request(messages):
+    for message in reversed(messages):
+        if message.get("role") == "user":
+            break
+        if message.get("role") != "tool" or message.get("name") != "ppt.create_deck":
+            continue
+        try:
+            result = json.loads(message.get("content") or "{}")
+        except (ValueError, TypeError):
+            return False
+        error = result.get("error") if isinstance(result, dict) else None
+        return isinstance(error, dict) and error.get("code") == "tool_arguments_invalid"
+    return False
+
+
+def routed_tools(tools, messages, capabilities):
+    """Never mutate the shared request or narrow tools offered to the next candidate."""
+    mode = getattr(capabilities, "ppt_schema", "auto")
+    limit = getattr(capabilities, "max_input_tokens", None)
+    if mode == "full" or (
+        mode == "auto" and not (limit and limit <= 32768) and not _invalid_deck_request(messages)
+    ):
+        return tools
+    for i, tool in enumerate(tools or []):
+        fn = tool.get("function") or {}
+        if fn.get("name") != "ppt.create_deck":
+            continue
+        schema = fn.get("parameters") or {}
+        item = schema.get("properties", {}).get("slides", {}).get("items", {})
+        if not {"data", "steps", "elements"} <= item.get("properties", {}).keys():
+            continue
+        params, tip = model_contract(schema, compact=True)
+        result = list(tools)
+        result[i] = {**tool, "function": {**fn, "description": tip, "parameters": params}}
+        return result
+    return tools
 
 
 def compile_slide(slide):

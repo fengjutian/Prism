@@ -58,6 +58,7 @@ from app.services.model_providers.registry import (
     ProviderSpec,
     get_registry,
 )
+from app.services.tooling.office.deck import deck_intent
 from app.services.usage_reporting.hard_budget import BudgetReservation, reserve_hard_budget
 from app.services.usage_reporting.model_governance import Governance
 from app.services.usage_reporting.pricing import current_price_table
@@ -266,6 +267,10 @@ class Gateway(ModelProvider):
                 skipped_all = False
 
                 provider = self._provider_for(candidate)
+                candidate_tools = tools
+                if any((tool.get("function") or {}).get("name") == "ppt.create_deck" for tool in tools or []):
+                    capability = self._registry.capabilities_for(candidate.upstream_model, candidate.provider_id)
+                    candidate_tools = deck_intent.routed_tools(tools, messages, capability)
 
                 attempts = max(1, settings.model_retry_max_attempts)
                 for attempt in range(max(2, attempts)):
@@ -301,7 +306,7 @@ class Gateway(ModelProvider):
                                 candidate,
                                 model=model,
                                 messages=messages,
-                                tools=tools,
+                                tools=candidate_tools,
                                 remaining=remaining,
                                 first_seconds=min(45.0, FIRST_RESPONSE_SECONDS)
                                 if agent_turn

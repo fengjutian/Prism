@@ -4,6 +4,7 @@ import asyncio
 import json
 
 import httpx
+import pytest
 
 from app.core.config import settings
 from app.db.session import SessionLocal
@@ -14,14 +15,15 @@ from app.services.tooling.office.local import local_catalog
 from app.services.tooling.workspace.local_directory import local_directory_grant_key
 
 
-def test_compact_tool_request_through_gateway(client, agent, monkeypatch, tmp_path):
+@pytest.mark.parametrize("model", ["MiniMax-M3.1-Flash", "local/custom", "other-provider"])
+def test_compact_tool_request_through_gateway(client, agent, monkeypatch, tmp_path, model):
     config = tmp_path / "grant.txt"
     config.write_text(str(tmp_path), encoding="utf8")
     monkeypatch.setattr(settings, "local_directory_config_file", str(config))
     with SessionLocal() as db:
         local_catalog.register(db)
         row = db.get(Agent, agent["id"])
-        row.model = "MiniMax-M3.1-Flash"
+        row.model = model
         row.directory_guard_enabled = True
         row.local_directory_access = "edit"
         row.local_directory_grant_key = local_directory_grant_key(row.id)
@@ -31,7 +33,7 @@ def test_compact_tool_request_through_gateway(client, agent, monkeypatch, tmp_pa
         tools = available_tool_specs(db, agent=row)
         spec = next(t["function"] for t in tools if t["function"]["name"] == "ppt.create_deck")
         keys = spec["parameters"]["properties"]["slides"]["items"]["properties"]
-        assert "data" in keys and "elements" not in keys
+        assert "data" in keys and "elements" in keys
     slides = [
         {"title": "Support", "text": "Training", "notes": "Example"},
         {

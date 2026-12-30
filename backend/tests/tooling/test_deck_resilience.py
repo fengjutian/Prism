@@ -93,7 +93,17 @@ def test_compact_contract_preserves_canonical_schema():
             "slides": {"items": {"properties": {"visual": {}, "elements": {}, "layout": {}}, "required": ["text"]}}
         }
     }
-    short, _ = deck_intent.model_contract(schema, "MiniMax-M3.1-Flash", None)
+    short, _ = deck_intent.model_contract(schema, compact=True)
     assert set(short["properties"]["slides"]["items"]["properties"]) == {"data", "steps", "conclusion"}
     assert "elements" in schema["properties"]["slides"]["items"]["properties"]
-    assert short == deck_intent.model_contract(schema, "small", SimpleNamespace(max_input_tokens=8192))[0]
+    full, _ = deck_intent.model_contract(schema)
+    tools = [{"function": {"name": "ppt.create_deck", "parameters": full}}, {"function": {"name": "other"}}]
+    small = deck_intent.routed_tools(tools, [], SimpleNamespace(max_input_tokens=8192))
+    assert small[0]["function"]["parameters"] == short
+    assert small[1] is tools[1]
+    assert deck_intent.routed_tools(tools, [], None) is tools
+    failure = {"role": "tool", "name": "ppt.create_deck", "content": '{"error":{"code":"tool_arguments_invalid"}}'}
+    assert deck_intent.routed_tools(tools, [failure], None) == small
+    assert deck_intent.routed_tools(tools, [failure, {"role": "user"}], None) is tools
+    assert deck_intent.routed_tools(tools, [failure], SimpleNamespace(ppt_schema="full")) is tools
+    assert deck_intent.routed_tools(tools, [], SimpleNamespace(ppt_schema="compact")) == small
