@@ -1,5 +1,7 @@
 import asyncio
+from datetime import datetime
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import pytest
 from sqlalchemy import select
@@ -32,6 +34,30 @@ def test_document_schema_upgrade(client):
         ToolRegistry.validate_arguments(merge, {"artifact_ids": ["a", "b"]})
         with pytest.raises(AppError):
             ToolRegistry.validate_arguments(merge, {"artifact_ids": ["a"]})
+
+
+@pytest.mark.parametrize(
+    ("tool", "expected"),
+    [
+        ("ppt.create_deck", "ppt-create_deck_2026-12-30_0805.pptx"),
+        ("ppt.create", "ppt-create_2026-12-30_0805.pptx"),
+        ("word.create", "word-create.docx"),
+    ],
+)
+def test_ppt_artifact_filename(monkeypatch, tool, expected):
+    clock = Mock()
+    clock.now.return_value = datetime(2026, 12, 30, 8, 5)
+    monkeypatch.setattr(local_files, "datetime", clock)
+    persist = Mock(return_value=[SimpleNamespace(id="demo")])
+    monkeypatch.setattr(ArtifactStore, "persist", persist)
+    args = {"slides": [{"title": "Title", "text": "Example"}]}
+    if tool == "ppt.create_deck":
+        args["variants"] = 1
+    elif tool == "word.create":
+        args = {"title": "Title", "text": "Example"}
+    result = asyncio.run(local_files.execute(None, "call", "run", tool, args, None))
+    artifact = persist.call_args.kwargs["artifacts"][0]
+    assert result["filename"] == artifact.relative_path == artifact.source.name == expected
 
 
 def test_document_chain(tmp_path, monkeypatch):

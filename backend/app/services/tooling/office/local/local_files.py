@@ -6,6 +6,7 @@ import asyncio
 import hashlib
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 from prism_tools import execution as prism_execution
@@ -186,7 +187,10 @@ async def execute(db, invocation_id, run_id, name, args, grant):
             ErrorCode.TOOL_EXECUTION_FAILED, "处理失败，请检查文件格式、大小、页码或操作参数。", status_code=422
         ) from exc
     with tempfile.TemporaryDirectory() as folder:
-        filename = name.replace(".", "-") + "." + ext
+        stem = name.replace(".", "-")
+        if ext == "pptx":
+            stem += datetime.now().strftime("_%Y-%m-%d_%H%M")
+        filename = f"{stem}.{ext}"
         source = Path(folder) / filename
         source.write_bytes(body)
         rows = ArtifactStore(db).persist(
