@@ -3,6 +3,7 @@ import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../components/DocPageLayout.astro';
 import CodeBlock from '../../components/CodeBlock.astro';
 import ArchitectureConcept from '../../components/ArchitectureConcept.astro';
+import ArchitectureMap from '../../components/ArchitectureMap.astro';
 
 const sections = [
   { id: 'concept', label: '概念图' },
@@ -99,9 +100,11 @@ yield RunFinished(result)`;
 >
   <section id="concept">
     <h2>概念图</h2>
-    <p>先看全景：体验、控制、执行三个平面由明确协议连接，治理链在每个平面上都有检查点。后面各节按这张图逐块展开。</p>
-    <ArchitectureConcept lang="zh" />
-    <p>阅读这张图时可以抓住三条线：请求从浏览器进入控制平面、再交给执行器；模型只能提出调用，权限与审批在网关之后；治理与证据跨越所有层，而不是执行时才补的一层。</p>
+    <ArchitectureMap lang="zh" />
+    <details>
+      <summary>????????????</summary>
+      <ArchitectureConcept lang="zh" />
+    </details>
   </section>
 
   <section id="principles">

@@ -1,0 +1,83 @@
+﻿---
+import { Monitor, Cpu, Server, Database, ArrowDown, ArrowUpRight, ShieldCheck } from 'lucide-react';
+const { lang } = Astro.props;
+const en = lang === 'en';
+const modules = [
+  ['runtime', 'Agent Runtime', '推进模型与工具循环', 'Drive the model and tool loop'],
+  ['context', 'Context & Memory', '按预算组装历史与证据', 'Fit history and evidence into budget'],
+  ['gateway', 'Model Gateway', '选择上游并检查配额', 'Select a provider and check quotas'],
+  ['governance', 'Tools & Policy', '校验参数、权限与审批', 'Check arguments, policy and approval'],
+  ['observability', 'Run Events', '记录步骤与失败位置', 'Trace steps and failures'],
+  ['evaluation', 'Evaluation', '用回归结果把关发布', 'Check regressions before release'],
+];
+const paths = en ? [
+  ['Direct answer', 'Explain the fields in this report', 'When the fields are already in context, the model can answer directly. Check the final run event. No file or executor log is expected.', 'context'],
+  ['Approval required', 'Send the report to a customer', 'For a send tool requiring approval, match approval_id to run_id. A 202 means the decision is pending. Inspect the final tool result before claiming delivery.', 'governance'],
+  ['Sandbox execution', 'Generate a CSV from three orders', 'For a sandboxed script, compare the query result with the file. A successful process exit alone cannot confirm that the intended user can download the artifact.', 'walkthrough'],
+] : [
+  ['直接回答', '解释月报里的字段', '字段定义已在上下文中时，模型可以直接回答。核对运行的结束事件即可，这条路径通常没有执行器日志或文件产物。', 'context'],
+  ['等待审批', '把月报发给客户', '假设发送工具要求审批，用 approval_id 关联原始 run_id。收到 202 时请求仍在等待决定。最终批准后还要核对发送工具的返回结果，才能确认交付。', 'governance'],
+  ['沙盒执行', '把三笔订单汇总成 CSV', '假设用沙盒脚本生成文件，先核对查询结果，再比对文件内容。即使进程正常退出，也要确认目标用户能下载对应产物。', 'walkthrough'],
+];
+---
+<figure>
+  <figcaption>{en ? 'System map · Follow a link to inspect a component' : '系统分层图 · 点击模块查看设计细节'}</figcaption>
+  <div class="layer">
+    <a href="#protocols"><Monitor size={19}/>{en ? 'Experience plane' : '体验平面'}<small>Web · SDK · CLI</small></a>
+    <span>{en ? 'Submit a message, display progress and collect decisions.' : '提交消息、展示运行进度，接收用户的审批决定。'}</span>
+  </div>
+  <div class="wire"><ArrowDown size={16}/> REST ↓ · SSE ↑</div>
+  <div class="layer core">
+    <a href="#modules"><Cpu size={19}/>{en ? 'Control plane' : '控制平面'}<small>Python · FastAPI</small></a>
+    <div class="grid">
+      {modules.map(([id, name, zh, english]) => (
+        <a href={'#' + id}><strong>{name} <ArrowUpRight size={14}/></strong><span>{en ? english : zh}</span></a>
+      ))}
+    </div>
+    <div class="gate"><ShieldCheck size={18}/>{en ? 'Policy denial stops the call. Required approvals must finish before dispatch.' : '策略拒绝时停止调用。需要审批的工具，须等所有必需步骤通过后才能执行。'}</div>
+  </div>
+  <div class="wire"><ArrowDown size={16}/>{en ? 'Sandbox jobs only' : '仅沙盒任务'} · JSON / stdio</div>
+  <div class="layer">
+    <a href="#limits"><Server size={19}/>{en ? 'Execution plane' : '执行平面'}<small>Rust Executor</small></a>
+    <span>{en ? 'Run isolated tasks under resource limits and return output to the runtime.' : '按资源限制运行隔离任务，把执行结果交回运行时。'}</span>
+  </div>
+  <div class="layer storage">
+    <a href="#data"><Database size={19}/>{en ? 'Shared state and storage' : '共享状态与存储'}</a>
+    <span>{en ? 'Use run records to locate events and tool calls. Check artifact storage separately for the file itself.' : '通过运行记录定位事件和工具调用。核对文件时，还要查看产物目录中的实际内容。'}</span>
+  </div>
+</figure>
+<h3>{en ? 'Three requests, three execution paths' : '同一份月报，三条执行路径'}</h3>
+{paths.map(([label, question, body, id], index) => (
+  <details open={index === 0}>
+    <summary><b>{label}</b>{question}</summary>
+    <p>{body} <a href={'#' + id}>{en ? 'Inspect this stage' : '查看对应环节'} ↗</a></p>
+  </details>
+))}
+<style>
+  figure { margin: 22px 0; container-type: inline-size; }
+  figcaption, .wire, small { font-size: 13px; color: var(--muted); }
+  figcaption { margin-bottom: 12px; }
+  .layer, details { border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .layer > a, .wire, .gate { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+  .layer > a { font-weight: 650; }
+  small { margin-left: auto; font-weight: 400; }
+  span { display: block; margin-top: 5px; font-size: 14px; line-height: 1.6; color: var(--muted); }
+  .wire { justify-content: center; padding: 8px; }
+  .core { background: color-mix(in srgb, var(--green) 5%, transparent); border-color: var(--green2); }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-block: 14px; }
+  .grid a[href] { padding: 12px; font-size: 15px; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+  .grid a:hover, .grid a:focus-visible { border-color: var(--green2); }
+  .grid strong { display: flex; justify-content: space-between; align-items: center; }
+  .grid svg, .gate svg { flex-shrink: 0; color: var(--green2); }
+  .gate { font-size: 14px; flex-wrap: nowrap; }
+  .storage { margin-top: 14px; border-style: dashed; }
+  details { margin-bottom: 10px; }
+  summary { cursor: pointer; font-size: 15px; }
+  b { margin-inline: 6px 14px; }
+  details p { margin-bottom: 0; }
+  @container (max-width: 680px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @container (max-width: 460px) {
+    .grid { grid-template-columns: 1fr; }
+    small { width: 100%; margin-left: 28px; }
+  }
+</style>

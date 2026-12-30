@@ -3,6 +3,7 @@ import { Info, TriangleAlert } from 'lucide-react';
 import DocPageLayout from '../../../components/DocPageLayout.astro';
 import CodeBlock from '../../../components/CodeBlock.astro';
 import ArchitectureConcept from '../../../components/ArchitectureConcept.astro';
+import ArchitectureMap from '../../../components/ArchitectureMap.astro';
 
 const sections = [
   { id: 'concept', label: 'Concept diagram' },
@@ -99,9 +100,11 @@ yield RunFinished(result)`;
 >
   <section id="concept">
     <h2>Concept diagram</h2>
-    <p>Start with the whole picture: experience, control and execution are connected by explicit protocols, and the governance chain adds checkpoints at every plane. The sections below walk through this picture piece by piece.</p>
-    <ArchitectureConcept lang="en" />
-    <p>Three lines matter when reading it: requests enter the control plane and then reach the executor; the model can only propose a call, while permission and approval follow the gateway; governance and evidence span every layer instead of being added at execution time.</p>
+    <ArchitectureMap lang="en" />
+    <details>
+      <summary>Expand the full architecture and governance diagram</summary>
+      <ArchitectureConcept lang="en" />
+    </details>
   </section>
 
   <section id="principles">
