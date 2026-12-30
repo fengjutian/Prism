@@ -5488,32 +5488,88 @@ export const english = new Map<string, string>([
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
   [
-    "客服试点周五能上线吗？用一场项目例会，演示如何让 AI 整理纪要、写周报并识别风险。",
-    "Can the support pilot launch on Friday? Show how AI turns a project meeting into minutes, a weekly update and a risk review.",
+    "企业内部培训 · 20 页 · 30 分钟。客服试点周五能上线吗？带学员练习用 AI 整理纪要、写周报并核对事实。",
+    "Internal training · 20 slides · 30 minutes. Can the support pilot launch Friday? Practice AI-assisted minutes, weekly updates and fact-checking.",
   ],
   [
-    "封面。请制作 6 页可编辑 PPT《如何用 AI 提高团队办公效率》，给第一次使用 AI 的同事做 5 分钟培训。用虚构的「海桥零售」客服项目贯穿全稿，在封面标注“模拟案例”，用“周五能上线吗？”开场。",
-    "Cover. Create an editable six-slide presentation titled “Using AI to improve team productivity” for a five-minute session with first-time AI users. Follow the fictional Harbor Retail support project throughout. Label the cover “Simulation” and open with “Can we launch on Friday?”",
+    "封面。制作 20 页、30 分钟的企业内部培训《如何用 AI 提高团队办公效率》，面向第一次使用 AI 的同事。标注“海桥零售·模拟案例”，用“客服试点周五能上线吗？”开场。（45 秒）",
+    "Cover. Create a 20-slide, 30-minute internal training deck titled “Using AI to improve team productivity” for first-time users. Mark it “Harbor Retail · Simulation” and ask whether the support pilot can launch Friday. (45 seconds)",
   ],
   [
-    "例会现场。周三 16:00，项目经理小林要在半小时内向主管汇报。群聊里说“周五先给 10 名客服试用”，测试表里却还有退款问题。展示这两条原始信息，让听众判断哪些是提议，哪些是事实。",
-    "The meeting. At 4 p.m. on Wednesday, project lead Lin has 30 minutes to brief the manager. Team chat suggests a Friday trial with 10 support agents, but the test log still lists refund issues. Show both inputs and ask which is a proposal and which is a fact.",
+    "学习目标。培训结束时，每位学员要交一张会议待办表和一段给主管的周报，并说清哪些结论仍需确认。（45 秒）",
+    "Learning goals. Each participant will produce an action table and a manager update and identify open questions. (45 seconds)",
   ],
   [
-    "会议纪要。原始记录：“小周周四 12:00 前修复退款话术；小陈周四 17:00 前复测；是否试用等主管看完结果再定。”并排展示原话和 AI 整理的待办表，列出事项、负责人、截止时间和状态。附可复制的提示词，要求缺失信息写“待确认”。",
-    "Meeting minutes. The notes read “Zhou will correct the refund scripts by noon Thursday. Chen will retest by 5 p.m. Thursday. The manager will decide on the trial after reviewing the results.” Show the notes beside an AI-generated table of actions, owners, deadlines and status. Include a reusable prompt that marks missing details as unconfirmed.",
+    "例会现场。周三 16:00，项目经理小林只有半小时准备汇报。展示群聊“周五先给 10 名客服试用”和测试表“退款规则仍有错误”。（90 秒）",
+    "At 4 p.m. Wednesday, Lin has 30 minutes to brief management. Show the chat proposal for a Friday trial with 10 agents and the test log reporting refund errors. (90 seconds)",
   ],
   [
-    "周报草稿。周三抽检 120 条回复，102 条通过，12 条退款规则错误，6 条遗漏转人工提示。用可编辑图表展示分布，算出通过率，并写一段可发给主管的周报，说明进度、风险和待决策事项。转人工提示由谁修复尚未确定，不能把计划写成已完成。",
-    "Weekly update. Wednesday’s review covered 120 replies. Of these, 102 passed, 12 gave incorrect refund rules and 6 omitted the human handoff prompt. Show the distribution in an editable chart and calculate the pass rate. Draft a short manager update covering progress, risks and decisions. The handoff fix has no confirmed owner. Keep planned work separate from completed work.",
+    "现场投票。请学员判断“周五试用”是提议还是决定。先收集理由，把答案留到下一页。（90 秒）",
+    "Poll. Is the Friday trial proposed or approved? Collect reasons and defer the answer until the next slide. (90 seconds)",
   ],
   [
-    "人工复核。给出一条错误草稿“全部问题已解决，周五全面上线”，对照原始记录逐处纠正。演示用占位符替换客户姓名、手机号和订单号，再让 AI 处理。提醒听众发送前核对数字、时间和审批状态。",
-    "Human review. Show a flawed draft, “All issues are resolved. Full rollout starts Friday.” Correct each claim against the notes. Demonstrate replacing customer names, phone numbers and order IDs with placeholders before using AI. Check figures, deadlines and approval status before sending.",
+    "证据核对。试用只是提议，退款错误有测试记录。用两列区分已知事实和待确认事项，说明谁能批准试用。（60 秒）",
+    "Check evidence. Separate documented refund errors from the proposed trial. Explain that the manager must approve it. (60 seconds)",
   ],
   [
-    "行动清单。用三步收尾：整理脱敏材料、让 AI 生成初稿、由负责人核对后发送。回答开场问题，指出还缺哪些证据。全稿采用 16:9，每页附讲稿，合计约 300 秒。不要虚构复测结果或提效数据。逐页检查排版和数字后交付 .pptx 文件。",
-    "Action checklist. Close with three steps. Redact the source material, generate a draft with AI, then have the owner verify and send it. Answer the opening question and identify missing evidence. Use 16:9 slides with speaker notes totaling about 300 seconds. Do not invent retest results or productivity gains. Check the layout and figures on every slide before delivering the .pptx file.",
+    "先脱敏。用虚构工单演示将客户姓名、手机号和订单号替换成占位符。只将必要信息交给获准使用的 AI 工具。（90 秒）",
+    "Redact first. Use a fictional ticket to replace the name, phone and order ID with placeholders. Send only necessary details to approved AI tools. (90 seconds)",
+  ],
+  [
+    "原始纪要。展示“小周周四 12:00 前修复退款话术；小陈周四 17:00 前复测；是否试用等主管看完结果再定。”请学员圈出时间和责任人。（90 秒）",
+    "Show the notes. Zhou will correct refund scripts by Thursday noon. Chen will retest by 5 p.m. Thursday. The manager will decide after reviewing results. Identify deadlines and owners. (90 seconds)",
+  ],
+  [
+    "提示词示范。提供可复制的指令，要求仅依据原文提取事项、负责人、截止时间和状态，缺失信息写“待确认”，不推断进度。（90 秒）",
+    "Reusable prompt. Extract actions, owners, deadlines and status from the source only. Mark missing information as unconfirmed and never infer progress. (90 seconds)",
+  ],
+  [
+    "练习一。两人一组，把纪要整理为待办表。一人起草，一人对照原文检查，把主管决策的前提单独标出。（180 秒）",
+    "Exercise 1. In pairs, draft and verify the action table against the notes. Highlight the prerequisite for a decision. (180 seconds)",
+  ],
+  [
+    "纪要讲评。展示可编辑参考表，逐项核对小周、小陈和主管的职责。主管审批时间待确认，不能把截止时间当作完成时间。（90 秒）",
+    "Debrief. Show an editable answer table for Zhou, Chen and the manager. Approval time is unknown. Deadlines do not establish completion. (90 seconds)",
+  ],
+  [
+    "周报素材。周三抽检 120 条回复，102 条通过，12 条退款规则错误，6 条遗漏转人工提示。先核对分类合计，再请学员计算通过率。（90 秒）",
+    "Weekly report inputs. Of 120 replies sampled Wednesday, 102 passed, 12 had refund errors and 6 omitted escalation instructions. Check totals and calculate the pass rate. (90 seconds)",
+  ],
+  [
+    "数据解读。用可编辑条形图展示三类数量，标出通过率 102 ÷ 120 = 85%。说明样本通过率不能代表提效幅度。（90 秒）",
+    "Use an editable bar chart for the three counts. Show 102 ÷ 120 = 85%. The sample pass rate does not measure productivity gains. (90 seconds)",
+  ],
+  [
+    "周报示范。给出可复制的提示词和一段主管可读的周报，写清抽检进度、遗留风险和待决策事项。转人工提示的修复人待确认。（90 秒）",
+    "Show a reusable prompt and a manager-ready paragraph covering sampling, risks and the pending decision. Ownership of the escalation fix is unknown. (90 seconds)",
+  ],
+  [
+    "错误草稿。展示“全部问题已解决，周五全面上线”。让学员找出哪些词改变了原始信息的含义。（60 秒）",
+    "Show the flawed draft “All issues are resolved. Full rollout starts Friday.” Ask which words distort the evidence. (60 seconds)",
+  ],
+  [
+    "练习二。学员独立改写周报，再交换检查数字、时间、试用范围和审批状态。讲稿中给出计时提醒。（180 秒）",
+    "Exercise 2. Rewrite the update individually, then swap and check numbers, dates, pilot scope and approval status. Include time cues in the notes. (180 seconds)",
+  ],
+  [
+    "改稿讲评。并排展示错误句和修订句，区分计划与结果、10 人试用与全面上线。注明复测结果尚未提供。（90 秒）",
+    "Compare the draft and correction side by side. Distinguish plans from outcomes and a 10-person pilot from full rollout. Retest results are unavailable. (90 seconds)",
+  ],
+  [
+    "审批流程。用可编辑流程图画出修复、复测、主管审阅和决定是否试用。标明复测不通过时建议退回修复，勿虚构审批结果。（90 秒）",
+    "Draw an editable flow from correction through retest and review to a pilot decision. Suggest returning failed tests for correction. Do not invent approval. (90 seconds)",
+  ],
+  [
+    "课堂测验。请学员判断“通过率为 85%”“问题都已修复”“主管已批准试用”能否写入周报，答案放在下一页。（60 秒）",
+    "Quiz. Can the report claim an 85% pass rate, all issues fixed and trial approval? Save answers for the next slide. (60 seconds)",
+  ],
+  [
+    "答案与决策。只有第一句有依据。回应开场问题，目前无法确认周五试用，需补齐复测记录、转人工问题处理安排及主管决定。（90 秒）",
+    "Answers. Only the pass rate is supported. Friday remains unconfirmed pending retest evidence, a plan for escalation issues and the manager’s decision. (90 seconds)",
+  ],
+  [
+    "课后行动。用三步收尾，整理脱敏材料、让 AI 起草、负责人核对后发送。请学员选一项本周工作试用。全稿 16:9，每项对应一页，逐页附讲师讲稿和时长，含互动共 1800 秒。不要虚构提效数据。逐页检查排版和数字后交付可编辑 .pptx。（90 秒）",
+    "Close with three steps. Redact inputs, draft with AI and have the owner verify before sending. Choose one task to try this week. Use 16:9, one slide per item, with timed instructor notes totaling 1800 seconds including activities. Invent no gains. Check all layouts and figures and deliver an editable .pptx. (90 seconds)",
   ],
   ["打开任务：{0}（{1}）", "Open task: {0} ({1})"],
   ["暂无可用智能体。", "No agents available."],

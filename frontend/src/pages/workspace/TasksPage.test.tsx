@@ -73,8 +73,13 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
       container.querySelector<HTMLElement>('[aria-label="打开任务：生成一份 PPT（PPT 专家）"]')?.click(),
     );
     const slides = Array.from(document.querySelectorAll(".task-prompt ol li"), (li) => li.textContent);
-    expect(slides).toHaveLength(6);
-    expect(slides[3]).toContain("周三抽检 120 条回复");
+    expect(slides).toHaveLength(20);
+    expect(slides[0]).toContain("20 页、30 分钟的企业内部培训");
+    expect(slides[8]).toContain("练习一");
+    expect(slides[14]).toContain("练习二");
+    const durations = slides.map((line) => Number(line?.match(/（(\d+) 秒）$/)?.[1]));
+    expect(durations.reduce((sum, seconds) => sum + seconds, 0)).toBe(1800);
+    expect(slides[10]).toContain("周三抽检 120 条回复");
     await act(async () => document.querySelector<HTMLElement>('[aria-label="开始：生成一份 PPT"]')?.click());
     expect(useChat.getState().pendingPrompt).toBe(slides.map((line, i) => `${i + 1}. ${line}`).join("\n"));
     expect(container.textContent).toBe("对话页");

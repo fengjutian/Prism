@@ -58,8 +58,9 @@ TOOLS: dict[str, tuple[str, str, bool]] = {
         True,
     ),
     "ppt.create_deck": (
-        "生成可编辑 PPT。每页用 title、text、notes 和 design；用 blocks 或 visual 排版。"
-        "仅复刻旧版式时传 layout 和 preserve_layout=true。",
+        "一次提交完整 slides，生成可编辑 PPT。每页含 title、text、notes。blocks、visual、elements 最多选一个。"
+        "图文混排仅用 elements，文字用 kind=text、text、box，图形用 kind=visual、visual、box。"
+        "box=[x,y,w,h]，y≥0.20，y+h≤0.94。勿生成测试文件。先读 validation，失败勿原样重试。",
         "slides",
         False,
     ),
