@@ -10,22 +10,30 @@ const sections = [
   { id: 'principles', label: 'Design principles' },
   { id: 'structure', label: 'Structure' },
   { id: 'modules', label: 'Module boundaries' },
+  { id: 'identifiers', label: 'Conversations, runs and calls' },
   { id: 'runtime', label: 'Runtime flow' },
   { id: 'harness', label: 'Agent Harness' },
   { id: 'context', label: 'Context and memory' },
   { id: 'knowledge', label: 'Knowledge, tools and teams' },
   { id: 'gateway', label: 'Routing and budgets' },
+  { id: 'approval-resume', label: 'Approval and resume sequence' },
   { id: 'governance', label: 'Governance chain' },
+  { id: 'event-evidence', label: 'Live logs and replay evidence' },
   { id: 'observability', label: 'Observability and recovery' },
+  { id: 'job-lifecycle', label: 'Jobs, leases and cancellation' },
   { id: 'protocols', label: 'Protocols' },
+  { id: 'write-recovery', label: 'Reconciling MCP writes' },
   { id: 'extensions', label: 'Extension points' },
+  { id: 'artifact-input', label: 'Passing files between tools' },
   { id: 'data', label: 'Data and state' },
   { id: 'evaluation', label: 'Evaluation and release' },
+  { id: 'processes', label: 'Process topology and sizing' },
   { id: 'deployment', label: 'Deployment path' },
   { id: 'limits', label: 'Limits and defaults' },
   { id: 'codemap', label: 'Code map' },
   { id: 'tradeoffs', label: 'Design trade-offs' },
   { id: 'walkthrough', label: 'Tracing a report request' },
+  { id: 'recovery-drills', label: 'Recovery drills and acceptance' },
   { id: 'diagnosis', label: 'Locate delivery failures' },
   { id: 'status', label: 'Implementation status' },
 ];
@@ -152,9 +160,28 @@ yield RunFinished(result)`;
     </div>
   </section>
 
+  <section id="identifiers">
+    <h2>Conversations, runs and calls</h2>
+    <p>A user asks for last month’s report, then asks for a breakdown by region. Start with the run for the follow-up. Searching the whole conversation can pair the first report’s query with the second report’s download.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Object</th><th>Question</th><th>Report example</th></tr></thead>
+        <tbody>
+          <tr><td>Conversation · conversation_id</td><td>Which messages share history?</td><td>Both requests can belong to one conversation.</td></tr>
+          <tr><td>Run · run_id</td><td>Which steps handled this request?</td><td>Track each request separately. Approval resumes the original run.</td></tr>
+          <tr><td>Tool invocation</td><td>Which call returned these rows?</td><td>Several regions may be queried in one iteration. Match inputs and results by call identity.</td></tr>
+          <tr><td>Approval · approval_id</td><td>Who decided on the proposed action?</td><td>Review each decision against the recipient and attachment.</td></tr>
+          <tr><td>Artifact</td><td>Which file reached the user?</td><td>Trace the registered file to the producing invocation and compare contents.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Reconstruct a delivery</h3>
+    <p>Start at the download, locate the producing call and its run, then follow the events back to the query and calculation. If the follow-up reused an earlier file, record that input artifact ID too. Two files named report.csv may have different producers and contents.</p>
+  </section>
+
   <section id="runtime">
     <h2>Runtime flow</h2>
-    <p>A run is a one-way pipeline; no step can be skipped:</p>
+    <p>A run can finish with a direct answer, pause for approval or return tool results to the model. The following trace follows one allowed tool call.</p>
     <CodeBlock lang="text" title="agent runtime" code={pipeline} />
     <p>The model can only propose a call — it can never grant itself permission. The tool loop is bounded by <code>MAX_TOOL_ITERATIONS</code>, and tools without an allow rule are not even included in the list the model sees.</p>
     <p>Since V0.3, tools with <code>execution_type=executor</code> run in isolated containers. Artifacts land in <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code> and are re-validated for path and hash after being written.</p>
@@ -243,6 +270,22 @@ yield RunFinished(result)`;
     <p><a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">Configuration and cost alerts</a></p>
   </section>
 
+  <section id="approval-resume">
+    <h2>Approval and resume sequence</h2>
+    <p>Assume order lookup is allowed and delivery requires a supervisor followed by a reviewer. After lookup, the model proposes sending the file. The server checks arguments and policy before creating an approval. Follow the delivery action below.</p>
+    <CodeBlock lang="text" title="Approval and resume sequence" code={`01 Client → runtime      Submit a message
+02 Runtime → policy      Check the send tool and arguments
+03 Runtime → client      202 · run_id + approval_id
+04 Supervisor → service  Approve step one → 202
+05 Reviewer → service    Approve the final step
+06 Service → tool        Execute the authorized call
+07 Tool → original run   Return the result and resume`} />
+    <h3>Keep the run ID after the stream closes</h3>
+    <p>The stream ends after <code>run.waiting_approval</code>. The run waits at <code>waiting_approval</code> with a server checkpoint. Replace the progress indicator with a pending decision and reload it by approval ID on reconnect. Resubmitting the message can create another run and another approval.</p>
+    <h3>Expiry and concurrent decisions</h3>
+    <p>Read <code>GET /api/v1/approvals/&#123;id&#125;</code> and inspect <code>decisions</code>, the current step and <code>expires_at</code>. Keep the existing request while the reviewer is pending. If expiry races with approval, use the decision recorded by the server. Verify delivery separately from the final authorization by checking the tool result.</p>
+  </section>
+
   <section id="governance">
     <h2>Governance chain</h2>
     <p>“Secure by default” is not a switch next to the runtime; it is a set of checkpoints on every call. When one step fails, later steps never happen.</p>
@@ -262,6 +305,26 @@ yield RunFinished(result)`;
     <p>Every mechanism is decided on the server: hiding a UI button is not protection, and neither models nor tool definitions can grant themselves permissions, choose isolation strength or approve egress. Details live in <a href="/en/docs/security">Security baseline</a>, <a href="/en/docs/gates">Gates and approvals</a>, <a href="/en/docs/data-security">Data security</a> and <a href="/en/docs/grounding">Hallucination control</a>.</p>
   </section>
 
+  <section id="event-evidence">
+    <h2>Live logs and replay evidence</h2>
+    <p>The script prints “writing file” and the browser disconnects. Determine separately whether the process is running, whether a file was registered and whether the user received the right contents.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Signal</th><th>Evidence</th><th>Next check</th></tr></thead>
+        <tbody>
+          <tr><td>tool.log</td><td>One line of stdout or stderr arrived during execution.</td><td>Find the result frame. Progress can appear on stderr.</td></tr>
+          <tr><td>tool.result</td><td>A call returned a status, output or error.</td><td>Check exit details and the manifest. Logs without a final frame warrant a protocol check.</td></tr>
+          <tr><td>Run replay</td><td>Saved events establish an order.</td><td>Pair events by iteration and call identity. Keep unassigned events separate.</td></tr>
+          <tr><td>Artifact record</td><td>A file is associated with a producing call.</td><td>Download as the intended user and verify totals, row count and version.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>After a disconnect</h3>
+    <p>Executor log lines travel over SSE and are omitted from durable replay. The client keeps a bounded tail. Earlier lines can disappear after refresh. Inspect the saved tool result and execution state. For a possible external write, reconcile the remote outcome before retrying.</p>
+    <h3>Recognize a stall</h3>
+    <p>Compare arguments and results across repeated calls. Three queries for three cities may be expected. When <code>task.stalled</code> appears, inspect the repeated input and output and check whether the next plan changed the arguments.</p>
+  </section>
+
   <section id="observability">
     <h2>Observability and recovery</h2>
     <p>A run is not a black box that ends after one call. Each run writes <code>RunEvent</code> rows with sequence numbers and versioned payloads; SSE streams them and supports reconnect and read-only replay. Incremental text is not stored.</p>
@@ -272,6 +335,30 @@ yield RunFinished(result)`;
       <li><strong>Tracing</strong>: OpenTelemetry spans carry identifiers and counts, never prompts or keys.</li>
     </ul>
     <p>Built on single-run replay and <code>RunEvent</code>, the observability center adds a timeline, call tree, context and memory lenses, run comparison and diagnosis; it read-reuses currently authorized run data. See <a href="/en/docs/visibility">Execution visibility</a>.</p>
+  </section>
+
+  <section id="job-lifecycle">
+    <h2>Jobs, leases and cancellation</h2>
+    <p>Choose the path by the delivery contract. A downloadable report needs the synchronous tool path and <code>ArtifactStore</code>. For a background script check where status and a manifest suffice, submit a standalone executor job.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Decision</th><th>Conversation tool</th><th>Standalone job</th></tr></thead>
+        <tbody>
+          <tr><td>Entry</td><td>Runtime dispatches a tool with execution_type=executor.</td><td>POST /api/v1/executor-jobs</td></tr>
+          <tr><td>Tracking</td><td>Run, invocation, events and artifacts.</td><td>202 with a stable job ID.</td></tr>
+          <tr><td>Waiting</td><td>Approval may pause a call. Results return to the model.</td><td>A durable job awaits a worker.</td></tr>
+          <tr><td>Files</td><td>Registered artifacts follow retention rules.</td><td>Temporary workspaces are removed. Check artifacts_discarded in the result.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>From queue to container</h3>
+    <CodeBlock lang="text" title="Jobs, leases and cancellation" code={`queued → running → succeeded / failed
+             └──→ cancel_requested → cancelled
+Expired lease → requeue → new claim
+Repeated lease loss → lease_exhausted`} />
+    <p>Workers compete through a conditional database update. Each claim records a unique owner, lease and heartbeat. After a crash, lease expiry permits another claim. A previous attempt may already have written to an external service, so recovery must account for duplicate effects.</p>
+    <h3>Disconnection and explicit cancellation</h3>
+    <p>With <code>wait_seconds</code>, <code>disconnect_policy=continue</code> lets the job proceed and <code>cancel</code> requests cancellation. Repeated calls to <code>POST /api/v1/executor-jobs/&#123;id&#125;/cancel</code> set the same cancellation intent. The worker handles it during a heartbeat, stops the executor subprocess and lets the executor reclaim the container. Wait for the terminal state before displaying cancellation.</p>
   </section>
 
   <section id="protocols">
@@ -287,6 +374,35 @@ yield RunFinished(result)`;
       </table>
     </div>
     <p>The backend spawns an executor process per call, and the Rust side enforces the timeout by killing the container. Every event carries <code>schema_version</code> so upgrades can stay compatible.</p>
+  </section>
+
+  <section id="write-recovery">
+    <h2>Reconciling MCP writes</h2>
+    <p>Suppose a report discrepancy opens a ticket. The upstream service commits it and loses the response. Transport can fail after a successful write. A blind retry could assign the same issue twice.</p>
+    <h3>Give the operation a stable identity</h3>
+    <p>Deduplication defaults to one run. Cross-run protection requires an upstream business key. Here is a write tool’s <code>input_schema</code>. Reuse the same non-sensitive request_id for retries of one operation. Allocate a new value for a new ticket.</p>
+    <CodeBlock lang="json" title="Reconciling MCP writes" code={`{
+  "type": "object",
+  "properties": {
+    "request_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "title": { "type": "string" }
+  },
+  "required": ["request_id", "title"],
+  "x-prism-idempotency-key": "request_id",
+  "x-prism-status-tool": "tickets.lookup"
+}`} />
+    <p>The lookup must use the same MCP server and connector, be read-only, require no approval and be available and authorized for this call. On timeout or disconnect the gateway attempts one lookup. For example, pass request_id <code>report-17</code> and return a JSON object as MCP text.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Lookup</th><th>Platform behavior</th><th>Caller action</th></tr></thead>
+        <tbody>
+          <tr><td>Matching key and succeeded</td><td>Records applied and tool.effect.confirmed while retaining the transport failure.</td><td>Read the confirmation and inspect the upstream ticket.</td></tr>
+          <tr><td>Wrong key or inconclusive response</td><td>Keeps the operation record and blocks another write.</td><td>After the run inspect /runs/&#123;run_id&#125;/effects and reconcile manually.</td></tr>
+          <tr><td>Same key with changed arguments or target</td><td>Raises a conflict within the same scope.</td><td>Compare the original request and destination before deciding this is a new action.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Scope includes tenant, agent, conversation, user, credential and tool. Changing accounts or conversations can bypass the previous scope. Even a manual <code>not_applied</code> decision does not automatically release the key.</p>
   </section>
 
   <section id="extensions">
@@ -308,6 +424,36 @@ yield RunFinished(result)`;
       <TriangleAlert size={18} />
       <p>Extension points are not permission backdoors. Models and tool definitions cannot supply a sandbox backend, network allowlist or credentials — those come only from host configuration.</p>
     </div>
+  </section>
+
+  <section id="artifact-input">
+    <h2>Passing files between tools</h2>
+    <p>An order tool produces report.csv and a second tool groups rows by region. Passing all rows through the model consumes context and risks truncation. Pass the artifact identity and let the executor read the file.</p>
+    <CodeBlock lang="text" title="Passing files between tools" code={`Tool A → /workspace/output/report.csv
+       → ArtifactStore registration
+       → Tool B argument file_id
+       → Resolve the tenant artifact
+       → Read-only mount /workspace/input/data.csv
+       → Tool B writes a new output file`} />
+    <h3>Declare the file contract</h3>
+    <p>Declare <code>file_id</code> as a string in tool B’s <code>input_schema.properties</code>. Place the following fragment in its config. The caller supplies a registered ID and the script reads a predictable path.</p>
+    <CodeBlock lang="json" title="Passing files between tools" code={`{
+  "inputs": [
+    { "argument": "file_id", "target": "input/data.csv", "required": true }
+  ]
+}`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Stage</th><th>Check</th><th>Test</th></tr></thead>
+        <tbody>
+          <tr><td>Registration</td><td>Safe unique targets, string arguments and at most 16 inputs.</td><td>Duplicate a target in a test definition and expect 422.</td></tr>
+          <tr><td>Invocation</td><td>Resolve required inputs within the tenant.</td><td>Omit required file_id and expect tool_arguments_invalid.</td></tr>
+          <tr><td>Execution</td><td>Inputs are read-only. Write new files in the output directory.</td><td>Check that original rows remain unchanged.</td></tr>
+          <tr><td>Delivery</td><td>Associate the new artifact with the second invocation.</td><td>Download both files and compare totals.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Standalone jobs reject arbitrary host input paths. For a missing file, identify the execution path before checking registration and mount targets.</p>
   </section>
 
   <section id="data">
@@ -341,6 +487,28 @@ yield RunFinished(result)`;
       <li><strong>Release gate</strong>: a same-version quality report older than 30 days, missing, with a zero denominator or below threshold returns <code>409</code>; thresholds are in <a href="/en/docs/gates">Gates and approvals</a> and <a href="/en/docs/grounding">Hallucination control</a>.</li>
     </ul>
     <p>Evaluation results support human review and never auto-publish or roll back a version. Labels come from an external process; the platform cannot validate them from summary numbers. Pin the dataset and rubric before comparing versions.</p>
+  </section>
+
+  <section id="processes">
+    <h2>Process topology and sizing</h2>
+    <p>Plan request handling, queue consumers and scheduled maintenance separately. A Web response of 202 establishes acceptance. Delivery also depends on workers claiming jobs and maintenance having access to files.</p>
+    <CodeBlock lang="text" title="Process topology and sizing" code={`Browser / SDK → Web API → DB ← Job worker → Rust → Container
+                   │       ↑
+                   │    Maintenance → Schedules, indexing, backups
+                   └─→ Artifact files ← File-based maintenance`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Process</th><th>Deployment choice</th><th>Readiness check</th></tr></thead>
+        <tbody>
+          <tr><td>Web</td><td>Serves requests and streams and reclaims its own terminal sessions.</td><td>Send a test message and check event order and completion.</td></tr>
+          <tr><td>Executor worker</td><td>Run python -m app.executor_worker separately or enable EXECUTOR_JOB_WORKER_ENABLED=true in Web.</td><td>Submit a short read-only job and verify queued, running and completion.</td></tr>
+          <tr><td>Maintenance</td><td>Use one replica with access to the business database and required directories.</td><td>Verify that indexing or backup can read a test file registered by Web.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>Measure queue time before scaling</h3>
+    <p>Suppose a job occupies a slot for 12 seconds on average and 15 jobs arrive per minute. Mean demand is 15 × 12 ÷ 60 = 3 busy slots. Two slots ideally complete 10 jobs per minute, adding five to the backlog each minute. Even three leave no headroom for bursts. A slot represents measured concurrency. Process count alone cannot establish capacity.</p>
+    <p>Measure submission to claim, claim to completion and completion to download separately. For the first interval inspect worker heartbeats and queue depth. For the second inspect container startup and script time. For the last inspect artifact registration and storage. Reuse the same inputs across measurements.</p>
   </section>
 
   <section id="deployment">
@@ -450,6 +618,30 @@ yield RunFinished(result)`;
       <li><strong>Runtime → file.</strong> If the query totals ¥250 but the CSV totals ¥300, compare order IDs for a duplicate ¥50 row. Check the script input against the tool output.</li>
       <li><strong>File → user.</strong> If the file totals ¥250 but download fails, match the artifact to the run and check the session permissions of the downloading account.</li>
     </ul>
+  </section>
+
+  <section id="recovery-drills">
+    <h2>Recovery drills and acceptance</h2>
+    <p>Use a test tenant, a mock sender and the same three orders. Record a successful baseline with row count, total, artifact ID and mock send count. Change one condition at a time and keep the original run identity for comparison.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Condition</th><th>Expected observation</th><th>Acceptance criterion</th></tr></thead>
+        <tbody>
+          <tr><td>Refresh after the first approval.</td><td>The original approval includes the first decision.</td><td>Zero sends before the second approval and after rejection.</td></tr>
+          <tr><td>Close the log panel during progress.</td><td>Early log lines may be absent on return.</td><td>Locate the final result by run and verify three rows totaling ¥250.</td></tr>
+          <tr><td>Stop a test worker after it claims a read-only job.</td><td>Another worker can claim the job after lease expiry.</td><td>Record the owner change and result under one job ID without resubmission.</td></tr>
+          <tr><td>Drop the mock ticket response after commit.</td><td>Lookup returns succeeded for the same business key.</td><td>One upstream ticket and evidence of both transport failure and confirmed effect.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>A reproducible acceptance record</h3>
+    <CodeBlock lang="text" title="Recovery drills and acceptance" code={`Scenario    Report generation, log panel closed mid-run
+Input       ¥120 + ¥80 + ¥50
+References  Conversation / run / query / generation / artifact
+Expected    Three detail rows totaling ¥250
+Observed    Record download outcome, row count and total
+Open items  Missing evidence, owning module and next check`} />
+    <p>If the file is unavailable, record delivery as unverified and preserve the confirmed query and execution results. The next investigator can continue at delivery without repeating earlier writes.</p>
   </section>
 
   <section id="diagnosis">

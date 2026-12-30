@@ -10,22 +10,30 @@ const sections = [
   { id: 'principles', label: '设计原则' },
   { id: 'structure', label: '总体结构' },
   { id: 'modules', label: '模块边界' },
+  { id: 'identifiers', label: '会话、运行与调用的关系' },
   { id: 'runtime', label: '运行时流程' },
   { id: 'harness', label: 'Agent Harness' },
   { id: 'context', label: '上下文与记忆' },
   { id: 'knowledge', label: '知识、工具与协作' },
   { id: 'gateway', label: '模型路由与预算' },
+  { id: 'approval-resume', label: '审批暂停与续跑时序' },
   { id: 'governance', label: '治理链' },
+  { id: 'event-evidence', label: '实时日志与回放证据' },
   { id: 'observability', label: '可观测与恢复' },
+  { id: 'job-lifecycle', label: '后台任务与租约机制' },
   { id: 'protocols', label: '协议' },
+  { id: 'write-recovery', label: 'MCP 写入超时与防重' },
   { id: 'extensions', label: '扩展点' },
+  { id: 'artifact-input', label: '从产物到下一次输入' },
   { id: 'data', label: '数据与状态' },
   { id: 'evaluation', label: '评测与发布' },
+  { id: 'processes', label: '进程拓扑与容量估算' },
   { id: 'deployment', label: '部署演进' },
   { id: 'limits', label: '运行约束与默认值' },
   { id: 'codemap', label: '代码地图' },
   { id: 'tradeoffs', label: '设计取舍' },
   { id: 'walkthrough', label: '一份报表经过哪些模块' },
+  { id: 'recovery-drills', label: '故障演练与验收记录' },
   { id: 'diagnosis', label: '定位交付断点' },
   { id: 'status', label: '实现状态' },
 ];
@@ -152,9 +160,28 @@ yield RunFinished(result)`;
     </div>
   </section>
 
+  <section id="identifiers">
+    <h2>会话、运行与调用的关系</h2>
+    <p>用户说“把上个月的明细汇总成报表”，随后又问“补上各地区占比”。排查第二条消息时，先找到这次运行。只按会话搜索，容易把第一份报表的查询结果和第二份报表的下载地址拼到一起。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>对象</th><th>回答的问题</th><th>月报示例</th></tr></thead>
+        <tbody>
+          <tr><td>会话 conversation_id</td><td>哪些消息共享对话背景？</td><td>首次请求和后续追问可以在同一会话中。</td></tr>
+          <tr><td>运行 run_id</td><td>本次处理走过哪些步骤？</td><td>对比两次请求时分别保存运行标识，审批续跑则沿用原运行。</td></tr>
+          <tr><td>工具调用 invocation</td><td>具体哪次调用产生了结果？</td><td>同一轮可能查询多个地区。按调用标识配对输入与结果，工具名只能说明调用了什么。</td></tr>
+          <tr><td>审批 approval_id</td><td>谁对哪个待执行动作作了决定？</td><td>从审批详情取回每一级决定，核对收件人和附件。</td></tr>
+          <tr><td>产物 artifact</td><td>用户最终拿到了哪个文件？</td><td>从产物登记回查生成调用，再对照文件内容。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>如何复原一次交付</h3>
+    <p>从用户下载的文件反向查找生成调用，记下所属运行，再按事件顺序定位查询与计算。若第二次请求复用了第一次的文件，把输入产物的标识也记下来。两个同名的 report.csv 可以来自不同调用，文件名无法证明两次使用了相同输入。</p>
+  </section>
+
   <section id="runtime">
     <h2>运行时流程</h2>
-    <p>一次运行是一条单向流水线，任何一步失败都不会跳步继续：</p>
+    <p>一次运行可以直接回答、暂停等待审批，也可以把工具结果交回模型继续推理。下面展示一次获准执行的工具调用。</p>
     <CodeBlock lang="text" title="agent runtime" code={pipeline} />
     <p>模型只能提出调用请求，不能授予自己权限。工具调用循环受 <code>MAX_TOOL_ITERATIONS</code> 限制；未放行的工具不会出现在模型可见的工具列表里。</p>
     <p>自 V0.3 起，<code>execution_type=executor</code> 的工具在隔离容器中执行，产物落在 <code>ARTIFACT_DIR/&lt;tenant&gt;/&lt;invocation_id&gt;/</code>，并在写盘后重新校验路径与哈希。</p>
@@ -243,6 +270,22 @@ yield RunFinished(result)`;
     <p><a href="https://github.com/fengjutian/Prism/blob/main/docs/gateway-governance.md">配置示例与费用告警</a></p>
   </section>
 
+  <section id="approval-resume">
+    <h2>审批暂停与续跑时序</h2>
+    <p>假设查询订单可以直接执行，发送月报需要主管和复核人依次批准。查询完成后，模型提出发送请求。服务端先检查工具参数和策略，只有通过检查的调用才可能进入待办。下面从发送动作开始追踪。</p>
+    <CodeBlock lang="text" title="审批暂停与续跑时序" code={`01 客户端 → 运行时    提交会话消息
+02 运行时 → 策略      检查发送工具与实际参数
+03 运行时 → 客户端    202 · run_id + approval_id
+04 主管   → 审批服务  批准第一级 → 202
+05 复核人 → 审批服务  批准最后一级
+06 审批服务 → 工具    执行已批准的调用
+07 工具   → 原运行    交回结果，继续模型循环`} />
+    <h3>为什么流结束后还要保留运行标识</h3>
+    <p>流式接口发出 <code>run.waiting_approval</code> 后结束当前连接。此时运行停在 <code>waiting_approval</code>，服务端保留检查点。前端可以关闭进度动画并显示待办，重连时凭审批标识读取状态。重新提交原消息可能创建新的运行和待办。</p>
+    <h3>处理过期与并发决定</h3>
+    <p>打开 <code>GET /api/v1/approvals/&#123;id&#125;</code>，检查 <code>decisions</code>、当前级别和 <code>expires_at</code>。若主管已批准而复核仍在等待，保留同一待办。自动过期和人工批准竞争时，以服务端实际生效的决定为准。最后一级通过只说明允许执行，发送是否成功还要看工具结果。</p>
+  </section>
+
   <section id="governance">
     <h2>治理链</h2>
     <p>「默认安全」不是运行时旁边的一层开关，而是贯穿每次调用的检查点。任何一步不通过，后面的步骤都不会发生。</p>
@@ -262,6 +305,26 @@ yield RunFinished(result)`;
     <p>每条机制都由服务端判定：前端隐藏按钮不构成保护，模型和工具定义也不能给自己开权限、选隔离强度或放行外发。各层的细节分别见<a href="/docs/security">安全基线</a>、<a href="/docs/gates">门禁与审批</a>、<a href="/docs/data-security">数据安全</a> 与<a href="/docs/grounding">幻觉治理</a>。</p>
   </section>
 
+  <section id="event-evidence">
+    <h2>实时日志与回放证据</h2>
+    <p>月报脚本打印了“正在写文件”，浏览器随后掉线。此时有三个独立问题需要回答：进程是否还在运行，文件是否已登记，用户是否拿到了正确内容。每个问题都需要不同的记录。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>观察信号</th><th>能说明什么</th><th>下一步</th></tr></thead>
+        <tbody>
+          <tr><td>tool.log</td><td>执行器在运行期间输出了一行 stdout 或 stderr。</td><td>记录最后可见阶段，继续找结果帧。stderr 也可能只是进度提示。</td></tr>
+          <tr><td>tool.result</td><td>调用已经有结果，可以检查状态、错误和输出。</td><td>核对退出情况及产物清单。只收到日志而缺失结果帧需要调查协议中断。</td></tr>
+          <tr><td>运行回放</td><td>可以按已保存的事件顺序重建步骤。</td><td>按 iteration 及调用标识配对。缺少轮次的事件单独查看。</td></tr>
+          <tr><td>产物登记</td><td>系统记录了文件与生成调用的关联。</td><td>以目标用户身份下载，检查金额、行数及文件版本。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>掉线后从哪里继续</h3>
+    <p>执行器的实时日志通过 SSE 传递，逐行日志不进回放库。前端为控制内存只保留尾部。刷新后缺少早期日志属于预期现象。先看已记录的工具结果，再查执行状态。对于可能已写入外部系统的动作，先核验远端结果再考虑重试。</p>
+    <h3>如何识别停滞</h3>
+    <p>连续出现同名工具时，先比较参数和结果。三次查询分别针对上海、北京和广州，可以是正常分工。若运行出现 <code>task.stalled</code>，检查重复的参数和结果，并查看后续重规划是否改变了输入。</p>
+  </section>
+
   <section id="observability">
     <h2>可观测与恢复</h2>
     <p>运行不是「调用一次就结束」的黑盒。每次运行写 <code>RunEvent</code>，事件带顺序号与版本化 payload；SSE 推送这些事件并支持断线续传与只读回放，增量文本不落库。</p>
@@ -272,6 +335,30 @@ yield RunFinished(result)`;
       <li><strong>链路追踪</strong>：OpenTelemetry span 只带标识与计数，不含 prompt 与密钥。</li>
     </ul>
     <p>单次回放与 <code>RunEvent</code> 之上，可观测中心提供时间线、调用树、上下文与记忆透视、运行对比和诊断；它只读复用当前授权的运行数据。详见<a href="/docs/visibility">执行可视化</a>。</p>
+  </section>
+
+  <section id="job-lifecycle">
+    <h2>后台任务与租约机制</h2>
+    <p>选择执行方式时，先问调用方需要什么。生成可供用户下载的月报，需要同步工具执行链把文件交给 <code>ArtifactStore</code>。只需在后台验证脚本能否运行、统计退出状态和查看清单时，可以提交独立的执行器任务。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>对比项</th><th>会话内的执行器工具</th><th>独立后台任务</th></tr></thead>
+        <tbody>
+          <tr><td>入口</td><td>由运行时调度 execution_type=executor 的工具。</td><td>POST /api/v1/executor-jobs</td></tr>
+          <tr><td>跟踪方式</td><td>运行标识、调用标识、事件和产物。</td><td>提交返回 202 和稳定的任务标识。</td></tr>
+          <tr><td>等待含义</td><td>工具可能因审批暂停，完成后结果返回模型。</td><td>任务已入库，等待 worker 认领。</td></tr>
+          <tr><td>文件生命周期</td><td>按产物登记和保留策略管理。</td><td>结束后清理临时工作区，清单中的 artifacts_discarded 表示文件已丢弃。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>任务怎样从队列进入容器</h3>
+    <CodeBlock lang="text" title="后台任务与租约机制" code={`queued → running → succeeded / failed
+             └──→ cancel_requested → cancelled
+租约失效 → 重新排队 → 再次认领
+反复丢失租约 → lease_exhausted`} />
+    <p>多个 worker 可以同时轮询。数据库条件更新决定谁认领任务，每次认领写入唯一 owner、租约和心跳。若进程在运行中崩溃，租约过期后任务可以重新入队。对外部系统已经发生的写入，重新认领并不会自动消除重复风险。</p>
+    <h3>客户端断开与显式取消</h3>
+    <p>使用 <code>wait_seconds</code> 等待时，<code>disconnect_policy=continue</code> 允许后台继续，<code>cancel</code> 则请求取消。主动取消可调用 <code>POST /api/v1/executor-jobs/&#123;id&#125;/cancel</code>。重复调用只设置同一个取消意图。worker 在心跳周期内处理请求，终止执行器子进程并由执行器回收容器。界面应等待最终状态，再显示已取消。</p>
   </section>
 
   <section id="protocols">
@@ -287,6 +374,35 @@ yield RunFinished(result)`;
       </table>
     </div>
     <p>执行器进程由后端按次拉起，超时由 Rust 侧负责终止容器。所有事件都带 <code>schema_version</code>，便于在升级期间做兼容判断。</p>
+  </section>
+
+  <section id="write-recovery">
+    <h2>MCP 写入超时与防重</h2>
+    <p>假设月报异常时需要创建工单。上游已提交工单，响应却在返回途中丢失。此时传输记录显示失败，业务系统里可能已经有工单。再次发送相同内容会让两位处理人收到重复任务。</p>
+    <h3>为一次业务动作分配稳定标识</h3>
+    <p>默认防重范围是单次运行。需要跨运行防重时，上游应支持稳定的业务键。以下是写工具 <code>input_schema</code> 的声明示例。首次创建和同一操作的重试沿用一个非敏感的 request_id，新工单分配新值。</p>
+    <CodeBlock lang="json" title="MCP 写入超时与防重" code={`{
+  "type": "object",
+  "properties": {
+    "request_id": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "title": { "type": "string" }
+  },
+  "required": ["request_id", "title"],
+  "x-prism-idempotency-key": "request_id",
+  "x-prism-status-tool": "tickets.lookup"
+}`} />
+    <p>核验工具须位于同一 MCP 服务和连接器上，声明为只读，无需审批，并且在本轮可用且已授权。超时或断连后，网关尝试一次核验。以 <code>report-17</code> 为例，核验工具接收 request_id，返回的 MCP 文本应为 JSON 对象。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>核验结果</th><th>平台如何处理</th><th>调用方应做什么</th></tr></thead>
+        <tbody>
+          <tr><td>键精确匹配，状态为 succeeded</td><td>记录 applied 和 tool.effect.confirmed，保留原传输失败记录。</td><td>读取已确认生效的提示，到业务系统查看工单。</td></tr>
+          <tr><td>键不符或结果不确定</td><td>保留凭据，阻止再次写入。</td><td>运行结束后查看 /runs/&#123;run_id&#125;/effects，按上游事实人工核验。</td></tr>
+          <tr><td>同键修改参数或目标</td><td>在同一防重范围内触发冲突。</td><td>查明第一次请求的内容和目标，确认是否真的是新操作。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>防重范围还包括租户、Agent、会话、用户、凭据和工具。切换账号或会话后不能依赖原有记录兜底。即使人工标记为 <code>not_applied</code>，原键也不会自动放行。</p>
   </section>
 
   <section id="extensions">
@@ -308,6 +424,36 @@ yield RunFinished(result)`;
       <TriangleAlert size={18} />
       <p>扩展点不是权限后门。模型或工具定义不能自带沙箱后端、网络白名单或凭据；这些只能是宿主级配置。</p>
     </div>
+  </section>
+
+  <section id="artifact-input">
+    <h2>从产物到下一次输入</h2>
+    <p>订单查询工具生成 report.csv，分析工具要按地区分组。大文件逐行进入模型上下文会消耗预算，也可能在裁剪时丢失记录。可以让模型传递产物标识，让执行器直接读取文件。</p>
+    <CodeBlock lang="text" title="从产物到下一次输入" code={`工具 A → /workspace/output/report.csv
+       → ArtifactStore 登记产物
+       → 工具 B 参数 file_id
+       → 解析本租户的产物记录
+       → 只读挂载 /workspace/input/data.csv
+       → 工具 B 写入新的输出文件`} />
+    <h3>把文件约定写进工具定义</h3>
+    <p>在工具 B 的 <code>input_schema.properties</code> 中将 <code>file_id</code> 声明为字符串。下列片段放在工具的 config 中。调用者传入登记过的产物标识，容器内脚本始终读取同一个相对路径。</p>
+    <CodeBlock lang="json" title="从产物到下一次输入" code={`{
+  "inputs": [
+    { "argument": "file_id", "target": "input/data.csv", "required": true }
+  ]
+}`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>阶段</th><th>检查内容</th><th>如何验证</th></tr></thead>
+        <tbody>
+          <tr><td>注册</td><td>目标路径安全且唯一，参数类型为字符串，输入最多 16 项。</td><td>在测试定义里重复 target，预期注册返回 422。</td></tr>
+          <tr><td>调用</td><td>检查必填参数并解析租户内产物。</td><td>省略必填的 file_id，预期 tool_arguments_invalid。</td></tr>
+          <tr><td>执行</td><td>输入挂载只读，脚本把新文件写到输出目录。</td><td>对照原文件和汇总文件，确认原始明细未被覆盖。</td></tr>
+          <tr><td>交付</td><td>确认新产物关联到第二次调用。</td><td>分别下载明细与汇总，核对两份文件的合计。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>独立后台任务接口不接受任意宿主机输入路径。排查文件不可见时，先确认调用走的是哪条执行链，再检查登记记录和挂载目标。</p>
   </section>
 
   <section id="data">
@@ -341,6 +487,28 @@ yield RunFinished(result)`;
       <li><strong>发布门禁</strong>：同版本最新质量报告超过 30 天、缺失、分母为零或不达标时返回 <code>409</code>；阈值见<a href="/docs/gates">门禁与审批</a>与<a href="/docs/grounding">幻觉治理</a>。</li>
     </ul>
     <p>评测结论用于人工审核，不会自动发布或回滚版本；标注来自外部评测流程，平台无法从汇总数字验证标注真实性。比较版本前应固定数据集与评分标准。</p>
+  </section>
+
+  <section id="processes">
+    <h2>进程拓扑与容量估算</h2>
+    <p>拆分部署时，把接收请求、执行队列和定时维护分开考虑。Web 能正常返回 202 只能证明入口接受了请求。要判断系统能否完成交付，还要观察队列里的任务是否被认领，以及维护进程能否访问实际文件。</p>
+    <CodeBlock lang="text" title="进程拓扑与容量估算" code={`浏览器 / SDK → Web API → 数据库 ← 执行 worker → Rust → 容器
+                  │         ↑
+                  │      维护进程 → 调度、索引、备份
+                  └──→ 产物目录 ← 需要文件的维护任务`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>进程</th><th>部署选择</th><th>上线验证</th></tr></thead>
+        <tbody>
+          <tr><td>Web</td><td>处理请求、流式响应，并回收自己拥有的终端会话。</td><td>发送一条测试消息，核对事件顺序和结束状态。</td></tr>
+          <tr><td>执行 worker</td><td>独立运行 python -m app.executor_worker，或通过 EXECUTOR_JOB_WORKER_ENABLED=true 由 Web 启动。</td><td>提交无外部写入的短任务，确认 queued 进入 running 并最终完成。</td></tr>
+          <tr><td>维护进程</td><td>当前按单副本部署，需访问业务库及相关目录。</td><td>检查索引或备份任务是否能读取 Web 刚登记的测试文件。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>先量出排队时间，再决定扩什么</h3>
+    <p>假设任务平均占用执行槽 12 秒，每分钟到达 15 个任务。平均需求为 15 × 12 ÷ 60 = 3 个持续忙碌的执行槽。若只有 2 个槽，理想吞吐量为每分钟 10 个，队列平均每分钟增加 5 个。3 个槽也没有余量吸收突发。这里的槽指实测并发能力，不能直接换算为进程数。</p>
+    <p>分别记录提交到认领、认领到结束、结束到下载三个时段。第一段变长先看 worker 心跳与队列，第二段变长检查容器启动和脚本耗时，最后一段变长检查产物登记和存储。用同一批输入重复测量，避免把订单量差异当成部署回退。</p>
   </section>
 
   <section id="deployment">
@@ -450,6 +618,30 @@ yield RunFinished(result)`;
       <li><strong>运行时 → 文件。</strong>如果查询合计 250 元，CSV 却有 300 元，按订单号检查是否重复写入了 50 元那一行，再对照脚本输入和工具输出。</li>
       <li><strong>文件 → 用户。</strong>如果文件合计正确但下载失败，先用运行标识核对产物归属，再检查下载账号对该会话的访问权限。</li>
     </ul>
+  </section>
+
+  <section id="recovery-drills">
+    <h2>故障演练与验收记录</h2>
+    <p>在隔离测试租户使用模拟发送工具和固定的三笔订单。先跑一次正常流程，记录查询条数、合计、产物标识和模拟发送次数。每轮只改变一个条件，始终保留原运行标识，用同一套证据比较恢复前后的差异。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>演练条件</th><th>预期观察</th><th>验收标准</th></tr></thead>
+        <tbody>
+          <tr><td>在第一级批准后刷新页面</td><td>原待办仍能查询，决策记录包含第一级。</td><td>第二级批准前模拟发送计数为 0，拒绝后仍为 0。</td></tr>
+          <tr><td>在脚本打印进度时关闭日志面板</td><td>重新打开后可能看不到早期日志。</td><td>按原运行找到最终工具结果，检查文件为 3 行明细、合计 250 元。</td></tr>
+          <tr><td>在测试 worker 认领只读任务后停止该进程</td><td>租约失效后，另一个 worker 可以认领原任务。</td><td>记录同一任务标识对应的 owner 变化和最终结果，不额外提交任务。</td></tr>
+          <tr><td>让模拟工单服务在写入成功后丢失响应</td><td>核验工具按相同业务键查到 succeeded。</td><td>上游只有一张工单，传输失败和生效确认均可追溯。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <h3>一次可复查的验收记录</h3>
+    <CodeBlock lang="text" title="故障演练与验收记录" code={`场景       月报生成，日志面板中途关闭
+输入       120 + 80 + 50 元
+关联记录   会话 / 运行 / 查询调用 / 生成调用 / 产物
+预期       3 条明细，合计 250 元
+实测       填写下载结果、实际行数及合计
+未决事项   缺少的证据、责任模块和下一次检查`} />
+    <p>若无法取得最终文件，把结论写为“下载未验证”，并保留已确认的查询和执行结果。这样下一位排查者可以从交付阶段继续，避免再次触发前面的写操作。</p>
   </section>
 
   <section id="diagnosis">
