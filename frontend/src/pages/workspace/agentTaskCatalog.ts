@@ -1,8 +1,11 @@
+import {tr} from "../../preferences/translator";
+
 // Each row pairs the localized template names with the same task.
-export const agentTaskCatalog: {context: string; goal: string; roles: [string, string, string][]}[] = [
+export const agentTaskCatalog: {context: string; goal: string; review: () => string; roles: [string, string, string][]}[] = [
   {
     context: "一座老街改造为步行街后，原住户担心熟人关系变淡，新商户希望增加夜间客流。",
     goal: "请区分观察、推断与待核实的信息，举出两种可能相反的解释，并设计一个能帮助判断的访谈问题或观察记录。",
+    review: () => tr("取两个不同时间段做对照，分别记录谁在场、谁先发起互动、谁没有参与。给出一份匿名观察记录和三句不带预设的追问。解释如果只访问常来的人，会漏掉哪些声音。"),
     roles: [
       ["人类学家", "Anthropologist", "设计街坊田野访谈"],
       ["地理学家", "Geographer", "绘制步行可达性调查图"],
@@ -17,6 +20,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "社区图书馆将推出手机借书服务。读者需要找到图书、选择取书点并收到预约提醒，首批用户包含老年读者。",
     goal: "请围绕一名读者的完整旅程给出可评审的样稿，标注关键文案和设计取舍。再说明如何邀请五名用户试用，以及观察到什么现象时需要修改。",
+    review: () => tr("按首次到访、操作中断和再次打开三条路径呈现。每一步写清读者想做什么、画面上能看到什么、下一步在哪里。为预约失败写一条能帮助恢复的文案，并说明大字号和键盘操作如何验收。"),
     roles: [
       ["品牌守护者", "Brand Guardian", "制定借书服务品牌规范"],
       ["图像提示词工程师", "Image Prompt Engineer", "编写预约插画提示词"],
@@ -34,6 +38,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "团队正在上线一套自助借还系统。终端扫码后同步库存，网络中断时暂存记录，恢复后可能重复提交。首批试点有三家门店。",
     goal: "请给出一份可供开发评审的方案，列出涉及的组件、输入输出和关键步骤。用一次正常借还和一次断网重试说明预期行为，最后写明如何验证和恢复。",
+    review: () => tr("用同一个借阅编号串起终端记录、服务端状态和库存变化。分别推演超时后重复扫码、离线记录乱序到达两种情况。给出关键状态表和可观察的日志字段，说明如何确认库存只变动一次。"),
     roles: [
       ["Android 开发专家", "", "实现安卓离线扫码"],
       ["后端工程师", "", "设计借还记录接口"],
@@ -97,6 +102,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "一家虚构的订阅服务公司本季度收入为120万元，成本72万元，运营费用36万元，应收款18万元，下季度计划增加10万元推广预算。",
     goal: "请用表格列出计算口径和依据，标明缺失的原始凭证。比较收入持平和下降10%两种情景，给出需要财务负责人复核的事项。",
+    review: () => tr("先列原始数据与计算公式，明确金额单位、确认期间以及哪些费用按固定成本处理。将经营结果与现金流分开。若一张大额发票跨期入账，说明受影响的表格、复核凭证和更正顺序。"),
     roles: [
       ["簿记员与财务总监", "Bookkeeper & Controller", "核对季度账目"],
       ["财务分析师", "Financial Analyst", "分析季度利润变化"],
@@ -112,6 +118,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
   {
     context: "我们在做一款双人协作解谜游戏。两名玩家需要在三分钟内点亮灯塔，一人操作镜面，另一人移动光源。",
     goal: "请交付一个能在灰盒场景里试验的设计，列出资源、触发条件和反馈。按玩家第一次尝试、操作失败和重新开始三个阶段说明表现，并给出试玩验收标准。",
+    review: () => tr("把三分钟拆成探索、协作和冲刺三段，写出各自的光线、声音和操作反馈。模拟一名玩家提前触发机关时另一名玩家看到的变化，设计不直接泄露解法的提示。记录首次配合耗时与重复失败位置。"),
     roles: [
       ["Blender 插件工程师", "", "编写灯塔场景批量导入插件"],
       ["游戏音频工程师", "Game Audio Engineer", "设计光束对齐音效"],
@@ -139,6 +146,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "城区有12所学校、5个公交站和两条正在施工的道路。规划团队需要识别步行15分钟内无法到站的学校，并向居民展示结果。",
     goal: "列出所需图层、坐标系和数据质量要求。用一所虚构学校演示处理步骤，说明施工绕行对结果的影响，交付图例和复核清单。",
+    review: () => tr("区分直线距离和实际可通行路程。标注过街等待、封路和出入口限制，分别列出施工前后的可达范围。用两条现场抽查路线检验结果，解释数据缺失会高估还是低估覆盖率。"),
     roles: [
       ["3D 与场景开发师", "3D & Scene Developer", "构建校园周边三维场景"],
       ["GIS 分析师", "GIS Analyst", "分析学校步行服务区"],
@@ -158,6 +166,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
   {
     context: "一家30人的产品团队计划下季度招聘两名客户成功经理，新人需在入职60天内独立处理续约。",
     goal: "请列出能力维度、可观察行为和评分锚点。用一个虚构候选人的表现演示评分，指出哪些证据还需要补充，并给出反馈话术。",
+    review: () => tr("围绕一次客户续约异议设计情境题，分别写出初级、合格和优秀表现。安排两名评审独立评分，用分歧案例说明怎样复核。把发现的短板转成第 15、30、60 天可观察的学习任务。"),
     roles: [
       ["绩效管理专家", "", "设计试用期绩效评估表"],
       ["招聘专家（HR 全流程）", "", "编写客户成功经理面试题"],
@@ -166,6 +175,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
   {
     context: "公司准备采购一年期文档服务，草案只写了“供应商有权随时调整价格，合同结束后另行协商数据导出”。",
     goal: "请逐句标注歧义和实际业务影响，提供可讨论的替代条款，列出审批人、留存资料和需要当地法务进一步确认的事项。",
+    review: () => tr("分别从采购、业务和供应商角度模拟一次涨价和一次合同终止。明确通知期限、数据交接格式、费用承担和交接失败时的处理。把可接受方案与谈判底线分开，尚未达成的条款保持草案状态。"),
     roles: [
       ["合同审查专家", "", "审阅文档服务采购条款"],
       ["制度文件撰写专家", "", "起草软件采购审批制度"],
@@ -175,6 +185,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "一家独立书店准备在两周后举办夜读会，限额50人，报名免费。受众是附近上班族，预算1500元，希望至少35人到场。",
     goal: "请交付能直接用于该渠道的内容样稿，写出开头、核心信息和报名引导。安排预热、提醒和活动后跟进，给出两个版本的测试方法与到场率统计口径。",
+    review: () => tr("围绕同一场活动给出两个不同开场，一个突出阅读体验，一个突出结识同好。写清地点、时长、名额和候补规则。模拟报名已满与临时取消两种回复，区分浏览、报名、到场及复访。"),
     roles: [
       ["AEO基础架构师", "AEO Foundations Architect", "设计活动问答页面结构"],
       ["智能体搜索优化师", "Agentic Search Optimizer", "优化夜读会搜索摘要"],
@@ -225,6 +236,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "课程推广首周花费6000元，获得3000次点击、120份报名和24笔付费。下周预算不变，目标是增加有效付费人数。",
     goal: "请先计算当前漏斗转化率和获客成本，区分能由数据支持的判断与猜测。提供两组可对照的投放设置、观察周期和停止条件。",
+    review: () => tr("用同一张表展示从点击到报名再到付费的损失量、转化率和单人成本。说明重复报名、退款和归因窗口怎样影响判断。下一轮只改变一个变量，预先约定最小观察量、预算上限和退出条件。"),
     roles: [
       ["付费媒体审计员", "Paid Media Auditor", "审计投放漏斗"],
       ["广告创意策略师", "Ad Creative Strategist", "设计两版课程广告"],
@@ -239,6 +251,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "笔记应用每周有1000名新用户，其中600人创建笔记，只有180人在一周内再次打开。访谈中有人提到入口难找，也有人担心误删。",
     goal: "请把已有证据和待验证假设分开，比较两种改进方向，选出一项两周内能交付的改动，明确成功指标、保护指标与复盘时间。",
+    review: () => tr("分别以全部新用户和已创建笔记用户为分母，写出两种留存指标能回答的问题。针对入口难找和担心误删各设计一次验证，说明如何用行为记录和访谈交叉判断，避免单凭点击增长宣布成功。"),
     roles: [
       ["⾏为助推引擎", "Behavioral Nudge Engine", "设计首次使用引导"],
       ["反馈综合器", "Feedback Synthesizer", "归纳用户流失反馈"],
@@ -251,6 +264,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "产品团队承诺周五演示新版搜索。设计稿周二交付，开发预计三天，测试还要一天，客户要求额外支持导出。",
     goal: "请给出按天排列的计划，标明负责人、依赖、交付物和延期风险。提出保留原日期与调整范围两种安排，附一段发给客户的说明。",
+    review: () => tr("把任务标在工作日时间轴上，区分可并行步骤和必须串行的依赖。对照按原范围交付、缩减演示范围和延期三条路径，给出最晚决策时间。附一段发给客户的变更说明，避免提前承诺。"),
     roles: [
       ["实验追踪者", "Experiment Tracker", "建立搜索实验记录表"],
       ["Jira 工作流守护者", "Jira Workflow Steward", "配置Jira验收流程"],
@@ -265,6 +279,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "一家有80名员工的客户正在试用团队知识库，试用还剩七天，只有12人活跃。业务负责人认可搜索效果，采购担心迁移成本。",
     goal: "请写出下一次沟通的目标和三个关键问题，给出针对迁移顾虑的具体回应。准备一封会后邮件，明确双方下一步和决定是否继续的依据。",
+    review: () => tr("为业务负责人和采购分别设计一次沟通，写出首问、可能回答和下一步。用试用剩余时间验证迁移工作量与团队采用情况，给出试用结束前一天的决策记录，列明谁有权决定及尚缺的证据。"),
     roles: [
       ["客户战略专家", "Account Strategist", "规划重点客户续约路径"],
       ["销售教练", "Sales Coach", "演练迁移成本异议处理"],
@@ -281,6 +296,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "公司文档平台允许员工分享文件。离职人员的旧分享链接仍可访问，审计日志只保留七天，管理员希望在一周内完善权限回收。",
     goal: "请以防护和审计为重点，列出权限责任人、处置顺序、要保留的证据和复核时间。给出正常授权、撤销后拒绝访问两项验收标准。",
+    review: () => tr("用一张表关联资源、访问主体、授权来源、有效期和审计事件。覆盖在职、调岗、离职三种状态。说明日志保留期不足时哪些事实无法还原，提出不会误伤正常协作的整改和回退方案。"),
     roles: [
       ["应用安全工程师", "Application Security Engineer", "梳理文档访问权限"],
       ["安全架构师", "Security Architect", "设计统一授权流程"],
@@ -298,6 +314,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "团队正在制作一款空间展览应用，参观者需要选择展品、旋转模型并打开说明卡。首次试用时有人误触，也有人难以找到返回入口。",
     goal: "请描述初始、选中、退出三种状态，提供交互或渲染实现要点，并列出手势失败时的替代操作和真机体验验收项。",
+    review: () => tr("给出一段从进入展厅到返回列表的操作脚本。逐步描述视线焦点、手势范围、反馈延迟和取消路径。为误触、跟踪丢失和坐姿用户分别提供恢复方法，并说明如何记录不适与任务完成率。"),
     roles: [
       ["macOS 空间/Metal 工程师", "macOS Spatial/Metal Engineer", "优化Metal展品渲染"],
       ["终端集成专家", "Terminal Integration Specialist", "接入终端展览控制台"],
@@ -310,6 +327,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
   {
     context: "团队需要在周五的评审会上确定下一步安排，目前只有两人可以投入三个工作日。",
     goal: "请先用一组标明为示例的材料展示完整成果，再列出采用的假设和需要确认的信息。最后按优先级安排下一步，说明谁来负责、怎样判断已经完成。",
+    review: () => tr("把两个人的三个工作日分到具体交付物上。展示第一天可供讨论的样稿、第二天需要验证的最大疑点和第三天的评审材料。如果投入减少一半，列出必须保留的内容、可延期部分和判断理由。"),
     roles: [
       ["应付账款智能体", "Accounts Payable Agent", "核对三张重复付款申请"],
       ["代理身份与信任架构师", "Agentic Identity & Trust Architect", "设计智能体委托权限"],
@@ -389,6 +407,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "一家服装厂接到3000件春装订单，要求20天内分两批交付。现有面料只够1800件，常用供应商补货需要12天，备用供应商报价高8%。",
     goal: "请按交付日期倒排关键节点，列出数量和成本假设。比较正常到货与延迟三天时的方案，标明何时需要切换备选安排。",
+    review: () => tr("按批次核对用料缺口、到料时间、加工产能和检验缓冲。展示备用供应商不同采购比例下的增量成本，未知单价用变量表示。指出最后可下单日，并拟一段延期风险通知。"),
     roles: [
       ["服装工厂规划工程师", "", "规划春装生产排期"],
       ["库存预测专家", "", "预测面料库存缺口"],
@@ -401,6 +420,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "网店促销当日有1200笔订单，80笔延迟发货，收到45条咨询，其中12人要求退款。晚班仅两人，预计次日中午补货。",
     goal: "请结合上述数字说明处理优先级，交付值班人员能直接使用的表格或回复样稿。区分已确认的信息与仍需核实的事项，列出升级条件和交班记录。",
+    review: () => tr("把订单、咨询和退款请求分开统计，说明可能重叠的范围。给两名值班人员分配队列，列出优先级、升级时间和交接字段。分别写一条延迟通知与退款确认，避免承诺未经仓库核实的时间。"),
     roles: [
       ["数据分析师", "Analytics Reporter", "分析延迟订单占比"],
       ["执行摘要生成器", "Executive Summary Generator", "汇总促销异常简报"],
@@ -415,6 +435,7 @@ export const agentTaskCatalog: {context: string; goal: string; roles: [string, s
     context:
       "新版自助取件机支持扫码和手动输入取件码。高峰期每分钟有60次请求，偶尔网络超时后用户会重复提交，同一包裹只能领取一次。",
     goal: "请给出可复现的准备步骤、输入、预期结果与证据记录格式。至少覆盖一次正常操作和一次失败恢复，最后说明哪些问题会阻止上线。",
+    review: () => tr("选一件包裹贯穿用例，记录每次请求前后的柜门、包裹和领取记录状态。加入并发扫码、网络恢复、输入错误、操作中断后返回四种情形。明确如何证明只完成一次领取，并给出缺陷报告样例。"),
     roles: [
       ["无障碍审计员", "Accessibility Auditor", "检查取件界面无障碍"],
       ["API 测试员", "API Tester", "验证取件接口幂等性"],
