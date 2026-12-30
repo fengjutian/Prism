@@ -11,8 +11,9 @@ from docx.opc.part import Part
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm
+from docx.table import Table
 
-from prism_tools.engines.local import local_office
+from prism_tools.engines.local import local_office, word_blocks
 from prism_tools.engines.pro import word_quality
 
 TEMPLATES = {
@@ -49,7 +50,11 @@ def _create(args):
 
 def _chapters(doc):
     chapters = []
-    for p in doc.paragraphs:
+    for p in doc.iter_inner_content():
+        if isinstance(p, Table):
+            if chapters:
+                chapters[-1][1].extend(para for row in p.rows for cell in row.cells for para in cell.paragraphs)
+            continue
         if p.style and p.style.style_id == "Heading1":
             chapters.append((p, []))
         elif chapters:
@@ -72,14 +77,7 @@ def _write(doc, args):
     else:
         doc.add_heading(title, level=1)
         anchor = doc.add_paragraph()
-    for line in body.splitlines():
-        line = line.strip()
-        if line:
-            match = re.fullmatch(r"(#{2,3})\s+(.+)", line)
-            if match:
-                anchor.insert_paragraph_before(match[2], style=f"Heading {len(match[1])}")
-            else:
-                anchor.insert_paragraph_before(line, style="Body Text")
+    word_blocks.write_blocks(doc, body, anchor=anchor)
     anchor._p.getparent().remove(anchor._p)
 
 

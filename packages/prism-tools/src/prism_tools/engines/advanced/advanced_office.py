@@ -23,7 +23,7 @@ from pptx import Presentation
 from pptx.util import Mm
 from pypdf import PdfReader
 
-from prism_tools.engines.local import local_office, local_visual, local_zip
+from prism_tools.engines.local import local_office, local_visual, local_zip, word_blocks
 
 
 def _diff(left, right):
@@ -293,17 +293,11 @@ def convert(op, a, inputs):
         return _office_pdf(Path(a["path"]).suffix.lower(), body)
     if op == "markdown_word":
         doc = Document()
-        lines = body.decode("utf-8-sig").splitlines()
-        if len(lines) > 5000:
+        text = body.decode("utf-8-sig")
+        if len(text.splitlines()) > 5000:
             raise ValueError
-        for line in lines:
-            heading = re.match(r"^(#{1,6}) (.*)", line)
-            if heading:
-                doc.add_heading(heading[2], len(heading[1]))
-            elif line.startswith(("- ", "* ")):
-                doc.add_paragraph(line[2:], style="List Bullet")
-            else:
-                doc.add_paragraph(line)
+        local_office._word_layout(doc)
+        word_blocks.write_blocks(doc, text)
         return local_office._save(doc, "docx")
     if op == "word_markdown":
         lines = []

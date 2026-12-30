@@ -8,8 +8,12 @@ import math
 import zipfile
 
 from docx import Document
+from docx.oxml.ns import qn
+from docx.shared import Mm, Pt, RGBColor
 from openpyxl import Workbook, load_workbook
 from pptx import Presentation
+
+from prism_tools.engines.local import word_blocks
 
 
 def _source(data: bytes) -> io.BytesIO:
@@ -49,6 +53,34 @@ def _replace(paragraphs, args):
         raise ValueError
 
 
+def _word_layout(doc):
+    page = doc.sections[0]
+    page.page_width, page.page_height = Mm(210), Mm(297)
+    page.left_margin = page.right_margin = Mm(25)
+    page.top_margin = page.bottom_margin = Mm(23)
+    for name, size, color in (
+        ("Normal", 11, "263747"), ("Title", 24, "123759"),
+        ("Heading 1", 18, "16466C"), ("Heading 2", 15, "175777"), ("Heading 3", 13, "246C75"),
+    ):
+        style = doc.styles[name]
+        style.font.name = "Calibri"
+        fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+        fonts.attrib.pop(qn("w:eastAsiaTheme"), None)
+        fonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+        style.font.size = Pt(size)
+        style.font.color.rgb = RGBColor.from_string(color)
+        style.font.bold = name != "Normal"
+        fmt = style.paragraph_format
+        fmt.space_after = Pt(6 if name != "Title" else 16)
+        fmt.line_spacing = 1.35 if name == "Normal" else 1.15
+        fmt.widow_control = True
+        if name != "Normal":
+            fmt.keep_with_next = True
+    title = doc.styles["Title"].element.get_or_add_pPr()
+    for border in title.findall(qn("w:pBdr")):
+        title.remove(border)
+
+
 def word(op, a, data):
     doc = Document(_source(data)) if data is not None else Document()
     if op == "info":
@@ -73,17 +105,14 @@ def word(op, a, data):
         }
     if op in {"create", "append"}:
         if op == "create":
+            if data is None:
+                _word_layout(doc)
             doc.add_heading(a["title"], 0)
-        for line in a["text"].splitlines():
-            doc.add_paragraph(line)
+        word_blocks.write_blocks(doc, a["text"])
     elif op == "replace":
         _replace(doc.paragraphs, a)
     elif op == "add_table":
-        rows = a["rows"]
-        table = doc.add_table(rows=len(rows), cols=max(map(len, rows)))
-        for dest, src in zip(table.rows, rows, strict=True):
-            for cell, value in zip(dest.cells, src, strict=False):
-                cell.text = "" if value is None else str(value)
+        word_blocks.add_table(doc, a["rows"], header=False)
     else:
         raise ValueError
     return _save(doc, "docx")

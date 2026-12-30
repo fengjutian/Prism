@@ -13,6 +13,7 @@ from importlib.util import find_spec
 from types import SimpleNamespace
 
 import pytest
+from docx import Document
 from openpyxl import Workbook, load_workbook
 from PIL import Image
 from sqlalchemy import select
@@ -632,6 +633,16 @@ def test_local_document_copies(root, agent):
     table = run("word.add_table", path=doc, rows=rows)
     assert run("word.tables", path=table)["tables"][0][1][1] == "3"
     assert (root / doc).read_bytes() == original
+    formatted = run("word.create", title="标题", text="正文\n## 二级\n### 三级\n- 项一\n- 项二\n1. 编号")
+    appended = run("word.append", path=formatted, text="## 新节\n* 内容\n3. 续项\n4. 后项")
+    result = Document(root / appended)
+    assert [p.style.name for p in result.paragraphs] == [
+        "Title", "Normal", "Heading 2", "Heading 3", "List Bullet", "List Bullet",
+        "List Number", "Heading 2", "List Bullet", "List Number", "List Number",
+    ]
+    assert [p.text for p in result.paragraphs[7:]] == ["新节", "内容", "续项", "后项"]
+    ids = [p._p.pPr.numPr.numId.val for p in result.paragraphs if p.style.name == "List Number"]
+    assert ids[0] != ids[1] == ids[2]
     book = run("excel.create", sheet="Data", rows=rows)
     assert load_workbook(root / book).active["A2"].data_type == "s"
     more = run("excel.add_sheet", path=book, sheet="Other", rows=rows)
