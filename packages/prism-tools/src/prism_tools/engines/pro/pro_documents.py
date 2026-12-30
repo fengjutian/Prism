@@ -26,7 +26,7 @@ def _field(p, code):
 
 
 def word(op, a, data):
-    if op in {"render", "layout_check", "export_pdf"}:
+    if op in {"render", "preview", "layout_check", "export_pdf"}:
         return word_quality.publish(op, a, data[0])
     doc = Document(local_office._source(data[0]))
     if op == "apply_theme":

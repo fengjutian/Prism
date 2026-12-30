@@ -3,11 +3,13 @@
 import re
 from copy import deepcopy
 from datetime import UTC, datetime
+from io import BytesIO
 
 from docx.enum.style import WD_STYLE_TYPE
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Mm, Pt, RGBColor
+from PIL import Image, ImageDraw, ImageFont
 
 from prism_tools.engines.advanced import advanced_media, advanced_office
 
@@ -60,18 +62,32 @@ def revise(doc, old, new):
     body = doc.element.body
     matches = []
     for paragraph in body.iter(qn("w:p")):
-        runs = paragraph.findall(qn("w:r"))
         text = "".join(t.text or "" for t in paragraph.iter(qn("w:t")))
         if old not in text:
             continue
         start = text.index(old)
         if matches or text.find(old, start + 1) >= 0:
             raise ValueError
-        if any(c.tag not in {qn("w:pPr"), qn("w:r")} for c in paragraph):
+        if any(c.tag not in {qn("w:pPr"), qn("w:r"), qn("w:ins"), qn("w:del")} for c in paragraph):
             raise ValueError
-        if any(c.tag not in {qn("w:rPr"), qn("w:t")} for r in runs for c in r):
+        if any(c.tag not in {qn("w:rPr"), qn("w:t")} for r in paragraph.findall(qn("w:r")) for c in r):
             raise ValueError
-        matches.append((paragraph, runs, start))
+        # Offsets include visible insertions. Never edit inside or across an existing change.
+        offset = 0
+        runs = []
+        for child in paragraph:
+            length = sum(len(t.text or "") for t in child.iter(qn("w:t")))
+            if child.tag in {qn("w:ins"), qn("w:del")}:
+                if offset < start + len(old) and offset + length > start:
+                    raise ValueError
+            elif child.tag == qn("w:r") and offset < start + len(old) and offset + length > start:
+                if not runs:
+                    local_start = start - offset
+                runs.append(child)
+            offset += length
+        if not runs:
+            raise ValueError
+        matches.append((paragraph, runs, local_start))
     if not matches:
         raise ValueError
     paragraph, runs, start = matches[0]
@@ -103,6 +119,29 @@ def revise(doc, old, new):
         paragraph.remove(run)
 
 
+def _preview(pages, first, engine):
+    if not 1 <= first <= len(pages):
+        raise ValueError
+    count = min(6, len(pages) - first + 1)
+    cols = min(2, count)
+    sheet = Image.new("RGB", (cols * 720, ((count + 1) // 2) * 960), "#e6ebf1")
+    draw = ImageDraw.Draw(sheet)
+    font = ImageFont.load_default(size=21)
+    for i in range(count):
+        page = pages[first + i - 1]
+        scale = min(680 / page.rect.width, 890 / page.rect.height)
+        pix = page.get_pixmap(matrix=engine.Matrix(scale, scale), colorspace=engine.csRGB, alpha=False)
+        x, y = (i % cols) * 720 + 360, (i // cols) * 960
+        sheet.paste(
+            Image.frombytes("RGB", (pix.width, pix.height), pix.samples),
+            (x - pix.width // 2, y + 460 - pix.height // 2),
+        )
+        draw.text((x, y + 930), f"{first + i} / {len(pages)}", fill="#21334b", font=font, anchor="mm")
+    output = BytesIO()
+    sheet.save(output, "PNG")
+    return "png", output.getvalue()
+
+
 def publish(op, args, body):
     pdf = advanced_office._office_pdf(".docx", body)
     if op == "export_pdf":
@@ -115,6 +154,8 @@ def publish(op, args, body):
     with advanced_media._pdf_lock, engine.open(stream=pdf[1], filetype="pdf") as pages:
         if not 1 <= len(pages) <= 500:
             raise ValueError
+        if op == "preview":
+            return _preview(pages, args["page"], engine)
         headings = {(page, "".join(title.split())) for _, title, page in pages.get_toc()}
         findings = []
         for number, page in enumerate(pages, 1):
@@ -124,6 +165,14 @@ def publish(op, args, body):
             issues = []
             if not text and not images and not page.get_drawings():
                 issues.append("blank_page")
+            elif (
+                text
+                and not images
+                and all(b[3] < page.rect.height * 0.1 or b[1] > page.rect.height * 0.9 for b in text)
+            ):
+                issues.append("possible_header_footer_only")
+            if any("\ufffd" in block[4] for block in text):
+                issues.append("replacement_character")
             if any(
                 min(x, y, page.rect.width - r, page.rect.height - b) < 3
                 for x, y, r, b in [*(block[:4] for block in text), *images]

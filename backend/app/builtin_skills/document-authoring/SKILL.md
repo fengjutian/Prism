@@ -118,9 +118,12 @@ python3 /workspace/append.py
 
 ### Word 专用工具（按当前授权使用）
 
+- 套用企业模板前用 word.placeholders 获取占位符，填充后再次检查遗漏。审阅长文档可用 word.footnotes、word.bookmarks 核对脚注和书签。
+
 - 上传的文档用 artifact_id，连续操作传上一步返回的新产物 ID。批量填充用 word.template 或 word.mail_merge。读结构用 word.headings、word.tables 和 word.statistics。
 - 整套排版用 word.apply_theme，theme 可选 default、blue、green、warm、dark，family 为字体名，points 为正文字号（磅），margin 为四边等距（毫米）。仅改一项用 word.style、word.margins、word.toc 或 word.page_numbers。差异化页边距、指定目录位置等复杂要求用 office.exec。
-- 要求保留修订时用 word.track_changes，old 给唯一匹配的正文或表格文字，new 给替换内容，空字符串表示删除。逐次传入新副本。含域、链接或已有修订的段落无法安全修改时，保留原件并给出修改清单。用 Word 审阅视图核对，普通段落读取可能略过修订文字。
+- 要求保留修订时用 word.track_changes，old 给唯一匹配的正文或表格文字，new 给替换内容，空字符串表示删除。逐次传入新副本。同段可以连续修改互不重叠的文字，不跨越已有修订、域或链接。用 word.revisions 核对正文与表格里的插入和删除记录，一次替换一般产生两条记录。清单截断时说明范围，普通段落读取可能略过修订文字。
+- 多页文档用 word.preview 查看缩略图，page 从 1、7、13 依次递增，每张最多六页。注意只有页眉页脚的空页、断行、异常留白和过宽表格。再用 word.render 查看疑点页的细节。
 - 先用 word.layout_check 获取页数和疑点页。空白、贴边、孤立标题、未填占位符均需复核，自动检查无法证明没有遮挡。用 word.render 按 page 从 1 开始预览，需要 PDF 时用 word.export_pdf。多页预览可导出一次 PDF，再用 pdf.render 分页查看，避免反复转换。不要绕过转换器对外部引用和嵌入对象的限制。
 
 - **一次最多 4 张图**。逐页检查时分批查看，抽查优先看疑点页、封面、含表格的页和最密的页。

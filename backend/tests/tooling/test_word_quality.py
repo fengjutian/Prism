@@ -5,7 +5,8 @@ from types import SimpleNamespace
 import pytest
 from docx import Document
 from docx.oxml.ns import qn
-from prism_tools.engines.advanced import advanced_media
+from PIL import Image
+from prism_tools.engines.advanced import advanced_media, advanced_office
 from sqlalchemy import select
 
 from app.core.config import settings
@@ -35,6 +36,41 @@ def sample(tmp_path):
 
 def run(sample, op, **options):
     return local_files.process("word." + op, {"path": sample.name, **options}, None, sources={sample.name: sample})
+
+
+def test_continuous_edits_and_inspection(sample):
+    assert "owner" in run(sample, "placeholders")["items"]
+    assert run(sample, "footnotes")["items"] == run(sample, "bookmarks")["items"] == []
+    for old, new in [("fifteen", "twenty"), ("units", "boxes"), ("Target", "Goal")]:
+        _, body = run(sample, "track_changes", old=old, new=new)
+        sample.write_bytes(body)
+    edits = run(sample, "revisions")["items"]
+    assert [edit["text"] for edit in edits] == ["Target", "Goal", "fifteen", "twenty", "units", "boxes"]
+    assert len({edit["id"] for edit in edits}) == 6
+    for old in ("twenty", "Goal: twenty"):
+        with pytest.raises(ValueError):
+            run(sample, "track_changes", old=old, new="test")
+
+
+@pytest.mark.skipif(advanced_media.pymupdf is None, reason="PyMuPDF unavailable")
+def test_preview_batches_and_empty_pages(sample, monkeypatch):
+    with advanced_media.pymupdf.open() as pdf:
+        for number in range(1, 8):
+            page = pdf.new_page()
+            if number != 3:
+                page.insert_text((50, 820 if number == 2 else 160), str(number))
+        data = pdf.tobytes()
+    monkeypatch.setattr(advanced_office, "_office_pdf", lambda *_: ("pdf", data))
+    for first, size in ((1, (1440, 2880)), (7, (720, 960))):
+        ext, png = run(sample, "preview", page=first)
+        assert ext == "png" and Image.open(BytesIO(png)).size == size
+    with pytest.raises(ValueError):
+        run(sample, "preview", page=8)
+    report = run(sample, "layout_check")
+    assert report["findings"] == [
+        {"page": 2, "issues": ["possible_header_footer_only"]},
+        {"page": 3, "issues": ["blank_page"]},
+    ]
 
 
 def test_theme_and_revisions(sample):

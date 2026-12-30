@@ -39,6 +39,7 @@ TOOLS = {
         False,
     ),
     "word.render": ("将 Word 指定页渲染为 PNG，页码从 1 开始", "path page", False),
+    "word.preview": ("从指定页开始，将最多六页 Word 排成带页码的 PNG 预览图", "path page", False),
     "word.layout_check": ("逐页检查 Word 空白页、贴边内容、孤立标题和未填占位符", "path", True),
     "word.export_pdf": ("将 Word 导出为 PDF 副本", "path", False),
     "word.track_changes": ("用原生修订替换正文或表格中唯一匹配的纯文本，保留审阅记录", "path old new", False),
