@@ -9,12 +9,20 @@ const sections = [
   { id: 'why', label: 'Why a sandbox' },
   { id: 'architecture', label: 'Boundary and flow' },
   { id: 'backends', label: 'Three backends' },
+  { id: 'selection', label: 'Choosing a backend' },
   { id: 'isolation', label: 'Isolation controls' },
+  { id: 'capacity', label: 'Sizing the workspace' },
   { id: 'files', label: 'Inputs and artifacts' },
+  { id: 'mounts', label: 'Declare a read-only input' },
+  { id: 'csv-lab', label: 'Lab: produce a downloadable summary' },
   { id: 'network', label: 'Network policy' },
+  { id: 'egress', label: 'Tracing outbound requests' },
   { id: 'lifecycle', label: 'Lifecycle' },
+  { id: 'jobs', label: 'Delivery or background job' },
+  { id: 'cancel', label: 'Disconnect, cancel and recover' },
   { id: 'walkthrough', label: 'Verify file delivery' },
   { id: 'diagnosis', label: 'Diagnose failures by stage' },
+  { id: 'evidence', label: 'From live logs to delivery evidence' },
   { id: 'boundaries', label: 'Boundaries' },
 ];
 
@@ -64,7 +72,17 @@ agent-executor --check
   <section id="concept">
     <h2>Concept diagram</h2>
     <p>The request carries only command, inputs and limits; backend, kernel, rootfs and network policy come from host configuration. The executor places the command in Docker, gVisor or Firecracker and validates inputs and artifacts under one set of rules.</p>
-    <SandboxFlow lang="en" />
+    <nav class="trace" aria-label="Execution stages">
+      <a href="#selection"><strong>01 · Host</strong><span>Select backend</span></a>
+      <a href="#mounts"><strong>02 · Input</strong><span>Resolve file ID</span></a>
+      <a href="#capacity"><strong>03 · Execution</strong><span>Apply limits</span></a>
+      <a href="#evidence"><strong>04 · Delivery</strong><span>Verify download</span></a>
+    </nav>
+    <p><a href="#csv-lab">Run the CSV exercise</a> · <a href="#jobs">Compare delivery paths</a> · <a href="#cancel">Check cancellation</a></p>
+    <details class="overview">
+      <summary>Full isolation diagram · scroll horizontally</summary>
+      <SandboxFlow lang="en" />
+    </details>
   </section>
 
   <section id="why">
@@ -101,6 +119,22 @@ agent-executor --check
     <p>When gVisor or Firecracker is unavailable, startup reports a readable reason (<code>sandbox_unavailable</code>). There is no automatic downgrade: otherwise an operator would think gVisor is running while ordinary containers are used.</p>
   </section>
 
+  <section id="selection">
+    <h2>Choosing a backend</h2>
+    <p>Verify a small fixture first. Then measure startup, computation and file delivery with representative inputs. Make the backend decision at service deployment.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Requirement</th><th>Candidate</th><th>Preflight</th></tr></thead>
+        <tbody>
+          <tr><td>Offline CSV aggregation or conversion</td><td>Docker</td><td>Check rootless status, image dependencies and workspace capacity. Compare cold and subsequent runs.</td></tr>
+          <tr><td>User-space kernel isolation</td><td>gVisor</td><td>Check runsc and test the real parser, fonts and temporary file operations.</td></tr>
+          <tr><td>Separate guest kernel</td><td>Firecracker</td><td>Verify KVM, kernel, root filesystem and vsock. Allowlisted egress is unavailable.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Keep the fixture, script, output format and limits identical. Empty output after startup warrants a dependency and path check. For sandbox_unavailable, check host prerequisites first. The script may never have started.</p>
+  </section>
+
   <section id="isolation">
     <h2>Isolation controls</h2>
     <CodeBlock lang="text" title="Forced container policy" code={isolation} />
@@ -113,6 +147,22 @@ agent-executor --check
     </ul>
   </section>
 
+  <section id="capacity">
+    <h2>Sizing the workspace</h2>
+    <p>Docker and gVisor workspaces have separate byte and file-count limits. Documented defaults are 512 MiB and 10,000 files. Check deployed values and include temporary files still present at peak.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Example workload</th><th>Peak estimate</th><th>Adjustment</th></tr></thead>
+        <tbody>
+          <tr><td>320 MiB temporary data overlaps a 220 MiB result.</td><td>540 MiB exceeds the default byte cap.</td><td>Process batches and release consumed intermediates before packaging.</td></tr>
+          <tr><td>12,000 fragments of 4 KiB each.</td><td>About 46.9 MiB. File count exceeds the limit first.</td><td>Combine fragments and reduce simultaneous files.</td></tr>
+          <tr><td>Load all rows in memory.</td><td>Disk use can remain small while memory peaks.</td><td>Stream rows and record peak memory and elapsed time.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>These are sizing examples. Record workspace peak, file count and duration on a small fixture before increasing input size. A small final file can hide an earlier workspace peak that terminated the container.</p>
+  </section>
+
   <section id="files">
     <h2>Inputs and artifacts</h2>
     <ul>
@@ -121,6 +171,70 @@ agent-executor --check
       <li>After writing to disk, paths are checked again and SHA-256 is recomputed; source and target paths are validated on both sides.</li>
       <li>Firecracker has no shared filesystem: inputs and artifacts travel inline as JSON over vsock under the same path and size limits.</li>
     </ul>
+  </section>
+
+  <section id="mounts">
+    <h2>Declare a read-only input</h2>
+    <p>Register the test file as an artifact in the current tenant and pass its ID as file_id. Merge these fields into an existing executor tool while keeping its command arguments, runtime and other required fields.</p>
+    <CodeBlock lang="json" title="config.inputs" code={`{
+  "execution_type": "executor",
+  "config": {
+    "inputs": [
+      {"argument": "file_id", "target": "input/orders.csv", "required": true}
+    ]
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {"file_id": {"type": "string"}},
+    "required": ["file_id"]
+  }
+}`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Field</th><th>Owner</th><th>Check</th></tr></thead>
+        <tbody>
+          <tr><td>file_id</td><td>Caller supplies a registered artifact ID.</td><td>Check tenant, artifact record and source file availability.</td></tr>
+          <tr><td>target</td><td>Tool author sets a relative path.</td><td>Read /workspace/input/orders.csv inside the container.</td></tr>
+          <tr><td>required</td><td>Tool definition.</td><td>Omitting this required input should produce tool_arguments_invalid before execution.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Registration requires string arguments, distinct targets and at most 16 inputs. Missing arguments, unknown IDs and lost files can share an error code. Inspect the arguments, then registration and storage.</p>
+  </section>
+
+  <section id="csv-lab">
+    <h2>Lab: produce a downloadable summary</h2>
+    <p>Save the CSV below in UTF-8 and register it as described above. Use a synchronous executor tool with Python available. The script reads each row using the standard library and writes a separate result.</p>
+    <CodeBlock lang="csv" title="orders.csv" code={`order_id,amount
+A01,120
+A02,80
+A03,50`} />
+    <CodeBlock lang="python" title="summary.py" code={`import csv
+import json
+from pathlib import Path
+
+root = Path("/workspace")
+rows = total = 0
+with (root / "input/orders.csv").open(encoding="utf-8-sig", newline="") as source:
+    for row in csv.DictReader(source):
+        rows += 1
+        total += int(row["amount"])
+
+output = root / "output/summary.json"
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text(json.dumps({"rows": rows, "total": total}), encoding="utf-8")
+print(f"rows={rows}, total={total}")`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Checkpoint</th><th>Expected</th><th>If different</th></tr></thead>
+        <tbody>
+          <tr><td>Detail rows</td><td>3, excluding the header.</td><td>Check headers, blank lines and the mounted file.</td></tr>
+          <tr><td>Amount</td><td>250 in whole currency units.</td><td>Check that each order occurs once.</td></tr>
+          <tr><td>Delivery</td><td>Download summary.json containing &#123;"rows": 3, "total": 250&#125;.</td><td>Check output path, registration and download permissions.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Change the third amount from 50 to 70, register a new artifact and rerun with its ID. Expect three rows totaling 270. If the total stays at 250, compare the input ID and downloaded artifact version.</p>
   </section>
 
   <section id="network">
@@ -144,6 +258,23 @@ agent-executor --check
     </ul>
   </section>
 
+  <section id="egress">
+    <h2>Tracing outbound requests</h2>
+    <p>Use an existing test service to verify connectivity. The CSV exercise should work offline. If startup tries to install dependencies, inspect the image first.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Stage</th><th>Signal</th><th>Next step</th></tr></thead>
+        <tbody>
+          <tr><td>Policy</td><td>Backend selects none or allowlist.</td><td>Check deployment settings and backend support.</td></tr>
+          <tr><td>Proxy connection</td><td>Connection or authentication failure.</td><td>Check the proxy and authentication without logging the full proxy URL.</td></tr>
+          <tr><td>Destination decision</td><td>HTTP 403 or SOCKS5 0x02.</td><td>Compare the target with policy and inspect denial events.</td></tr>
+          <tr><td>Upstream response</td><td>Application error after approval.</td><td>Inspect the test service response and credentials.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>EXECUTOR_EGRESS_EVENT_LOG records policy denials. Authentication and upstream connection failures do not appear there. For an empty log, verify that the file is writable and the request reached the proxy.</p>
+  </section>
+
   <section id="lifecycle">
     <h2>Lifecycle</h2>
     <ul>
@@ -153,6 +284,38 @@ agent-executor --check
       <li>Workers periodically run <code>agent-executor --cleanup</code>, removing only executor-labelled containers past their deadline.</li>
       <li>Firecracker timeouts are enforced by the host killing the VM, not by a timer in the guest.</li>
     </ul>
+  </section>
+
+  <section id="jobs">
+    <h2>Delivery or background job</h2>
+    <p>Both paths can run a script. Choose according to what must remain available after completion.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Goal</th><th>Path</th><th>Check after completion</th></tr></thead>
+        <tbody>
+          <tr><td>Download summary.json</td><td>Synchronous executor tool</td><td>Check ArtifactStore registration, invocation and downloaded contents.</td></tr>
+          <tr><td>Check an exit status in the background</td><td>POST /api/v1/executor-jobs</td><td>202 indicates acceptance. Retain the job ID and follow it to completion.</td></tr>
+          <tr><td>Reuse a previous file</td><td>Registered artifact as the next synchronous input</td><td>Verify ID and target. Standalone jobs reject arbitrary host input paths.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Standalone jobs remove temporary workspaces. The artifacts_discarded flag indicates discarded files. A filename in a successful job manifest cannot serve as a durable download link.</p>
+  </section>
+
+  <section id="cancel">
+    <h2>Disconnect, cancel and recover</h2>
+    <p>When waiting with wait_seconds, choose the client disconnect behavior at submission. Track the same server job ID in each case.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Action</th><th>Expected behavior</th><th>Verification</th></tr></thead>
+        <tbody>
+          <tr><td>disconnect_policy=continue</td><td>The job continues after disconnect.</td><td>Recheck the original job without submitting a duplicate.</td></tr>
+          <tr><td>disconnect_policy=cancel</td><td>Disconnect requests cancellation.</td><td>Distinguish cancel_requested from cancelled.</td></tr>
+          <tr><td>Explicit cancellation</td><td>POST /api/v1/executor-jobs/&#123;id&#125;/cancel records intent.</td><td>Repeat calls target the same job. Wait for worker heartbeat processing.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Use a read-only test job in an isolated environment to rehearse a worker restart. Record the owner, last heartbeat and state. After expiry check for a new claim. Reconcile external writes separately before cancellation or replay.</p>
   </section>
 
   <section id="walkthrough">
@@ -180,6 +343,23 @@ agent-executor --check
     <p>Related walkthrough · <a href="/en/docs/architecture#walkthrough">Tracing a report request</a></p>
   </section>
 
+  <section id="evidence">
+    <h2>From live logs to delivery evidence</h2>
+    <p>The script printed total=250 but the user sees no file. Establish each fact separately before rerunning a completed task.</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>Evidence</th><th>Confirms</th><th>Still verify</th></tr></thead>
+        <tbody>
+          <tr><td>tool.log</td><td>Live stdout or stderr arrived.</td><td>Check for a result frame and exit status.</td></tr>
+          <tr><td>tool.result</td><td>The tool returned status and output.</td><td>Check the collection directory and manifest.</td></tr>
+          <tr><td>Artifact record</td><td>A file is linked to an invocation.</td><td>Verify user access and run identity.</td></tr>
+          <tr><td>Downloaded content</td><td>The intended user obtained a file.</td><td>Compare row count and totals across fixture versions.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>Live SSE logs have a bounded client tail. Replay cannot reconstruct every line. After refresh start with the original tool result. If logs arrive without a final result frame, investigate executor communication.</p>
+  </section>
+
   <section id="boundaries">
     <h2>Boundaries</h2>
     <ul>
@@ -199,3 +379,18 @@ agent-executor --check
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  .overview summary { cursor: pointer; font-weight: 600; }
+  .overview :global(.diagram-scroll svg) { min-width: 1040px; }
+  .trace { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin: 24px 0; }
+  .trace a[href] { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 16px 10px; background: color-mix(in srgb, var(--green) 5%, transparent); text-decoration: none; }
+  .trace a:hover, .trace a:focus-visible { border-color: var(--green2); }
+  .trace span { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .trace a + a::before { content: '→'; position: absolute; left: -25px; top: calc(50% - 12px); width: 24px; text-align: center; line-height: 24px; }
+  #concept { container-type: inline-size; }
+  @container (max-width: 660px) {
+    .trace { grid-template-columns: 1fr; }
+    .trace a + a::before { content: '↓'; left: calc(50% - 12px); top: -25px; }
+  }
+</style>

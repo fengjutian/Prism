@@ -9,12 +9,20 @@ const sections = [
   { id: 'why', label: '为什么需要沙盒' },
   { id: 'architecture', label: '边界与执行流' },
   { id: 'backends', label: '三种后端' },
+  { id: 'selection', label: '按任务选择后端' },
   { id: 'isolation', label: '隔离参数' },
+  { id: 'capacity', label: '工作区容量与资源预算' },
   { id: 'files', label: '输入与产物' },
+  { id: 'mounts', label: '配置只读文件输入' },
+  { id: 'csv-lab', label: '实操：生成可下载的汇总' },
   { id: 'network', label: '网络策略' },
+  { id: 'egress', label: '出网请求在哪一层被拒绝' },
   { id: 'lifecycle', label: '生命周期' },
+  { id: 'jobs', label: '同步交付还是后台执行' },
+  { id: 'cancel', label: '断开连接、取消与恢复' },
   { id: 'walkthrough', label: '验收一次文件交付' },
   { id: 'diagnosis', label: '按执行阶段定位异常' },
+  { id: 'evidence', label: '从实时日志到交付证据' },
   { id: 'boundaries', label: '边界' },
 ];
 
@@ -64,7 +72,17 @@ agent-executor --check
   <section id="concept">
     <h2>概念图</h2>
     <p>请求只带命令、输入与上限，后端、内核、根文件系统和网络策略来自宿主配置；执行器负责把命令放进 Docker、gVisor 或 Firecracker，并按同一套规则校验输入与产物。</p>
-    <SandboxFlow lang="zh" />
+    <nav class="trace" aria-label="执行阶段">
+      <a href="#selection"><strong>01 · 宿主配置</strong><span>选择隔离后端</span></a>
+      <a href="#mounts"><strong>02 · 只读输入</strong><span>解析产物标识</span></a>
+      <a href="#capacity"><strong>03 · 隔离执行</strong><span>约束资源用量</span></a>
+      <a href="#evidence"><strong>04 · 文件交付</strong><span>核对下载内容</span></a>
+    </nav>
+    <p><a href="#csv-lab">动手生成一份 CSV 汇总</a> · <a href="#jobs">比较同步与后台执行</a> · <a href="#cancel">检查取消状态</a></p>
+    <details class="overview">
+      <summary>展开完整隔离架构图 · 可横向滚动</summary>
+      <SandboxFlow lang="zh" />
+    </details>
   </section>
 
   <section id="why">
@@ -101,6 +119,22 @@ agent-executor --check
     <p>gVisor 与 Firecracker 不可用时会在启动前给出可读的不可用原因（<code>sandbox_unavailable</code>）。系统不做自动降级：否则运维会以为自己在用 gVisor，实际跑的是普通容器。</p>
   </section>
 
+  <section id="selection">
+    <h2>按任务选择后端</h2>
+    <p>先用同一份小文件验证功能，再用代表性任务测启动、计算与文件交付。后端由服务统一配置，以下选择需要在部署时完成。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>任务要求</th><th>建议验证的后端</th><th>上线前检查</th></tr></thead>
+        <tbody>
+          <tr><td>离线 CSV 汇总、批量格式转换</td><td>Docker</td><td>核对 rootless 状态、镜像依赖和工作区容量。记录首轮与后续运行耗时。</td></tr>
+          <tr><td>希望增加用户态内核隔离</td><td>gVisor</td><td>确认 runsc 可用。用实际解析库、字体和临时文件操作验证兼容性。</td></tr>
+          <tr><td>要求独立客户机内核</td><td>Firecracker</td><td>先验证 KVM、内核、根文件系统和 vsock。当前实现没有白名单出网。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>对照两次测试时保持输入、脚本、输出格式与资源上限一致。若程序能启动却生成空文件，先排查依赖和工作路径。若返回 sandbox_unavailable，优先核对宿主运行条件，脚本此时可能还没有执行。</p>
+  </section>
+
   <section id="isolation">
     <h2>隔离参数</h2>
     <CodeBlock lang="text" title="容器强制策略" code={isolation} />
@@ -113,6 +147,22 @@ agent-executor --check
     </ul>
   </section>
 
+  <section id="capacity">
+    <h2>工作区容量与资源预算</h2>
+    <p>Docker 和 gVisor 的工作区同时受字节数和文件数约束。仓库记录的默认监控上限是 512 MiB 和 10,000 个文件，实际值取决于部署配置。测量时要包含尚未删除的临时文件。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>示例负载</th><th>峰值估算</th><th>处理建议</th></tr></thead>
+        <tbody>
+          <tr><td>转换时暂存 320 MiB，同时写入 220 MiB 成品</td><td>540 MiB，超过默认字节上限。</td><td>按批次处理，释放已消费的中间文件，再生成最终包。</td></tr>
+          <tr><td>生成 12,000 个各 4 KiB 的片段</td><td>约 46.9 MiB，文件数先超限。</td><td>合并小片段，减少同时存在的文件数。</td></tr>
+          <tr><td>把所有明细一次读入内存</td><td>磁盘用量很小，内存峰值仍可能很高。</td><td>逐行读取，记录峰值内存和处理时间。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>这些数字只用于容量推演。先记录小样本的工作区峰值、文件数和耗时，再逐步扩大输入。工作区超限会终止容器，最终文件很小也不能排除中间阶段超限。</p>
+  </section>
+
   <section id="files">
     <h2>输入与产物</h2>
     <ul>
@@ -121,6 +171,70 @@ agent-executor --check
       <li>落盘后再次校验路径并重算 SHA-256；源与目标路径都由两侧校验。</li>
       <li>Firecracker 没有共享文件系统：输入与产物以内联 JSON 经 vsock 传递，但仍遵守同一套路径与大小上限。</li>
     </ul>
+  </section>
+
+  <section id="mounts">
+    <h2>配置只读文件输入</h2>
+    <p>先把测试文件登记为当前租户的产物，再把产物标识作为 file_id 传给工具。下面是工具定义的相关字段，合并到已有执行器工具时保留原来的命令参数、运行环境和其他必填字段。</p>
+    <CodeBlock lang="json" title="config.inputs" code={`{
+  "execution_type": "executor",
+  "config": {
+    "inputs": [
+      {"argument": "file_id", "target": "input/orders.csv", "required": true}
+    ]
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {"file_id": {"type": "string"}},
+    "required": ["file_id"]
+  }
+}`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>字段</th><th>由谁提供</th><th>验证方式</th></tr></thead>
+        <tbody>
+          <tr><td>file_id</td><td>调用方提供已登记的产物标识。</td><td>对照原始产物记录和当前租户，核对源文件仍然存在。</td></tr>
+          <tr><td>target</td><td>工具维护者声明相对路径。</td><td>容器内读取 /workspace/input/orders.csv。</td></tr>
+          <tr><td>required</td><td>由工具定义约束。</td><td>省略必填输入，预期在执行前出现 tool_arguments_invalid。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>注册阶段要求输入参数为字符串，目标路径不能重复，最多声明 16 项。调用阶段缺参、引用不存在或源文件丢失都可能得到相同错误码。先核对参数，再查登记和存储。</p>
+  </section>
+
+  <section id="csv-lab">
+    <h2>实操：生成可下载的汇总</h2>
+    <p>把下方 CSV 保存为 UTF-8 文件并按上一节登记。选择已有 Python 运行环境的同步执行器工具，使用下面的脚本。脚本只依赖标准库，逐行读取明细并写入新文件。</p>
+    <CodeBlock lang="csv" title="orders.csv" code={`order_id,amount
+A01,120
+A02,80
+A03,50`} />
+    <CodeBlock lang="python" title="summary.py" code={`import csv
+import json
+from pathlib import Path
+
+root = Path("/workspace")
+rows = total = 0
+with (root / "input/orders.csv").open(encoding="utf-8-sig", newline="") as source:
+    for row in csv.DictReader(source):
+        rows += 1
+        total += int(row["amount"])
+
+output = root / "output/summary.json"
+output.parent.mkdir(parents=True, exist_ok=True)
+output.write_text(json.dumps({"rows": rows, "total": total}), encoding="utf-8")
+print(f"rows={rows}, total={total}")`} />
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>检查点</th><th>预期值</th><th>若不符合</th></tr></thead>
+        <tbody>
+          <tr><td>明细条数</td><td>3，不包含标题行。</td><td>检查列名、空行和实际挂载的文件。</td></tr>
+          <tr><td>金额合计</td><td>250，示例金额均为整数元。</td><td>核对每条订单是否只出现一次。</td></tr>
+          <tr><td>交付结果</td><td>下载 summary.json，内容为 &#123;"rows": 3, "total": 250&#125;。</td><td>检查输出位置、产物登记和下载权限。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>再把第三笔金额从 50 改成 70，登记为新产物，替换 file_id 后复跑。预期仍是 3 条记录，总额变为 270。若仍为 250，优先核对这次调用的输入标识和下载的产物版本。</p>
   </section>
 
   <section id="network">
@@ -144,6 +258,23 @@ agent-executor --check
     </ul>
   </section>
 
+  <section id="egress">
+    <h2>出网请求在哪一层被拒绝</h2>
+    <p>使用已有的测试服务验证网络配置。先确认任务是否确实需要联网。上面的 CSV 汇总只读挂载文件，在默认断网模式下就应完成。若程序启动时尝试安装依赖，先检查镜像内容。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>阶段</th><th>可观察信号</th><th>下一步</th></tr></thead>
+        <tbody>
+          <tr><td>策略选择</td><td>后端选择 none 或 allowlist。</td><td>核对当前部署配置和运行后端是否支持该模式。</td></tr>
+          <tr><td>代理连接</td><td>客户端连接失败或代理认证失败。</td><td>检查代理进程、连接配置和认证状态，避免记录完整代理 URL。</td></tr>
+          <tr><td>目标判定</td><td>HTTP 403 或 SOCKS5 0x02。</td><td>核对目标与规则，查看代理的策略拒绝事件。</td></tr>
+          <tr><td>上游响应</td><td>通过规则检查后仍出现业务错误。</td><td>检查测试服务的响应和业务凭据。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>配置 EXECUTOR_EGRESS_EVENT_LOG 后，事件文件记录代理按策略拒绝的目标。认证失败、上游连接失败不会写入该文件。没有拒绝事件时，还需确认事件文件是否可写以及请求是否到达代理。</p>
+  </section>
+
   <section id="lifecycle">
     <h2>生命周期</h2>
     <ul>
@@ -153,6 +284,38 @@ agent-executor --check
       <li>worker 周期调用 <code>agent-executor --cleanup</code>，只清除带执行器标签且已过截止时间的孤儿容器。</li>
       <li>Firecracker 超时由宿主杀死 VM 进程，不在 guest 内计时。</li>
     </ul>
+  </section>
+
+  <section id="jobs">
+    <h2>同步交付还是后台执行</h2>
+    <p>两条路径都可以运行脚本，结束时保留的内容不同。先决定用户需要下载文件，还是只需要知道脚本能否运行。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>需求</th><th>选择</th><th>结束后核对</th></tr></thead>
+        <tbody>
+          <tr><td>用户下载 summary.json</td><td>同步执行器工具</td><td>检查 ArtifactStore 登记、调用关联和实际下载内容。</td></tr>
+          <tr><td>后台检查脚本退出状态</td><td>POST /api/v1/executor-jobs</td><td>202 表示已入队，保存任务标识并等待最终状态。</td></tr>
+          <tr><td>复用上次生成的文件</td><td>登记产物作为下一次同步工具的输入</td><td>核对输入产物标识和目标路径。独立任务接口不接收任意宿主输入路径。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>独立后台任务结束后会清理临时工作区。返回清单中的 artifacts_discarded 表示文件已丢弃。即使任务为 succeeded，清单里的文件名也不能作为持久下载地址。</p>
+  </section>
+
+  <section id="cancel">
+    <h2>断开连接、取消与恢复</h2>
+    <p>提交后台任务时，若使用 wait_seconds 等待，先选定客户端断开时的行为。下面三种情况都以服务端保存的同一任务标识为追踪起点。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>操作</th><th>预期变化</th><th>验收方式</th></tr></thead>
+        <tbody>
+          <tr><td>disconnect_policy=continue</td><td>客户端离开后后台继续。</td><td>重新查询原任务，避免重复提交。</td></tr>
+          <tr><td>disconnect_policy=cancel</td><td>断开后请求取消。</td><td>区分 cancel_requested 和 cancelled，确认最终状态。</td></tr>
+          <tr><td>显式取消</td><td>POST /api/v1/executor-jobs/&#123;id&#125;/cancel 设置取消标记。</td><td>重复调用仍针对原任务，等待 worker 心跳处理。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>在隔离环境用无外部写入的测试任务演练 worker 重启。记录认领者、最后心跳和任务状态。若原 worker 退出，观察租约过期后是否由其他 worker 重新认领。取消或重跑前，单独核对外部系统已经发生的写入。</p>
   </section>
 
   <section id="walkthrough">
@@ -180,6 +343,23 @@ agent-executor --check
     <p>相关演练 · <a href="/docs/architecture#walkthrough">一份报表经过哪些模块</a></p>
   </section>
 
+  <section id="evidence">
+    <h2>从实时日志到交付证据</h2>
+    <p>脚本最后打印了 total=250，用户却没有看到文件。按下面的顺序检查，每一步只确认一个事实，避免重复运行已经完成的任务。</p>
+    <div class="docs-table-wrap">
+      <table>
+        <thead><tr><th>证据</th><th>能够确认</th><th>仍需检查</th></tr></thead>
+        <tbody>
+          <tr><td>tool.log</td><td>执行器实时转发了 stdout 或 stderr。</td><td>是否收到结果帧，进程是否正常结束。</td></tr>
+          <tr><td>tool.result</td><td>工具返回了状态与输出。</td><td>输出文件是否位于收集目录内，是否出现在清单中。</td></tr>
+          <tr><td>产物记录</td><td>文件与某次调用建立关联。</td><td>目标用户能否下载，下载的是哪一次运行的文件。</td></tr>
+          <tr><td>下载内容</td><td>目标用户拿到了实际文件。</td><td>复核行数与金额，比较新旧输入对应的结果。</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>逐行日志经 SSE 实时传递，浏览器只保留有限的尾部，历史回放不会重建所有日志行。刷新后看不到早期进度时，从原运行的工具结果继续查。只有日志、没有结果帧时，应检查执行器通信是否中断。</p>
+  </section>
+
   <section id="boundaries">
     <h2>边界</h2>
     <ul>
@@ -199,3 +379,18 @@ agent-executor --check
     </div>
   </section>
 </DocPageLayout>
+
+<style>
+  .overview summary { cursor: pointer; font-weight: 600; }
+  .overview :global(.diagram-scroll svg) { min-width: 1040px; }
+  .trace { display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px; margin: 24px 0; }
+  .trace a[href] { position: relative; border: 1px solid var(--line); border-radius: 10px; padding: 16px 10px; background: color-mix(in srgb, var(--green) 5%, transparent); text-decoration: none; }
+  .trace a:hover, .trace a:focus-visible { border-color: var(--green2); }
+  .trace span { display: block; margin-top: 6px; color: var(--muted); font-size: 14px; }
+  .trace a + a::before { content: '→'; position: absolute; left: -25px; top: calc(50% - 12px); width: 24px; text-align: center; line-height: 24px; }
+  #concept { container-type: inline-size; }
+  @container (max-width: 660px) {
+    .trace { grid-template-columns: 1fr; }
+    .trace a + a::before { content: '↓'; left: calc(50% - 12px); top: -25px; }
+  }
+</style>
