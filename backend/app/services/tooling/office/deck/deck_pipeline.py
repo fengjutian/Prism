@@ -30,6 +30,7 @@ from app.services.tooling.office.deck import (
     deck_design,
     deck_intelligence,
     deck_planner,
+    deck_professional,
     deck_review,
     deck_studio,
     deck_visuals,
@@ -64,9 +65,19 @@ def schema_for(name, schema):
         props["slides"]["items"]["properties"]["notes"] = {"type": "string", "maxLength": 4000}
         if name == "ppt.create_deck":
             props.update(deck_studio.OPTIONS)
+            presentation_options = {
+                "polish": {"type": "boolean"},
+                "transition": deck_catalog.choices("none", "fade", "wipe", "push"),
+                "build": deck_catalog.choices("none", "auto", "appear"),
+            }
+            props.update(presentation_options)
+            props["template_artifact_id"] = deck_studio.ASSET
+            props["template_logo_sha256"] = {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
             props["reference_text"] = deck_catalog.string(30000)
             props["theme"] = deck_catalog.THEME
             props["slides"]["items"]["properties"].update(
+                **presentation_options,
+                template_page=_PAGE,
                 design={"type": "string", "enum": ["auto", *deck_composition.DESIGNS]},
                 blocks=deck_composition.BLOCKS,
                 elements=deck_studio.ELEMENTS,
@@ -297,8 +308,10 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
 def structured_slides(args):
     if "visual_plan" in args:
         return args
-    prepared = deck_studio.paginate(_upgrade_outline(args), adaptive=True)
-    return deck_planner.plan({**prepared, "auto_split": False})
+    prepared = deck_studio.paginate(_upgrade_outline(deck_professional.edit_copy(args)), adaptive=True)
+    result = deck_planner.plan({**prepared, "auto_split": False})
+    result["visual_plan"]["polished_input_pages"] = prepared.get("polished_pages", [])
+    return result
 
 
 def _upgrade_outline(args):
@@ -331,7 +344,11 @@ def run(name, args, read):
             args = deck_studio.paginate(structured_slides(args))
         _, body = local_office.ppt("create", args, None)
         deck = Presentation(local_office._source(body))
+        template = None
         if name == "ppt.create_deck":
+            if "template" in args:
+                template = deck_actions._deck(deck_actions._file(args["template"], read, "pptx"))
+                args = deck_professional.deck_theme(deck, template, args)
             _style(deck, args.get("theme", "business"))
         for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
             if name == "ppt.create_deck" and "elements" in spec:
@@ -364,6 +381,9 @@ def run(name, args, read):
                 slide.notes_slide.notes_text_frame.text = spec["notes"]
         if name == "ppt.create_deck":
             deck_canvas.apply_brand(deck, args, read)
+            if template is not None:
+                deck_professional.apply_template(deck, template, args)
+            deck_professional.animate_deck(deck, args)
         return local_office._save(deck, "pptx")
     if Path(args["path"]).suffix.lower() != ".pptx":
         raise ValueError

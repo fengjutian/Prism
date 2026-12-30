@@ -199,10 +199,76 @@ def new_slide(deck, args):
     return slide
 
 
+def architecture(deck, slide, args, bounds):
+    layers = args["layers"]
+    left, top, width, height = bounds
+    bg, ink, accent = palette(args)
+    nodes = {}
+    if not 2 <= len(layers) <= 5:
+        raise ValueError
+    pitch = height / len(layers)
+    for row, labels in enumerate(layers):
+        if not 1 <= len(labels) <= 5:
+            raise ValueError
+        slot = width / len(labels)
+        for col, label in enumerate(labels):
+            if label in nodes or not label.strip():
+                raise ValueError
+            w = min(slot * 0.92, width * 0.76)
+            box = (left + (col + 0.5) * slot - w / 2, top + (row + 0.12) * pitch, w, 0.64 * pitch)
+            node = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, *rect(deck, box))
+            nodes[label] = (row, node)
+            node.fill.solid()
+            node.fill.fore_color.rgb = accent if row == 0 else ink
+            node.line.fill.background()
+            node.text = label
+            frame = node.text_frame
+            frame.word_wrap = True
+            frame.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+            frame.vertical_anchor = MSO_ANCHOR.MIDDLE
+            frame.margin_left = frame.margin_right = Pt(4)
+            for p in frame.paragraphs:
+                p.font.name = args.get("font", "Microsoft YaHei")
+                p.font.color.rgb = bg
+                p.font.size = Pt(19 if len(labels) < 4 else 16)
+                p.alignment = PP_ALIGN.CENTER
+    links = args.get("links")
+    if links is None:
+        links = [
+            {"source": s, "target": t}
+            for upper, lower in zip(layers, layers[1:], strict=False)
+            for s, t in (
+                zip(upper, lower, strict=True)
+                if len(upper) == len(lower)
+                else ((s, t) for s in upper for t in lower)
+            )
+        ]
+    seen = set()
+    for link in links:
+        key = link["source"], link["target"]
+        if key in seen or any(k not in nodes for k in key):
+            raise ValueError
+        seen.add(key)
+        (a, src), (b, dst) = (nodes[k] for k in key)
+        if b != a + 1:
+            raise ValueError
+        edge = slide.shapes.add_connector(MSO_CONNECTOR.STRAIGHT, 0, 0, 1, 1)
+        edge.begin_connect(src, 2)
+        edge.end_connect(dst, 0)
+        edge.line.color.rgb = accent
+        edge.line.width = Pt(1.6)
+        arrow = OxmlElement("a:tailEnd")
+        arrow.set("type", "triangle")
+        edge._element.spPr.get_or_add_ln().append(arrow)
+
+
 def diagram(deck, args, *, slide=None, bounds=None):
     if slide is None:
         slide = new_slide(deck, args)
     bg, ink, accent = palette(args)
+    if args["kind"] == "architecture" and "layers" in args:
+        architecture(deck, slide, args, bounds or (0.055, 0.22, 0.89, 0.68))
+        return
     items = args["items"]
     count = len(items)
     kind = args["kind"]

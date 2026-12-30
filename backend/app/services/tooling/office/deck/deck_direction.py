@@ -73,6 +73,22 @@ def assign_assets(args):
 
 def native_visual(slide):
     lines = [s.strip() for s in slide["text"].splitlines() if s.strip()]
+    if re.search(r"架构|architecture", slide["title"], re.I):
+        paths = [re.split(r"\s*(?:->|→)\s*", line) for line in lines]
+        if all(2 <= len(path) <= 5 for path in paths):
+            levels = {}
+            edges = {}
+            for path in paths:
+                for i, label in enumerate(path):
+                    if not label or len(label) > 48 or levels.setdefault(label, i) != i:
+                        return None
+                for source, target in zip(path, path[1:], strict=False):
+                    edges[source, target] = {"source": source, "target": target}
+            layers = [
+                [key for key, value in levels.items() if value == i] for i in range(max(levels.values()) + 1)
+            ]
+            if max(map(len, layers)) <= 5 and len(edges) <= 36:
+                return {"kind": "architecture", "layers": layers, "links": list(edges.values())}
     if not 2 <= len(lines) <= 24:
         return None
     chart = deck_intelligence.chart_from_lines(lines, slide["title"])

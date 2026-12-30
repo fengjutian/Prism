@@ -116,6 +116,10 @@ def resolve_documents(db, name, args, fields=("paths",)):
         normalized[key] = [resolve(v, explicit) for v in value] if plural else resolve(value, explicit)
 
     if name == "ppt.create_deck" and "slides" in args:
+        if "template_artifact_id" in normalized:
+            normalized["template"] = resolve(normalized.pop("template_artifact_id"), True)
+            if not normalized["template"].lower().endswith(".pptx"):
+                raise InvalidArtifact(args["template_artifact_id"])
         normalized["slides"] = deepcopy(args["slides"])
         brand = normalized["brand"] = deepcopy(args.get("brand", {}))
         if "logo_artifact_id" in brand:

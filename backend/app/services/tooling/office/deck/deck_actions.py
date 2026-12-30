@@ -11,8 +11,6 @@ import pymupdf
 from openpyxl import load_workbook
 from PIL import Image, ImageDraw
 from pptx import Presentation
-from pptx.chart.data import CategoryChartData
-from pptx.enum.chart import XL_CHART_TYPE
 from pptx.enum.shapes import MSO_SHAPE_TYPE
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.deck import slide_design
@@ -171,35 +169,38 @@ def _excel(args, read):
         title = args.get("title", sheet.title)
     finally:
         book.close()
-    chart = CategoryChartData()
+    series = []
     if any(r[0] is None for r in rows) or any(v is None for v in header[1:]):
         raise ValueError
-    chart.categories = [str(row[0])[:120] for row in rows]
+    categories = [str(row[0])[:120] for row in rows]
     for j, label in enumerate(header[1:], 1):
         values = [r[j] for r in rows]
         if any(type(x) not in (int, float) or not math.isfinite(x) for x in values):
             raise ValueError
-        chart.add_series(str(label)[:120], values)
+        series.append({"name": str(label)[:120], "values": values})
     kind = args.get("kind", "auto")
     if kind == "auto":
         kind = "line" if isinstance(rows[0][0], date) else "bar" if len(rows) > 6 else "column"
-    if kind == "pie" and (len(header) != 2 or min(values) < 0 or not sum(values)):
-        raise ValueError
-    chart_type = {
-        "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
-        "bar": XL_CHART_TYPE.BAR_CLUSTERED,
-        "line": XL_CHART_TYPE.LINE_MARKERS,
-        "pie": XL_CHART_TYPE.PIE,
-    }[kind]
+    if kind == "bubble":
+        if len(series) != 2:
+            raise ValueError
+        series[0]["sizes"] = series.pop()["values"]
     if "baseline" in args:
         deck = _deck(_file(args["baseline"], read, "pptx"))
     else:
         deck = Presentation()
         deck.slide_width = 12192000
     slide = design.new_slide(deck, {**args, "title": title})
-    native = slide.shapes.add_chart(chart_type, *design.rect(deck, (0.07, 0.22, 0.86, 0.70)), chart).chart
-    native.has_legend = len(header) > 2 or kind == "pie"
-    native.font.color.rgb = design.palette(args)[1]
+    deck_visuals._chart(
+        deck,
+        slide,
+        {"kind": kind, "categories": categories, "series": series},
+        args.get("theme", "business"),
+        brand=args,
+        box=(0.07, 0.22, 0.86, 0.70),
+    )
+    if kind != "waterfall":
+        slide.shapes[-1].chart.has_legend = len(series) > 1 or kind in ("pie", "doughnut")
     return local_office._save(deck, "pptx")
 
 

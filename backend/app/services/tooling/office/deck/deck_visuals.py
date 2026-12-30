@@ -1,21 +1,21 @@
 """Inline visual elements for the existing create_deck pipeline."""
 
 import io
-import math
 import re
 from pathlib import Path
 
 from PIL import Image, ImageOps
-from pptx.chart.data import CategoryChartData
 from pptx.enum.chart import XL_CHART_TYPE, XL_LEGEND_POSITION
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Pt
 
+from app.services.tooling.office.deck import deck_charts
 from app.services.tooling.office.deck import deck_design as design
 from app.services.tooling.office.deck.deck_catalog import choices, string
 
 CHARTS = {
+    **deck_charts.KINDS,
     "bar": XL_CHART_TYPE.BAR_CLUSTERED,
     "column": XL_CHART_TYPE.COLUMN_CLUSTERED,
     "line": XL_CHART_TYPE.LINE_MARKERS,
@@ -47,7 +47,7 @@ VISUAL = {
         _object(["kind", "items"], kind=choices(*DIAGRAMS), items=_list(string(80), 2, 8)),
         _object(
             ["kind", "categories", "series"],
-            kind=choices("auto", *CHARTS),
+            kind=choices("auto", *(k for k in CHARTS if k not in ("scatter", "bubble"))),
             categories=_list(string(80), 2, 24),
             series=_list(
                 _object(["name", "values"], name=string(60), values=_list({"type": "number"}, 2, 24)), 1, 5
@@ -64,6 +64,33 @@ VISUAL = {
             )
             for field in ("picture", "picture_artifact_id", "asset")
         ],
+        *[
+            _object(
+                ["kind", "categories", "series"],
+                kind=choices(kind),
+                categories=_list({"type": "number"}, 2, 100),
+                series=_list(
+                    _object(
+                        ["name", "values", *extra],
+                        name=string(60),
+                        values=_list({"type": "number"}, 2, 100),
+                        **extra,
+                    ),
+                    1,
+                    5,
+                ),
+            )
+            for kind, extra in (
+                ("scatter", {}),
+                ("bubble", {"sizes": _list({"type": "number", "exclusiveMinimum": 0}, 2, 100)}),
+            )
+        ],
+        _object(
+            ["kind", "layers"],
+            kind=choices("architecture"),
+            layers=_list(_list(string(48), 1, 5), 2, 5),
+            links=_list(_object(["source", "target"], source=string(48), target=string(48)), 1, 36),
+        ),
     ]
 }
 
@@ -79,17 +106,7 @@ def _chart(deck, slide, visual, theme, *, brand=None, box=(0.075, 0.25, 0.85, 0.
     kind = visual["kind"]
     if kind == "auto":
         kind = chart_kind(categories)
-    data = CategoryChartData()
-    data.categories = categories
-    if kind == "pie" and (len(visual["series"]) != 1 or len(categories) > 8):
-        raise ValueError
-    for series in visual["series"]:
-        values = series["values"]
-        if len(values) != len(categories) or not all(math.isfinite(v) for v in values):
-            raise ValueError
-        if kind == "pie" and (min(values) < 0 or not any(values)):
-            raise ValueError
-        data.add_series(series["name"], values)
+    data = deck_charts.chart_data(kind, categories, visual["series"])
     chart = slide.shapes.add_chart(CHARTS[kind], *design.rect(deck, box), data).chart
     _, ink, accent = design.palette({"theme": theme, **(brand or {})})
     chart.font.color.rgb = ink
@@ -98,13 +115,7 @@ def _chart(deck, slide, visual, theme, *, brand=None, box=(0.075, 0.25, 0.85, 0.
     chart.has_legend = True
     chart.legend.position = XL_LEGEND_POSITION.BOTTOM
     chart.legend.include_in_layout = False
-    if kind != "pie":
-        for series, color in zip(chart.series, [accent, ink], strict=False):
-            if kind == "line":
-                series.format.line.color.rgb = color
-            else:
-                series.format.fill.solid()
-                series.format.fill.fore_color.rgb = color
+    deck_charts.render_chart(chart, kind, accent, ink)
 
 
 def _picture(deck, slide, visual, read, spec, ink):

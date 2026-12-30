@@ -130,7 +130,21 @@ def configure(name, schema):
             sheet=string(),
             title=string(),
             baseline=string(512),
-            kind=choices("auto", "column", "bar", "pie", "line"),
+            kind=choices(
+                "auto",
+                "column",
+                "bar",
+                "pie",
+                "line",
+                "area",
+                "stacked",
+                "combo",
+                "waterfall",
+                "radar",
+                "doughnut",
+                "bubble",
+                "scatter",
+            ),
         )
     if name == "ppt.compare":
         props["paths"] = {**props["paths"], "minItems": 2, "maxItems": 2}
