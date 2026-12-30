@@ -13,7 +13,7 @@ from pptx.enum.text import MSO_AUTO_SIZE
 from pptx.util import Pt
 
 from app.services.tooling.office.deck import deck_design as design
-from app.services.tooling.office.deck import deck_visuals
+from app.services.tooling.office.deck import deck_optics, deck_visuals
 
 ALIASES = {
     "文档": "file",
@@ -86,11 +86,8 @@ def _place(slide, bounds, data, ratio, cover=False):
         x, y, w, h = x + (w - iw) // 2, y + (h - ih) // 2, iw, ih
     pic = slide.shapes.add_picture(io.BytesIO(data), x, y, w, h)
     if cover:
-        factor = ratio * h / w
-        if factor > 1:
-            pic.crop_left = pic.crop_right = (1 - 1 / factor) / 2
-        else:
-            pic.crop_top = pic.crop_bottom = (1 - factor) / 2
+        with Image.open(io.BytesIO(data)) as image:
+            deck_optics.crop(pic, image, w / h)
 
 
 def canvas(deck, slide, spec, args, read):

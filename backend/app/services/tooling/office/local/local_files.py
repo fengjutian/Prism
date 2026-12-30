@@ -37,6 +37,8 @@ from app.services.tooling.office.deck import (
     deck_canvas,
     deck_delivery,
     deck_direction,
+    deck_library,
+    deck_optics,
     deck_pipeline,
     deck_studio,
 )
@@ -126,6 +128,9 @@ async def execute(db, invocation_id, run_id, name, args, grant):
                 ]
             }
         if name in {"ppt.design_memory", "ppt.save_design"}:
+            if name == "ppt.design_memory" and args.get("image_query"):
+                matches = deck_library.rank(deck_library.catalog(db), args["image_query"])
+                return {"images": [meta for meta, _ in matches[:12]]}
             return deck_advisor.profile(db, args, write=name == "ppt.save_design")
         if name in {"ppt.plan", "ppt.storyboard", "ppt.create_deck"}:
             args = deck_advisor.personal_settings(db, args)
@@ -136,8 +141,13 @@ async def execute(db, invocation_id, run_id, name, args, grant):
         )
         if name == "ppt.content_reduce":
             return await deck_advisor.summarize(route, args)
+        selections = []
         if name == "ppt.create_deck":
             args = deck_direction.assign_assets(args)
+            if args.get("use_library"):
+                args, selections = await asyncio.to_thread(
+                    deck_library.select_assets, args, deck_library.catalog(db)
+                )
         fields = local_catalog.TOOLS[name][1].split()
         args, sources = document_inputs.resolve_documents(db, name, args, fields)
         automatic = name == "ppt.create_deck" and "variants" not in args and not args.get("independent")
@@ -200,6 +210,12 @@ async def execute(db, invocation_id, run_id, name, args, grant):
                 metadata.append({"review_status": "renderer_unavailable"})
             if name == "ppt.create_deck":
                 metadata[0].setdefault("visual_plan", args["visual_plan"])
+                if args.get("use_library"):
+                    metadata[0]["library_selections"] = selections
+                if "picture_audit" not in metadata[0] and "rendered_pages" not in metadata[0]:
+                    pictures = await asyncio.to_thread(lambda: deck_optics.audit(Presentation(BytesIO(body))))
+                    if pictures:
+                        metadata[0]["picture_audit"] = pictures
             if args.get("independent") and not route:
                 metadata[0]["visual_status"] = "model_unavailable"
             if name == "ppt.regenerate_slide":

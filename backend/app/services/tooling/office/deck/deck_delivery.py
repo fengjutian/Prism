@@ -117,6 +117,8 @@ def gate(report, count, *, require_visual=False):
     technical = report.get("technical_passed", report.get("passed", False))
     pending = {p["page"] for p in pages if p["score"] < PASS_SCORE or p.get("content_issues")}
     pending.update(set(range(1, count + 1)) - {p["page"] for p in pages})
+    pending.update(item["page"] for item in report.get("picture_audit", [])
+                   if {"blank", "distortion"}.intersection(item["issues"]))
     if require_visual:
         pending.update(report.get("needs_vision", []))
     score = deck_intelligence.score_deck(report) if complete else 0

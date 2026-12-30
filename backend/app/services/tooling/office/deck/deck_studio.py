@@ -87,6 +87,7 @@ ELEMENTS = {
     },
 }
 OPTIONS = {
+    "use_library": {"type": "boolean"},
     "directions": {"type": "integer", "minimum": 1, "maximum": 3},
     "preserve_layout": {"type": "boolean"},
     "auto_split": {"type": "boolean"},
@@ -181,6 +182,8 @@ def normalize_diagrams(args):
 def contract(name, schema):
     result = deepcopy(schema)
     props = result["properties"]
+    if name == "ppt.design_memory":
+        props["image_query"] = deck_catalog.string(160)
     if name == "ppt.icon_library":
         props.update(
             query=deck_catalog.string(80),

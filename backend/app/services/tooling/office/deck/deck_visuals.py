@@ -10,7 +10,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, MSO_AUTO_SIZE, PP_ALIGN
 from pptx.util import Pt
 
-from app.services.tooling.office.deck import deck_charts, deck_standards
+from app.services.tooling.office.deck import deck_charts, deck_optics, deck_standards
 from app.services.tooling.office.deck import deck_design as design
 from app.services.tooling.office.deck.deck_catalog import choices, string
 
@@ -185,11 +185,7 @@ def _picture(deck, slide, visual, read, spec, ink):
     image.save(stream, format="PNG")
     pic = slide.shapes.add_picture(stream, x, y, w, h)
     if cover_fit:
-        ratio = (image.width / image.height) / (w / h)
-        if ratio > 1:
-            pic.crop_left = pic.crop_right = (1 - 1 / ratio) / 2
-        else:
-            pic.crop_top = pic.crop_bottom = (1 - ratio) / 2
+        deck_optics.crop(pic, image, w / h)
 
 
 def visual_slide(deck, slide, spec, theme, read, brand=None):

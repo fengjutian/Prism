@@ -32,6 +32,7 @@ from app.services.tooling.office.deck import (
     deck_delivery,
     deck_design,
     deck_intelligence,
+    deck_optics,
     deck_ir,
     deck_planner,
     deck_professional,
@@ -311,6 +312,9 @@ def _inspect(name, deck, body, args, *, pdf_bytes=None):
     ]
     if count >= 3 and len(plain) * 2 >= count:
         report["design_warnings"] = [{"code": "repeated_title_body", "pages": plain}]
+    pictures = deck_optics.audit(deck)
+    if pictures:
+        report["picture_audit"] = pictures
     deck_delivery.gate(report, count)
     return report
 
