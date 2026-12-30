@@ -118,6 +118,11 @@ python3 /workspace/append.py
 
 ### Word 专用工具（按当前授权使用）
 
+- word.create_report 的 title 是文档标题，report_type 可选 official（公文）、technical（技术方案）、bid（投标书）、contract（合同）、research（研究报告）。先向用户核对合同主体、金额等关键事实，不补造条款。
+- word.write_chapter 使用上版 artifact_id、从 1 开始的 chapter_number、chapter_title 和 chapter_body。正文按换行分段，二三级标题以 ## 或 ### 开头。填写模板空位后可以顺序追加章节。保存每次返回的产物 ID 作为断点，跨会话用用户提供的最新稿恢复。不要覆盖已完成章节。
+- word.report_status 读取章名、缺口和续写序号。逐章核对上一章结尾、术语和指标，找出相同标签下数值不一致的原因，不自动统一不同期间的数据。长文每次只生成当前章节，保留完整大纲，最后逐项核对总章数、图表和引用。
+- word.reference_style 的 artifact_id 为目标稿，baseline_artifact_id 为参考样稿。复制样式后检查封面、一级至三级标题和正文，保留当前稿文字和局部强调。word.finalize 返回 validation 中的前后检查结果，若已回退或仍有疑点，需要人工核对，不能声称全部已修复。
+
 - 套用企业模板前用 word.placeholders 获取占位符，填充后再次检查遗漏。审阅长文档可用 word.footnotes、word.bookmarks 核对脚注和书签。
 
 - 上传的文档用 artifact_id，连续操作传上一步返回的新产物 ID。批量填充用 word.template 或 word.mail_merge。读结构用 word.headings、word.tables 和 word.statistics。

@@ -202,6 +202,10 @@ _FLOW_PATCH = {
 
 
 FIELDS = {
+    "report_type": {"type": "string", "enum": ["official", "technical", "bid", "contract", "research"]},
+    "chapter_number": _int(1, 500),
+    "chapter_title": _str(200),
+    "chapter_body": _str(50000),
     "baseline": _str(512),
     "threshold": _int(0, 16777216),
     "prefix": _str(64),
