@@ -1,0 +1,53 @@
+#!/bin/sh
+# 提交前本地门禁。
+#
+# 为什么存在：AGENTS.md 的 "Pre-commit gates" 写了"提交前必跑
+# scripts/check_all.py --fast"，但那只是文字约定。这个仓库的 CI 从
+# 2026-12-02 到 2026-12-30 连续 400 次全红都没人拦下——因为没人本地跑门禁。
+# 文字约定不会拦住任何人，hook 才会。
+#
+# 启用（每个 clone 一次）：
+#     git config core.hooksPath .githooks
+#
+# 逃生阀（确有正当理由时）：
+#     SKIP_CHECK_ALL=1 git commit -m "..."
+#
+# 这个 hook 只做检查，不做任何自动修改——自动改会污染暂存区，
+# 让"我改了什么"变得不可知。
+set -e
+
+if [ -n "$SKIP_CHECK_ALL" ]; then
+	echo "[pre-commit] SKIP_CHECK_ALL 已设置，跳过本地门禁。"
+	exit 0
+fi
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+# 没有暂存改动就没什么可拦的（--amend 到空提交等场景）。
+if git diff --cached --quiet; then
+	echo "[pre-commit] 暂存区为空，跳过本地门禁。"
+	exit 0
+fi
+
+# 解释器优先用 backend/.venv：CI 装的就是它，版本一致门禁才准。
+if [ -x "backend/.venv/Scripts/python.exe" ]; then
+	python_bin="backend/.venv/Scripts/python.exe"
+elif [ -x "backend/.venv/bin/python" ]; then
+	python_bin="backend/.venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+	python_bin="python3"
+else
+	python_bin="python"
+fi
+
+echo "[pre-commit] 跑本地门禁：scripts/check_all.py --fast"
+if ! "$python_bin" scripts/check_all.py --fast; then
+	echo ""
+	echo "[pre-commit] 本地门禁没过，提交被拦下。"
+	echo "[pre-commit] 修好再提交。确有正当理由要绕过：SKIP_CHECK_ALL=1 git commit -m \"...\""
+	exit 1
+fi
+
+echo "[pre-commit] 本地门禁通过。"
+exit 0

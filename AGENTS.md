@@ -67,6 +67,7 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 ## Pre-commit gates
 
 - **MUST run `python scripts/check_all.py --fast` from the repository root before every commit** and fix everything it reports. The gate is red or green locally; CI is not the place to find out.
+- **The repository ships a git hook that enforces this.** Enable it once per clone with `git config core.hooksPath .githooks`; `.githooks/pre-commit` runs `scripts/check_all.py --fast` and blocks the commit when it fails. `SKIP_CHECK_ALL=1 git commit -m "..."` is the only escape hatch, and it must be used deliberately. A written rule nobody can trip over is not a gate — the `ci` workflow failed 400 times in a row while this rule was already in this file.
 - Run the full `python scripts/check_all.py` when the change touches `backend/app`, the frontend API contract, or the documentation inventory.
 - **Never let one failing gate hide the others.** From 2026-12-02 to 2026-12-30 the `ci` workflow failed 400 times in a row while its `Test` step never ran even once: the first failing gate short-circuited every later step, so the repository looked broken without a single failing test. Each gate must report its own verdict.
 - The backend gate is `pytest --cov=app --cov-report=term-missing:skip-covered --cov-fail-under=85` from `backend/`. The coverage floor is 85 and it may only rise.
