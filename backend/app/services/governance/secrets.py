@@ -257,7 +257,9 @@ def _substitute(text: str, resolver) -> tuple[str, list[str]]:
     return PLACEHOLDER.sub(replace, text), used
 
 
-def resolve_arguments(db: Session, agent: Agent, arguments: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
+def resolve_arguments(
+    db: Session, agent: Agent, arguments: dict[str, Any], *, max_depth: int = MAX_DEPTH
+) -> tuple[dict[str, Any], list[str]]:
     """把参数里的占位符换成明文，返回 (新参数, 用到的 secret 名)。
 
     失败一律抛 `secret_forbidden`：不区分「名称不存在」与「未授权」，
@@ -288,7 +290,7 @@ def resolve_arguments(db: Session, agent: Agent, arguments: dict[str, Any]) -> t
         return value
 
     def walk(value: Any, depth: int = 0) -> Any:
-        if depth > MAX_DEPTH:
+        if depth > max_depth:
             raise AppError(
                 ErrorCode.VALIDATION_ERROR,
                 "工具参数嵌套过深，无法解析 secret 占位符",

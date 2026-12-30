@@ -748,6 +748,7 @@
   "模型迟迟没有响应。已自动重试一次，仍未收到回复，请稍后再试或切换模型。": "The model has not responded. Retried once automatically and still received no reply; try again later or switch models.",
   "模型响应超时，请手动继续": "Model response timed out; continue manually.",
   "模型服务返回了无法解析的响应": "The model service returned an unparsable response",
+  "模型将工具调用写入了正文，该调用未执行。请重新请求。": "The model wrote a tool call into its response text. That call did not run. Please retry.",
   "模型服务返回错误状态 {response.status_code}": "Model service returned error status {response.status_code}",
   "模型未配置：请设置 MODEL_API_KEY，或配置本地 Ollama 模型": "The model is not configured: please set MODEL_API_KEY, or configure a local Ollama model",
   "不支持的 MODEL_PROVIDER，请配置 openai_compatible 或 ollama": "Unsupported MODEL_PROVIDER. Set it to openai_compatible or ollama.",

@@ -770,7 +770,11 @@ class ToolGateway:
             agent = self._db.get(Agent, agent_id)
             if agent is not None:
                 try:
-                    arguments, used_secrets = resolve_secret_arguments(self._db, agent, arguments)
+                    if tool_name == "ppt.create_deck" and tool.execution_type == "builtin":
+                        # slides[i].elements[j].visual.series[k].values[n] has nine edges.
+                        arguments, used_secrets = resolve_secret_arguments(self._db, agent, arguments, max_depth=9)
+                    else:
+                        arguments, used_secrets = resolve_secret_arguments(self._db, agent, arguments)
                     if tool_name == MOVE_TOOL_NAME and used_secrets:
                         raise AppError(ErrorCode.POLICY_DENIED, "工具调用超出任务授权范围", status_code=403)
                 except AppError as exc:

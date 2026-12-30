@@ -327,6 +327,18 @@ class MockProvider(ModelProvider):
         yield StreamDone(reply=ModelReply(text=text))
 
 
+_MINIMAX_TOOL_MARKER = "]<]minimax[>[<tool_call>"
+
+
+def _check_tool_markup(text: str) -> None:
+    if _MINIMAX_TOOL_MARKER in text:
+        raise AppError(
+            ErrorCode.MODEL_PROVIDER_ERROR,
+            "模型将工具调用写入了正文，该调用未执行。请重新请求。",
+            status_code=502,
+        )
+
+
 class OpenAICompatibleProvider(ModelProvider):
     def __init__(
         self,
@@ -500,6 +512,7 @@ class OpenAICompatibleProvider(ModelProvider):
         self, response: httpx.Response, *, upstream_to_canonical: dict[str, str]
     ) -> AsyncIterator[StreamEvent]:
         text_parts: list[str] = []
+        pending = ""
         calls: dict[int, dict[str, str]] = {}
         finish_reason = ""
         usage: dict[str, Any] | None = None
@@ -537,8 +550,18 @@ class OpenAICompatibleProvider(ModelProvider):
 
             content = delta.get("content")
             if content:
-                text_parts.append(content)
-                yield TextDelta(text=content)
+                content = pending + content
+                _check_tool_markup(content)
+                # Hold a possible marker prefix across SSE chunk boundaries.
+                pending = ""
+                for size in range(min(len(content), len(_MINIMAX_TOOL_MARKER) - 1), 0, -1):
+                    if content.endswith(_MINIMAX_TOOL_MARKER[:size]):
+                        pending = content[-size:]
+                        content = content[:-size]
+                        break
+                if content:
+                    text_parts.append(content)
+                    yield TextDelta(text=content)
 
             for item in delta.get("tool_calls") or []:
                 index = int(item.get("index", 0))
@@ -552,6 +575,9 @@ class OpenAICompatibleProvider(ModelProvider):
                 if function.get("arguments"):
                     slot["arguments"] += function["arguments"]
 
+        if pending:
+            text_parts.append(pending)
+            yield TextDelta(text=pending)
         text = "".join(text_parts)
         tool_calls: tuple[ToolCall, ...] = ()
         if calls:
@@ -592,6 +618,7 @@ class OpenAICompatibleProvider(ModelProvider):
             ) from exc
 
         text = message.get("content") or ""
+        _check_tool_markup(text)
         tool_calls = _tool_calls_from_raw(message.get("tool_calls") or [], upstream_to_canonical)
         if not text and not tool_calls:
             raise AppError(

@@ -1,5 +1,7 @@
 """PPT authoring contracts, extractive summaries and lossless pagination."""
 
+import json
+import math
 import re
 from copy import deepcopy
 
@@ -93,8 +95,18 @@ OPTIONS = {
 }
 
 
+def _chart_number(value):
+    if not isinstance(value, str) or len(value) > 64 or not re.fullmatch(r"-?[0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?", value):
+        return value
+    try:
+        number = json.loads(value)
+    except ValueError:
+        return value
+    return number if math.isfinite(number) else value
+
+
 def normalize_diagrams(args):
-    """Unwrap only the unambiguous XML-style array wrapper before schema validation."""
+    """Normalize model-serialized chart numbers and XML arrays before validation."""
     if not isinstance(args.get("slides"), list):
         return args
     result = deepcopy(args)
@@ -104,7 +116,15 @@ def normalize_diagrams(args):
         elements = slide.get("elements")
         for item in [slide, *(elements if isinstance(elements, list) else [])]:
             visual = item.get("visual") if isinstance(item, dict) else None
-            if not isinstance(visual, dict) or visual.get("kind") not in deck_visuals.DIAGRAMS:
+            if not isinstance(visual, dict) or not isinstance(visual.get("kind"), str):
+                continue
+            kind = visual["kind"]
+            if kind in deck_visuals.CHARTS or kind == "auto":
+                series = visual.get("series")
+                for entry in series if isinstance(series, list) else []:
+                    if isinstance(entry, dict) and isinstance(entry.get("values"), list):
+                        entry["values"] = [_chart_number(v) for v in entry["values"]]
+            if kind not in deck_visuals.DIAGRAMS:
                 continue
             items = visual.get("items")
             if isinstance(items, dict) and items.keys() == {"item"} and isinstance(items["item"], list):
