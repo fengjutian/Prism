@@ -5488,8 +5488,32 @@ export const english = new Map<string, string>([
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
   [
-    "请制作一份 6 页的可编辑 PPT，主题是《如何用 AI 提高团队办公效率》，面向第一次使用 AI 的同事，讲解时间约 5 分钟。按封面、常见痛点、会议纪要示例、周报示例、信息安全与人工复核、行动清单的顺序组织。示例使用虚构材料，不编造提效数据。采用简洁的 16:9 版式，附逐页讲稿，检查排版后交付 .pptx 文件。",
-    "Create an editable six-slide presentation titled “Using AI to improve team productivity” for colleagues new to AI. Allow five minutes. Include a cover, common challenges, meeting notes and weekly report examples, information security and human review, and an action checklist. Use fictional examples and avoid unsupported productivity figures. Use a clean 16:9 layout, add speaker notes on each slide, check the layout and deliver a .pptx file.",
+    "客服试点周五能上线吗？用一场项目例会，演示如何让 AI 整理纪要、写周报并识别风险。",
+    "Can the support pilot launch on Friday? Show how AI turns a project meeting into minutes, a weekly update and a risk review.",
+  ],
+  [
+    "封面。请制作 6 页可编辑 PPT《如何用 AI 提高团队办公效率》，给第一次使用 AI 的同事做 5 分钟培训。用虚构的「海桥零售」客服项目贯穿全稿，在封面标注“模拟案例”，用“周五能上线吗？”开场。",
+    "Cover. Create an editable six-slide presentation titled “Using AI to improve team productivity” for a five-minute session with first-time AI users. Follow the fictional Harbor Retail support project throughout. Label the cover “Simulation” and open with “Can we launch on Friday?”",
+  ],
+  [
+    "例会现场。周三 16:00，项目经理小林要在半小时内向主管汇报。群聊里说“周五先给 10 名客服试用”，测试表里却还有退款问题。展示这两条原始信息，让听众判断哪些是提议，哪些是事实。",
+    "The meeting. At 4 p.m. on Wednesday, project lead Lin has 30 minutes to brief the manager. Team chat suggests a Friday trial with 10 support agents, but the test log still lists refund issues. Show both inputs and ask which is a proposal and which is a fact.",
+  ],
+  [
+    "会议纪要。原始记录：“小周周四 12:00 前修复退款话术；小陈周四 17:00 前复测；是否试用等主管看完结果再定。”并排展示原话和 AI 整理的待办表，列出事项、负责人、截止时间和状态。附可复制的提示词，要求缺失信息写“待确认”。",
+    "Meeting minutes. The notes read “Zhou will correct the refund scripts by noon Thursday. Chen will retest by 5 p.m. Thursday. The manager will decide on the trial after reviewing the results.” Show the notes beside an AI-generated table of actions, owners, deadlines and status. Include a reusable prompt that marks missing details as unconfirmed.",
+  ],
+  [
+    "周报草稿。周三抽检 120 条回复，102 条通过，12 条退款规则错误，6 条遗漏转人工提示。用可编辑图表展示分布，算出通过率，并写一段可发给主管的周报，说明进度、风险和待决策事项。转人工提示由谁修复尚未确定，不能把计划写成已完成。",
+    "Weekly update. Wednesday’s review covered 120 replies. Of these, 102 passed, 12 gave incorrect refund rules and 6 omitted the human handoff prompt. Show the distribution in an editable chart and calculate the pass rate. Draft a short manager update covering progress, risks and decisions. The handoff fix has no confirmed owner. Keep planned work separate from completed work.",
+  ],
+  [
+    "人工复核。给出一条错误草稿“全部问题已解决，周五全面上线”，对照原始记录逐处纠正。演示用占位符替换客户姓名、手机号和订单号，再让 AI 处理。提醒听众发送前核对数字、时间和审批状态。",
+    "Human review. Show a flawed draft, “All issues are resolved. Full rollout starts Friday.” Correct each claim against the notes. Demonstrate replacing customer names, phone numbers and order IDs with placeholders before using AI. Check figures, deadlines and approval status before sending.",
+  ],
+  [
+    "行动清单。用三步收尾：整理脱敏材料、让 AI 生成初稿、由负责人核对后发送。回答开场问题，指出还缺哪些证据。全稿采用 16:9，每页附讲稿，合计约 300 秒。不要虚构复测结果或提效数据。逐页检查排版和数字后交付 .pptx 文件。",
+    "Action checklist. Close with three steps. Redact the source material, generate a draft with AI, then have the owner verify and send it. Answer the opening question and identify missing evidence. Use 16:9 slides with speaker notes totaling about 300 seconds. Do not invent retest results or productivity gains. Check the layout and figures on every slide before delivering the .pptx file.",
   ],
   ["打开任务：{0}（{1}）", "Open task: {0} ({1})"],
   ["暂无可用智能体。", "No agents available."],

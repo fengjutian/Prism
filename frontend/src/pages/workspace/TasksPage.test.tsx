@@ -68,10 +68,15 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
     expect(
       groups.map((group) => Array.from(group.querySelectorAll(".task-agent h3"), (h) => h.textContent)),
     ).toEqual([["生成一份 PPT", "绘制流程图"], ["做季度汇报"]]);
+    expect(groups[0].textContent).toContain("客服试点周五能上线吗");
     await act(async () =>
       container.querySelector<HTMLElement>('[aria-label="打开任务：生成一份 PPT（PPT 专家）"]')?.click(),
     );
+    const slides = Array.from(document.querySelectorAll(".task-prompt ol li"), (li) => li.textContent);
+    expect(slides).toHaveLength(6);
+    expect(slides[3]).toContain("周三抽检 120 条回复");
     await act(async () => document.querySelector<HTMLElement>('[aria-label="开始：生成一份 PPT"]')?.click());
+    expect(useChat.getState().pendingPrompt).toBe(slides.map((line, i) => `${i + 1}. ${line}`).join("\n"));
     expect(container.textContent).toBe("对话页");
     expect(useWorkspace.getState().activeAgentId).toBe("ppt");
     expect(useChat.getState()).toMatchObject({
