@@ -173,6 +173,8 @@ def publish(op, args, body):
                 issues.append("possible_header_footer_only")
             if any("\ufffd" in block[4] for block in text):
                 issues.append("replacement_character")
+            if any(re.search(r"(?m)^\s*(?:#{1,6}[ \t]+\S|\|?\s*:?-{3,}:?\s*\|\s*:?-{3,})", b[4]) for b in text):
+                issues.append("possible_markdown_residue")
             if any(
                 min(x, y, page.rect.width - r, page.rect.height - b) < 3
                 for x, y, r, b in [*(block[:4] for block in text), *images]

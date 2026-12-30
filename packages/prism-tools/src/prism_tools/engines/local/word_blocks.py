@@ -15,8 +15,7 @@ from docx.shared import Mm, Pt, RGBColor
 _INLINE = re.compile(r"(`[^`\n]+`|\*\*[^*\n]+\*\*|(?<!\*)\*[^*\s][^*\n]*\*(?!\*))")
 _BLOCK = re.compile(r"(#{1,6}|[-*+]|[0-9]{1,9}[.)]|>)[ \t]+(\S.*)")
 _NUMBER = re.compile(r"[+-]?[¥￥$€]?[\d,]+(?:\.\d+)?%?")
-_ALIGN = {"left": WD_ALIGN_PARAGRAPH.LEFT, "right": WD_ALIGN_PARAGRAPH.RIGHT,
-          "center": WD_ALIGN_PARAGRAPH.CENTER}
+_ALIGN = {"left": WD_ALIGN_PARAGRAPH.LEFT, "right": WD_ALIGN_PARAGRAPH.RIGHT, "center": WD_ALIGN_PARAGRAPH.CENTER}
 
 
 def _runs(p, text, *, header=False):
@@ -56,8 +55,16 @@ def _table_at(lines, index):
     rules = _cells(lines[index + 1])
     if not 2 <= len(header) == len(rules) <= 32 or not all(re.fullmatch(":?-{3,}:?", x) for x in rules):
         return None
-    align = ["center" if x.startswith(":") and x.endswith(":") else "right" if x.endswith(":")
-             else "left" if x.startswith(":") else None for x in rules]
+    align = [
+        "center"
+        if x.startswith(":") and x.endswith(":")
+        else "right"
+        if x.endswith(":")
+        else "left"
+        if x.startswith(":")
+        else None
+        for x in rules
+    ]
     rows = [header]
     end = index + 2
     while end < len(lines) and "|" in lines[end]:
@@ -71,12 +78,13 @@ def _table_at(lines, index):
 
 def add_table(doc, rows, align=None, *, header=True):
     count = max(len(row) for row in rows)
-    if not count or len(rows)*count > 10000:
+    if not count or len(rows) * count > 10000:
         raise ValueError
-    values = [[str(x) if x is not None else "" for x in row] + [""]*(count-len(row)) for row in rows]
+    values = [[str(x) if x is not None else "" for x in row] + [""] * (count - len(row)) for row in rows]
     section = doc.sections[-1]
     width = (section.page_width or Mm(210)) - sum(
-        margin if margin is not None else Mm(25) for margin in (section.left_margin, section.right_margin))
+        margin if margin is not None else Mm(25) for margin in (section.left_margin, section.right_margin)
+    )
     weights = []
     for j in range(count):
         longest = max(sum(2 if east_asian_width(c) in "WF" else 1 for c in row[j][:60]) for row in values)
@@ -91,14 +99,14 @@ def add_table(doc, rows, align=None, *, header=True):
     borders = OxmlElement("w:tblBorders")
     for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
         edge = OxmlElement("w:" + side)
-        for key, val in (("val","single"), ("sz","4"), ("color","D5DFE7")):
+        for key, val in (("val", "single"), ("sz", "4"), ("color", "D5DFE7")):
             edge.set(qn("w:" + key), val)
         borders.append(edge)
     table._tbl.tblPr.insert_element_before(borders, "w:tblLayout", "w:tblLook")
     for i, row in enumerate(table.rows):
         top = header and i == 0
         props = row._tr.get_or_add_trPr()
-        if max(map(len,values[i])) < 240:
+        if max(map(len, values[i])) < 240:
             props.append(OxmlElement("w:cantSplit"))
         if top:
             props.append(OxmlElement("w:tblHeader"))
@@ -113,11 +121,14 @@ def add_table(doc, rows, align=None, *, header=True):
             fmt = p.paragraph_format
             fmt.space_before = fmt.space_after = Pt(4)
             fmt.first_line_indent = Pt(0)
-            fmt.keep_with_next = top and len(rows)>1
+            fmt.keep_with_next = top and len(rows) > 1
             direction = align[j] if align else None
             p.alignment = _ALIGN[direction or ("right" if _NUMBER.fullmatch(value) else "left")]
             if align is None:
-                p.add_run(value)
+                run = p.add_run(value)
+                if top:
+                    run.bold = True
+                    run.font.color.rgb = RGBColor.from_string("FFFFFF")
             else:
                 _runs(p, value, header=top)
     return table
@@ -162,7 +173,7 @@ def write_blocks(doc, text, *, anchor=None):
             end = index
             while end < len(lines) and lines[end].strip() != "```":
                 end += 1
-            code = lines[index:end] if end < len(lines) else lines[index-1:]
+            code = lines[index:end] if end < len(lines) else lines[index - 1 :]
             index = end + 1
             run = p.add_run("\n".join(code))
             run.font.name = "Consolas"
@@ -194,6 +205,9 @@ def write_blocks(doc, text, *, anchor=None):
             continue
         if style:
             p.style = style
+        if marker.startswith("#"):
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.keep_together = True
         if numbering is not None:
             props = p._p.get_or_add_pPr().get_or_add_numPr()
             props.get_or_add_ilvl().val = 0
