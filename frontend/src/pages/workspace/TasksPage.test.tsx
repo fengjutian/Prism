@@ -48,7 +48,14 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
     skill_names: [],
     quick_prompts: [{title: "绘制流程图", prompt: "请绘制流程图："}],
   };
-  useWorkspace.setState({agents: [agent, visio], activeAgentId: null, dockAgentIds: []});
+  const word = {
+    ...agent,
+    id: "word",
+    name: "企业文档专家",
+    skill_names: ["document-authoring"],
+    quick_prompts: [{title: "写本周周报", prompt: "请写周报："}],
+  };
+  useWorkspace.setState({agents: [word, agent, visio], activeAgentId: null, dockAgentIds: []});
   vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
   try {
     await act(async () => {
@@ -67,7 +74,8 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
     expect(groups.map((group) => group.querySelector("h2")?.textContent)).toEqual(["精品任务", "推荐任务"]);
     expect(
       groups.map((group) => Array.from(group.querySelectorAll(".task-agent h3"), (h) => h.textContent)),
-    ).toEqual([["生成一份 PPT", "绘制流程图"], ["做季度汇报"]]);
+    ).toEqual([["生成一份 PPT", "绘制流程图", "生成一份 Word 文档"], ["写本周周报", "做季度汇报"]]);
+    expect(groups[0].textContent).toContain(".docx");
     expect(groups[0].textContent).toContain("客服试点周五能上线吗");
     await act(async () =>
       container.querySelector<HTMLElement>('[aria-label="打开任务：生成一份 PPT（PPT 专家）"]')?.click(),

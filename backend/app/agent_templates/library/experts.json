@@ -1028,6 +1028,7 @@
       "default_expert": true
     },
     "document-writer": {
+      "default_expert": true,
       "welcome_message": "我是你的企业文档专家。告诉我这份文档给谁看、他要做什么决定，我先给章节骨架，确认后分段写成 Word 文档。",
       "quick_prompts": [
         {

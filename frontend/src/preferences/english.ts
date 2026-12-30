@@ -5538,6 +5538,11 @@ export const english = new Map<string, string>([
   ["精品任务", "Featured tasks"],
   ["推荐任务", "Recommended tasks"],
   ["生成一份 PPT", "Create a PowerPoint deck"],
+  ["生成一份 Word 文档", "Create a Word document"],
+  [
+    "请为部门主管制作一页 Word 会议纪要。客服试点拟于周五开放给 10 人，须经主管批准。小周周四中午前修正退款规则，小陈当天下午复测。请区分已定事项和待决策事项，用表格列出负责人、任务和截止时间，交付可编辑的 .docx 文件。",
+    "Create one page of meeting minutes in Word for the department manager. A customer support pilot for 10 people is proposed for Friday, subject to manager approval. Zhou will correct the refund rules by noon on Thursday and Chen will retest that afternoon. Separate decisions from pending items, put owners, tasks and deadlines in a table, and deliver an editable .docx file.",
+  ],
   [
     "企业内部培训 · 20 页 · 30 分钟。客服试点周五能上线吗？带学员练习用 AI 整理纪要、写周报并核对事实。",
     "Internal training · 20 slides · 30 minutes. Can the support pilot launch Friday? Practice AI-assisted minutes, weekly updates and fact-checking.",

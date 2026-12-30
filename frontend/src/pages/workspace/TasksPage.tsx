@@ -298,6 +298,27 @@ export function TasksPage() {
     ({agent, task}) => task.title === "绘制流程图" && /visio/i.test(agent.name + task.prompt),
   );
   const featured = recommendations.filter((item) => item.id === deckId || item === flowchart);
+  const wordAgent =
+    agents.find((agent) =>
+      ["Word 文档专家", "Word 专家", "企业文档专家", "Enterprise Document Writer"].includes(agent.name),
+    ) ??
+    agents.find(
+      (agent) => agent.skill_names?.includes("document-authoring") && agent.skill_names.includes("office-documents"),
+    );
+  if (wordAgent) {
+    const word = {
+      id: `make-word:${wordAgent.id}`,
+      agent: wordAgent,
+      task: {
+        title: t("生成一份 Word 文档"),
+        prompt: t(
+          "请为部门主管制作一页 Word 会议纪要。客服试点拟于周五开放给 10 人，须经主管批准。小周周四中午前修正退款规则，小陈当天下午复测。请区分已定事项和待决策事项，用表格列出负责人、任务和截止时间，交付可编辑的 .docx 文件。",
+        ),
+      },
+    };
+    recommendations.push(word);
+    featured.push(word);
+  }
   const remaining = recommendations.filter((item) => !featured.includes(item));
   const duplicateAgentNames = duplicateNames(agents);
   const agentLabel = (agent: Agent) =>
