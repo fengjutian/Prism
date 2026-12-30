@@ -5591,6 +5591,12 @@ export const english = new Map<string, string>([
   ["生成一份 PPT", "Create a PowerPoint deck"],
   ["生成一份 Word 文档", "Create a Word document"],
   [
+    "制作会议纪要、技术方案和研究报告，交付可编辑的 Word 文件。",
+    "Create editable Word files for minutes, technical proposals and research reports.",
+  ],
+  ["点击添加默认专家「Word 专家」", "Add the default Word expert"],
+  ["添加 Word 专家并打开任务", "Add the Word expert and open the task"],
+  [
     "请为部门主管制作一页 Word 会议纪要。客服试点拟于周五开放给 10 人，须经主管批准。小周周四中午前修正退款规则，小陈当天下午复测。请区分已定事项和待决策事项，用表格列出负责人、任务和截止时间，交付可编辑的 .docx 文件。",
     "Create one page of meeting minutes in Word for the department manager. A customer support pilot for 10 people is proposed for Friday, subject to manager approval. Zhou will correct the refund rules by noon on Thursday and Chen will retest that afternoon. Separate decisions from pending items, put owners, tasks and deadlines in a table, and deliver an editable .docx file.",
   ],

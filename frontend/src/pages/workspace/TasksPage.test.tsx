@@ -51,7 +51,7 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
   const word = {
     ...agent,
     id: "word",
-    name: "企业文档专家",
+    name: "Word 专家",
     skill_names: ["document-authoring"],
     quick_prompts: [{title: "写本周周报", prompt: "请写周报："}],
   };
@@ -108,58 +108,76 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
   }
 });
 
-it("从 Word 模板中心选择研究报告并联合专家", async () => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  stubBrowserApis();
-  const container = document.createElement("div");
-  const root = createRoot(container);
-  const previous = useChat.getState();
-  const workspace = useWorkspace.getState();
-  const word: Agent = {
-    id: "word",
-    name: "企业文档专家",
-    description: null,
-    model: "test",
-    system_prompt: "",
-    supports_image_input: false,
-    created_at: "",
-    updated_at: "",
-    skill_names: ["document-authoring"],
-  };
-  useWorkspace.setState({agents: [word], activeAgentId: null, dockAgentIds: []});
-  vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
-  try {
-    await act(async () =>
-      root.render(
-        <PreferencesProvider>
-          <MemoryRouter initialEntries={["/tasks"]}>
-            <Routes>
-              <Route path="/tasks" element={<TasksPage />} />
-              <Route path="/chat" element={<div>对话页</div>} />
-            </Routes>
-          </MemoryRouter>
-        </PreferencesProvider>,
-      ),
-    );
-    await act(async () => container.querySelector<HTMLElement>(".task-agent .task-compact-hit")?.click());
-    for (const label of ["研究报告", "联合数据分析、Visio 和 PPT 专家", "开始任务"]) {
-      const button = Array.from(document.querySelectorAll("button")).find(
-        (el) => el.textContent?.trim() === label,
+it.each(["首次添加", "企业文档专家", "Word 专家"])(
+  "从 Word 模板中心选择研究报告并联合专家（%s）",
+  async (source) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    stubBrowserApis();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const previous = useChat.getState();
+    const workspace = useWorkspace.getState();
+    const word: Agent = {
+      id: "word",
+      name: source === "首次添加" ? "Word 专家" : source,
+      description: null,
+      model: "test",
+      system_prompt: "",
+      supports_image_input: false,
+      created_at: "",
+      updated_at: "",
+      skill_names: ["document-authoring"],
+    };
+    useWorkspace.setState({
+      agents: source === "首次添加" ? [] : [word],
+      activeAgentId: null,
+      dockAgentIds: [],
+      loading: false,
+    });
+    const createWord = vi
+      .spyOn(api, "instantiateAgentTemplate")
+      .mockResolvedValue({agent: word, truncated: false});
+    vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
+    try {
+      await act(async () =>
+        root.render(
+          <PreferencesProvider>
+            <MemoryRouter initialEntries={["/tasks"]}>
+              <Routes>
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/chat" element={<div>对话页</div>} />
+              </Routes>
+            </MemoryRouter>
+          </PreferencesProvider>,
+        ),
       );
-      expect(button).toBeTruthy();
-      await act(async () => button?.click());
+      await act(async () => container.querySelector<HTMLElement>(".task-agent .task-compact-hit")?.click());
+      if (source === "首次添加") {
+        expect(createWord).toHaveBeenCalledWith("document-writer", {locale: "zh", name: "Word 专家"});
+        expect(useWorkspace.getState().agents.map((item) => item.name)).toEqual(["Word 专家"]);
+      } else {
+        expect(createWord).not.toHaveBeenCalled();
+      }
+      expect(container.querySelectorAll(".task-word-install")).toHaveLength(0);
+      for (const label of ["研究报告", "联合数据分析、Visio 和 PPT 专家", "开始任务"]) {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (el) => el.textContent?.trim() === label,
+        );
+        expect(button).toBeTruthy();
+        await act(async () => button?.click());
+      }
+      expect(useChat.getState().pendingPrompt).toContain("research");
+      expect(useChat.getState().pendingPrompt).toContain("Visio 制图专家");
+      expect(useWorkspace.getState().activeAgentId).toBe("word");
+    } finally {
+      act(() => root.unmount());
+      useChat.setState(previous);
+      useWorkspace.setState(workspace);
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
     }
-    expect(useChat.getState().pendingPrompt).toContain("research");
-    expect(useChat.getState().pendingPrompt).toContain("Visio 制图专家");
-    expect(useWorkspace.getState().activeAgentId).toBe("word");
-  } finally {
-    act(() => root.unmount());
-    useChat.setState(previous);
-    useWorkspace.setState(workspace);
-    vi.restoreAllMocks();
-    vi.unstubAllGlobals();
-  }
-});
+  },
+);
 
 it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -228,7 +246,7 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
     });
     const templateCards = ".task-template:not(.task-agent)";
     expect(container.querySelectorAll(templateCards)).toHaveLength(3);
-    expect(container.querySelectorAll(".task-agent")).toHaveLength(3);
+    expect(container.querySelectorAll(".task-agent:not(.task-word-install)")).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
     expect(container.textContent).not.toContain("视频 0 秒");
@@ -329,7 +347,7 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
         </PreferencesProvider>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent");
+    const cards = container.querySelectorAll(".task-agent:not(.task-word-install)");
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("写作助手");
     expect(cards[0].querySelector("h3")?.textContent).toContain("写周报");
@@ -412,7 +430,7 @@ it("折叠配置相同的重复 Agent，并用短 ID 区分同名 Agent", async 
         </PreferencesProvider>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent");
+    const cards = container.querySelectorAll(".task-agent:not(.task-word-install)");
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("建筑师 · aaaaaa");
     expect(cards[1].textContent).toContain("建筑师 · cccccc");

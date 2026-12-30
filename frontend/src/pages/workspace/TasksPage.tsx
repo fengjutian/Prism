@@ -295,8 +295,9 @@ export function TasksPage() {
   );
   const featured = recommendations.filter((item) => item.id === deckId || item === flowchart);
   const wordAgent =
+    agents.find((agent) => agent.name === "Word 专家") ??
     agents.find((agent) =>
-      ["Word 文档专家", "Word 专家", "企业文档专家", "Enterprise Document Writer"].includes(agent.name),
+      ["Word 文档专家", "企业文档专家", "Enterprise Document Writer"].includes(agent.name),
     ) ??
     agents.find(
       (agent) =>
@@ -336,6 +337,24 @@ export function TasksPage() {
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
+  const [creatingWord, setCreatingWord] = useState(false);
+  const workspaceLoading = useWorkspace((state) => state.loading);
+  async function createWordExpert() {
+    if (creatingWord || workspaceLoading || wordAgent) return;
+    setCreatingWord(true);
+    try {
+      const {agent} = await api.instantiateAgentTemplate("document-writer", {
+        locale: "zh",
+        name: "Word 专家",
+      });
+      useWorkspace.getState().upsert(agent);
+      setSelection({kind: "agent", id: `make-word:${agent.id}`});
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setCreatingWord(false);
+    }
+  }
   const [templates, setTemplates] = useState<TaskTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -413,7 +432,7 @@ export function TasksPage() {
         {id: "featured-tasks-title", title: t("精品任务"), items: featured},
         {id: "agent-tasks-title", title: t("推荐任务"), items: remaining},
       ].map(({id: headingId, title, items}) =>
-        items.length ? (
+        items.length || headingId === "featured-tasks-title" ? (
           <section key={headingId} className="task-section" aria-labelledby={headingId}>
             <div className="task-section-head">
               <h2 id={headingId}>{title}</h2>
@@ -442,6 +461,19 @@ export function TasksPage() {
                   />
                 );
               })}
+              {headingId === "featured-tasks-title" && !wordAgent && (
+                <CompactTaskCard
+                  className="task-agent task-word-install"
+                  icon={<FileText size={20} aria-hidden="true" />}
+                  title={t("生成一份 Word 文档")}
+                  description={t("制作会议纪要、技术方案和研究报告，交付可编辑的 Word 文件。")}
+                  meta={[
+                    creatingWord || workspaceLoading ? t("加载中…") : t("点击添加默认专家「Word 专家」"),
+                  ]}
+                  ariaLabel={t("添加 Word 专家并打开任务")}
+                  onOpen={() => void createWordExpert()}
+                />
+              )}
             </div>
           </section>
         ) : null,

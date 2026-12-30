@@ -489,6 +489,9 @@ def install_defaults(db, *, locale: str = DEFAULT_LOCALE) -> tuple[list[Agent], 
     skipped: list[str] = []
     truncated_any = False
     for template in templates:
+        if template.slug == "document-writer" and template.name not in existing and "企业文档专家" in existing:
+            skipped.append("企业文档专家")
+            continue
         if template.name == "PPT 专家" and "演示文稿专家" in existing:
             skipped.append("演示文稿专家")
             continue

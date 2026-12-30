@@ -135,6 +135,10 @@ export function AgentsPage() {
             for (const template of list.templates) {
               if (template.default_expert) {
                 defaultExpertDivisions.set(template.name, template.division);
+                if (template.slug === "document-writer") {
+                  defaultExpertDivisions.set("Word 专家", template.division);
+                  defaultExpertDivisions.set("企业文档专家", template.division);
+                }
               }
             }
           });

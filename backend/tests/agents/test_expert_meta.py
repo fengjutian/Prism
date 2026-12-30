@@ -412,6 +412,7 @@ def test_octop_default_experts_are_ported():
 def test_install_defaults_creates_experts_and_is_idempotent(client):
     """一键安装默认专家：装齐、再点一次不重复装。"""
     expected = agent_templates.default_templates(locale="zh")
+    assert [item.name for item in expected if item.slug == "document-writer"] == ["Word 专家"]
     assert len(expected) >= 20, "默认专家应包含从 Octop 搬来的整批角色"
 
     response = client.post("/api/v1/agent-templates/install-defaults", json={"locale": "zh"})
