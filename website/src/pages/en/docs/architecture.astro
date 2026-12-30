@@ -443,6 +443,13 @@ yield RunFinished(result)`;
       <li>Trace the lookup by invocation ID. Add three known order amounts by hand and compare the total with both the tool result and report.</li>
       <li>Check the generated artifact can be downloaded. Verify that a test account without conversation access cannot obtain it from the same entry point.</li>
     </ol>
+    <h3>Check the same total at three boundaries</h3>
+    <p>Use three paid orders in the same month for ¥120, ¥80 and ¥50. Exclude refunds and fees from this example. Expect three rows and ¥250.</p>
+    <ul>
+      <li><strong>Query → runtime.</strong> If the tool returns ¥200, look for the missing ¥50 order. Check date filters and pagination before changing the prompt.</li>
+      <li><strong>Runtime → file.</strong> If the query totals ¥250 but the CSV totals ¥300, compare order IDs for a duplicate ¥50 row. Check the script input against the tool output.</li>
+      <li><strong>File → user.</strong> If the file totals ¥250 but download fails, match the artifact to the run and check the session permissions of the downloading account.</li>
+    </ul>
   </section>
 
   <section id="diagnosis">
