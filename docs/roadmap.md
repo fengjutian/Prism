@@ -307,14 +307,15 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 | 域 | 覆盖率 |
 |---|---|
-| `services/browser` | 59.5%（332/558） |
+| `services/browser` | 75%（572/767） |
 | `services/crawler` | 72.1%（165/229） |
 | `services/skills_catalog` | 73.7%（640/868） |
-| **`services/bridge`** | **93.3%（876/939）** ← 从 68.7% 补上来 |
+| **`services/bridge`** | **98%（923/939）** ← 从 68.7% 补上来 |
 | `api/v1/integrations` | 79.5%（794/999） |
 | `workflows` | 79.5%（1216/1530） |
 
-有 3 个文件是 **0%**：`services/browser/{layout,observation,stability}.py`——它们的代码由
+覆盖率最低的几个文件都在 `services/browser`：`layout.py` 10% / `observation.py` 23% /
+`stability.py` 17% / `page_audit.py` 21%——它们的代码由
 `Runtime.callFunctionOn` 送到浏览器里执行，Python 侧只负责把字符串拼出来，本进程永远
 不会 import，属于**统计口径的盲区**，不是没人测。
 
@@ -348,9 +349,19 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] 顺手修掉 `tunnel.py` 里一个**真 bug**：响应体超过单帧上限时，注释写着「截断成 502」，
       但代码只设了 `error_text`、没改 `status_code`，最终会按 start 事件里的 200 把**截断过的**
       body 当完整响应发回去。已补 `status_code = 502`，并加了断言 502 的回归测试
-- [ ] 补 `services/browser`（59.5%）——这块要么用真 CDP，要么继续是盲区，投入产出比需要单独评估
-- [ ] `services/bridge/tunnel.py`（78%）剩下的是入站侧的错误分支；`dispatch.py` /
-      `protocol.py` / `ratelimit.py` 在 89~91%，剩下的是参数校验的边界
+- [ ] 补 `services/browser`——实测已从 59.5% 涨到 **75%**（原记的数字已过期）：参数校验、
+      标签页解析、跳转复查、结果拍平这层用纯函数用例补齐（`tools.py` 65% → **85%**，
+      新文件 `tests/tooling/test_browser_tool_args.py`）。剩下的是**真 CDP 依赖**的部分
+      （`layout.py` 10% / `observation.py` 23% / `stability.py` 17% / `page_audit.py` 21% /
+      `sessions.py` 82%）：要么接真浏览器，要么继续是盲区，投入产出比需要单独评估
+- [x] `services/bridge` 的剩余分支：`tunnel.py` / `dispatch.py` / `protocol.py` / `ratelimit.py` /
+      `manager.py` 全部补到 **100%**（原记的 78% / 89~91% 已过期）。新文件
+      `tests/integrations/test_bridge_edge_branches.py`（24 条）覆盖：入站侧的错误分支
+      （畸形帧跳过、静默判死、连续超限断开）、「失败也不能打断隧道」三条保证
+      （审计失败、心跳写库失败、断开清理失败）、应用异常映射成 `bridge.error`、
+      帧大小上限（bytes / str 两条）与「帧必须带 type」、令牌桶的 `rate <= 0` 不限流、
+      manager 的启动恢复与重连守护与状态回写。bridge 包整体 **93% → 98%**，
+      剩下的 16 行在 `client.py`（出站侧，要真 WS）。
 
 ### 三处「类型检查直接换来的修复」
 
