@@ -5,9 +5,10 @@ from itertools import accumulate
 
 from pptx.chart.data import BubbleChartData, CategoryChartData, XyChartData
 from pptx.dml.color import RGBColor
-from pptx.enum.chart import XL_CHART_TYPE
+from pptx.enum.chart import XL_CHART_TYPE, XL_TICK_LABEL_POSITION
 from pptx.oxml.ns import qn
 from pptx.oxml.xmlchemy import OxmlElement
+from pptx.util import Pt
 
 KINDS = {
     "area": XL_CHART_TYPE.AREA,
@@ -73,7 +74,15 @@ def chart_data(kind, categories, series):
 
 
 def render_chart(chart, kind, accent, ink):
+    if kind not in ("pie", "doughnut"):
+        grid = chart.value_axis.major_gridlines.format.line
+        grid.color.rgb = ink
+        grid.width = Pt(0.7)
+        opacity = OxmlElement("a:alpha")
+        opacity.set("val", "18000")
+        grid._get_or_add_ln().find(qn("a:solidFill"))[0].append(opacity)
     if kind == "waterfall":
+        chart.category_axis.tick_label_position = XL_TICK_LABEL_POSITION.LOW
         chart.has_legend = False
         chart.plots[0].overlap = 100
         chart.plots[0].gap_width = 42
@@ -83,6 +92,11 @@ def render_chart(chart, kind, accent, ink):
             strict=True,
         ):
             s.format.line.fill.background()
+            inverted = s._ser.find(qn("c:invertIfNegative"))
+            if inverted is None:
+                inverted = OxmlElement("c:invertIfNegative")
+                s._ser.find(qn("c:spPr")).addnext(inverted)
+            inverted.set("val", "0")
             if color is None:
                 s.format.fill.background()
             else:
@@ -116,3 +130,18 @@ def render_chart(chart, kind, accent, ink):
             elif i < 2:
                 series.format.fill.solid()
                 series.format.fill.fore_color.rgb = accent if not i else ink
+            if kind == "area":
+                color = (
+                    accent,
+                    ink,
+                    RGBColor.from_string("D97732"),
+                    RGBColor.from_string("7F58BC"),
+                    RGBColor.from_string("63803F"),
+                )[i % 5]
+                series.format.fill.solid()
+                series.format.fill.fore_color.rgb = color
+                opacity = OxmlElement("a:alpha")
+                opacity.set("val", "42000")
+                series._ser.find(qn("c:spPr")).find(qn("a:solidFill"))[0].append(opacity)
+                series.format.line.color.rgb = color
+                series.format.line.width = Pt(2)

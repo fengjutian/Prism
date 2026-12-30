@@ -24,7 +24,6 @@ _PHRASES = {
     "进行有效的沟通": "有效沟通",
     "进行了分析": "分析了",
     "在此基础之上": "在此基础上",
-    "在此过程中": "期间",
     "以便于": "以便",
     "in order to": "to",
     "at this point in time": "now",
@@ -40,7 +39,7 @@ def polish(text):
             continue
         line = _PREFIX.sub("", raw)
         for old, new in _PHRASES.items():
-            line = line.replace(old, new)
+            line = re.sub(r"\b" + old + r"\b", new, line) if old.isascii() else line.replace(old, new)
         out.append(line if line.strip() else raw)
     return "".join(out)
 
@@ -79,16 +78,40 @@ def deck_theme(deck, template, args):
     return {**args, "brand": {**brand, **args.get("brand", {})}}
 
 
+def template_boxes(slide, height):
+    title = slide.shapes.title
+    return [
+        s
+        for s in slide.shapes
+        if s.has_text_frame
+        and s != title
+        and (s.text.strip() or (s.is_placeholder and s.placeholder_format.idx == 1))
+        and s.top is not None
+        and s.top < height * 0.93
+    ]
+
+
 def apply_template(deck, template, args):
     # Never clone source slide XML, hyperlinks, embedded workbooks, or notes.
     sx, sy = deck.slide_width / template.slide_width, deck.slide_height / template.slide_height
     logo = (
-        deck_design.logo_bytes(template, args["template_logo_sha256"])
+        deck_design.logo_bytes(template, args["template_logo_sha256"].lower())
         if args.get("template_logo_sha256")
         else None
     )
+    samples = [template_boxes(slide, template.slide_height) for slide in template.slides]
     for index, (slide, spec) in enumerate(zip(deck.slides, args["slides"], strict=True)):
-        selected = spec.get("template_page", 1 if not index else min(2, len(template.slides)))
+        new = template_boxes(slide, deck.slide_height)
+        selected = spec.get("template_page")
+        if selected is None:
+            selected = (
+                1
+                if index == 0 or len(samples) == 1
+                else min(
+                    range(2, len(samples) + 1),
+                    key=lambda n: (abs(len(samples[n - 1]) - len(new)), abs(n - 1 - index)),
+                )
+            )
         if not 1 <= selected <= len(template.slides):
             raise ValueError
         source = template.slides[selected - 1]
@@ -97,24 +120,7 @@ def apply_template(deck, template, args):
             slide.background.fill.fore_color.rgb = source.background.fill.fore_color.rgb
         old_title = source.shapes.title
         new_title = slide.shapes.title
-        old = [
-            s
-            for s in source.shapes
-            if s.has_text_frame
-            and s != old_title
-            and s.text.strip()
-            and s.top is not None
-            and s.top < template.slide_height * 0.93
-        ]
-        new = [
-            s
-            for s in slide.shapes
-            if s.has_text_frame
-            and s != new_title
-            and s.text.strip()
-            and s.top is not None
-            and s.top < deck.slide_height * 0.93
-        ]
+        old = samples[selected - 1]
         pairs = []
         if old_title is not None and new_title is not None:
             pairs.append((old_title, new_title))
@@ -125,6 +131,13 @@ def apply_template(deck, template, args):
             if matched and all(v is not None for v in (src.left, src.top, src.width, src.height)):
                 dst.left, dst.top = round(src.left * sx), round(src.top * sy)
                 dst.width, dst.height = round(src.width * sx), round(src.height * sy)
+                if src.fill.type == 1 and src.fill.fore_color.type == 1:
+                    dst.fill.solid()
+                    dst.fill.fore_color.rgb = src.fill.fore_color.rgb
+                for attr in ("margin_left", "margin_right", "margin_top", "margin_bottom", "vertical_anchor"):
+                    value = getattr(src.text_frame, attr)
+                    if value is not None:
+                        setattr(dst.text_frame, attr, value)
             first = src.text_frame.paragraphs[0]
             fonts = [r.font for r in first.runs[:1]] + [first.font]
             for p in dst.text_frame.paragraphs:

@@ -1,5 +1,44 @@
 # PPT 多元素排版
 
+## 文案、参考模板与放映
+
+`ppt.create_deck` 默认精简普通标题、正文和 blocks 中的常见套话，例如将“综上所述，交付时间不晚于 12 月 30 日”改为“交付时间不晚于 12 月 30 日”。它不改讲稿、引号内的内容、网址及手工排版页面。需要逐字保留时在全稿或单页传 `polish=false`。visual_plan.polished_input_pages 记录拆页前的修改页码。
+
+传入 `template_artifact_id` 引用有权读取的 PPTX。未指定尺寸时使用参考稿的比例。首页参考封面，其余页按正文框数量和页序匹配。单页可指定从 1 开始的 `template_page`。结构匹配时复制位置、字号、对齐、边距和纯色填充，结构不匹配时保留新内容布局。需要 Logo 时从 ppt.extract_theme 返回的 brand_image_candidates 选择 template_logo_sha256。不会复制旧稿正文、备注、外部链接或整个母版。
+
+全稿或单页可以设置 transition（none、fade、wipe、push）和 build（none、auto、appear）。默认静态。auto 跳过封面、密集页面和辅助标题，appear 按对象顺序点击显示。使用 PowerPoint 放映查看效果，PDF 预览只显示静态画面。
+
+## 高级图表与架构图
+
+在 slides[].visual 或自由排版元素中使用以下 kind。ppt.chart_from_excel 同样支持这八种图表。
+
+| kind | 数据约定 |
+| --- | --- |
+| area、stacked、radar、doughnut | 普通 categories 和 series。雷达图至少三个分类，圆环图限单系列非负数 |
+| combo | 至少两个同单位系列，最后一组为折线，其余为柱，共用数值轴 |
+| waterfall | 单系列的首值是期初余额，后续为带符号增减，系列名用作自动追加的期末标签。以可编辑的堆积柱模拟，修改原始增减值后需重新生成 |
+| scatter、bubble | categories 填数值 X，values 填 Y，气泡图还需等长的正数 sizes。Excel 气泡表按 X、Y、大小三列排列 |
+
+自动布局中，架构页可逐行输入“入口 → API → 数据库”和“入口 → 队列 → 数据库”。相同层级的同名节点会合并。也可传入以下可编辑结构。每层最多五个节点，支持二至五层，节点名称全局唯一。links 只连接相邻层，省略时等长两层按顺序配对，其余相邻层全连接。
+
+```json
+{
+  "title": "服务架构",
+  "text": "",
+  "transition": "fade",
+  "visual": {
+    "kind": "architecture",
+    "layers": [["入口"], ["查询服务", "写入服务"], ["数据存储"]],
+    "links": [
+      {"source": "入口", "target": "查询服务"},
+      {"source": "入口", "target": "写入服务"},
+      {"source": "查询服务", "target": "数据存储"},
+      {"source": "写入服务", "target": "数据存储"}
+    ]
+  }
+}
+```
+
 ## 默认规划和渲染复核
 
 `ppt.storyboard` 根据场合、受众和主题生成设计方案。`ppt.create_deck` 也能直接根据首页标题选择主题，按正文中的日期、步骤、输入输出和前后对比选择版式。连续两页使用普通分栏后，下一页同类内容改用行式排版。需要系统按最终正文重新规划时，请传递故事板的 theme，并省略逐页 design 或设为 auto。明确指定的 design、品牌偏好和固定图文页不会被默认返工改写。保留旧版 layout 时请设置 preserve_layout=true。

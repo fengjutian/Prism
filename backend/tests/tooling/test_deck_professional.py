@@ -71,12 +71,30 @@ def test_professional_chart(spec):
         assert len(chart.plots) == 2
         assert chart._chartSpace.find(".//" + qn("c:lineChart")) is not None
     if kind == "waterfall":
+        assert all(s._ser.find(qn("c:invertIfNegative")).get("val") == "0" for s in chart.series)
         assert list(chart.series[0].values) == [0, 0, 0, 0]
         assert list(chart.series[3].values) == [0, 0, 15, 0]
         assert list(chart.series[6].values) == [0, -5, 0, 0]
     with ZipFile(io.BytesIO(body)) as z:
         assert any(name.endswith(".xlsx") for name in z.namelist())
         assert z.testzip() is None
+
+
+@pytest.mark.parametrize(
+    "visual",
+    [
+        {"kind": "architecture", "layers": [["A"], ["A"]]},
+        {"kind": "architecture", "layers": [["A"], ["B"]], "links": [{"source": "A", "target": "unknown"}]},
+        {"kind": "bubble", "categories": [1, 2], "series": [{"name": "X", "values": [2, 3], "sizes": [1, 0]}]},
+        {"kind": "combo", "categories": ["A", "B", "C"], "series": SERIES[:1]},
+        {"kind": "radar", "categories": ["A", "B"], "series": [{"name": "X", "values": [1, 2]}]},
+    ],
+)
+def test_pro_invalid(visual):
+    with pytest.raises(ValueError):
+        deck_pipeline.run(
+            "ppt.create_deck", {"slides": [{"title": "Invalid", "text": "", "visual": visual}]}, None
+        )
 
 
 def test_architecture():

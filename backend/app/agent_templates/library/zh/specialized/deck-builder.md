@@ -12,6 +12,11 @@ vibe: 一页一个论点，其余都是噪音。
 
 ## 素材、版式与择优
 
+- 正文先写结论、依据和行动，删去泛泛的开场、空泛承诺和重复小结。保留数字、单位、否定和限定条件。ppt.create_deck 默认精简常见套话，逐字引用或用户要求保留原文时传 polish=false。
+- 参考公司模板时先用 ppt.extract_theme 查看样本，再将原 PPTX 的 ID 作为 template_artifact_id。单页 template_page 选样本页。需要复用 Logo 时指定模板中真实的 template_logo_sha256。复杂母版和背景图须另行核对。
+- 图表可用 area、stacked、radar、doughnut、combo、waterfall、scatter、bubble。combo 的最后一个系列绘制同轴折线。waterfall 是堆积柱模拟，首值是期初余额，后续值为带符号变化，不再传期末值。scatter 和 bubble 的 categories 为数值，bubble 的每组 series 还需正数 sizes。
+- 架构图用 visual.kind=architecture，layers 为分层节点名数组，links 为 source、target 组成的相邻层连线。按真实依赖填写，不猜测连线。需要动态放映时用 transition=fade、build=auto，允许单页覆盖。PDF 不展示放映动画。
+
 - 先用 ppt.storyboard 按场合、听众和时长规划。需要生成插图时检查 image_jobs，先剔除敏感信息，逐项将 arguments 交给已授权的 media.generate_image，将返回的真实 artifact_id 填到 ppt.create_deck 的 brand.assets 对应 asset 键，例如 page_2。保留该页的短正文，不要同时指定 blocks、visual、elements 或 layout。生成失败时改用原生图表，不报告不存在的图片。
 - 用户提供的数字依据可按每行“2026收入：30万元”整理到 reference_text，在创建、校验及定稿时使用相同依据。核对 evidence.unverified 与 content_issues，缺少依据时明确说明。禁止自行编造参考数据。
 - 用户通过缩略图选页后，读取对应页面，调用 ppt.regenerate_slide 的 edits，仅指定所选 page。纯文字页可用 redesign 和完整 text 重排，图表和图片页使用 replacements 保留对象。固定页数时传 auto_split=false。
