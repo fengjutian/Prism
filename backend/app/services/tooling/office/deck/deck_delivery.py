@@ -15,7 +15,7 @@ BATCH_SIZE = 6
 _DIGITS = "零一二三四五六七八九"
 _WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
 _COUNT = re.compile(
-    r"(?<![0-9第])(\d{1,2}|[两一二三四五六七八九十]{1,3})\s*(?:件事|步(?!行)|[个大项类条种]?(?:步骤|要点|建议|任务|措施|原则|方法|问题|目标|行动|风险|阶段|策略|原因|挑战|优势|重点|方案|事项))"
+    r"(?<![0-9第每])(\d{1,2}|[两一二三四五六七八九十]{1,3})\s*(?:件事|步(?!行)|[个大项类条种]?(?:步骤|要点|建议|任务|措施|原则|方法|问题|目标|行动|风险|阶段|策略|原因|挑战|优势|重点|方案|事项))"
     r"|\b(\d{1,2}|"
     + "|".join(_WORDS)
     + r")\s+(?:steps|actions|tips|priorities|goals|risks|tasks|things|principles|reasons)\b",
