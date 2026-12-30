@@ -4,13 +4,23 @@ import { guides } from '../guides';
 
 const { en = false, home = false } = Astro.props;
 const i = en ? 1 : 0;
+const paths = [
+  { title: ['让助手依据规则回答', 'Ground answers in policy'], topics: ['agents', 'knowledge'] },
+  { title: ['安排分工与人工审批', 'Delegate and approve work'], topics: ['teams', 'workflows'] },
+  { title: ['接入工具与迁移数据', 'Connect tools and migrate data'], topics: ['extensions', 'backup'] },
+];
+const groups = home ? [{ title: [], topics: guides.map(g => g.slug) }] : paths;
 const icons = { agents: Bot, knowledge: Library, teams: Users, workflows: ListChecks, extensions: Plug, backup: Database };
 ---
 <section class:list={['wrap', 'guides', { home }]} id="guides">
   <span class="kicker">PRISM / GUIDES</span>
   <h2>{en ? 'Practical guides' : '实战指南'}</h2>
-  <div class="topics">
-    {guides.map(g => {
+  <div class:list={{ paths: !home }}>
+  {groups.map(group => (
+    <div>
+    {!home && <h3>{group.title[i]}</h3>}
+    <div class="topics">
+    {guides.filter(g => group.topics.includes(g.slug)).map(g => {
       const Icon = icons[g.slug];
       return (
         <a href={`${en ? '/en' : ''}/docs/${g.slug}`}>
@@ -21,11 +31,17 @@ const icons = { agents: Bot, knowledge: Library, teams: Users, workflows: ListCh
         </a>
       );
     })}
+    </div>
+    </div>
+  ))}
   </div>
 </section>
 <style>
   .guides { padding-top: 42px; scroll-margin-top: 76px; }
   .home { padding-block: 80px; }
+  .paths { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 22px; }
+  .paths .topics { grid-template-columns: 1fr; }
+  h3 { margin: 0 0 14px; font-size: 17px; }
   h2 { margin: 8px 0 22px; font-size: clamp(26px, 3vw, 36px); }
   .topics { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); }
   a { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 22px; border-radius: 12px; border: 1px solid var(--line); background: color-mix(in srgb, var(--green) 3%, transparent); }

@@ -1,10 +1,20 @@
 # prism-tools 0.3.0
 
-Python 3.11+，可独立于 Prism 后端安装。844 项工具定义中，569 项有独立执行入口。portable 表示无需后端，运行时仍可能需要依赖、授权文件或外部程序。其余 275 项需要宿主，例如桌面操作、项目启动、实时浏览器会话和宿主平台管理工具。
+Python 3.11+，可独立于 Prism 后端安装。849 项工具定义中，574 项有独立执行入口。portable 表示无需后端，运行时仍可能需要依赖、授权文件或外部程序。其余 275 项需要宿主，例如桌面操作、项目启动、实时浏览器会话和宿主平台管理工具。
 
 ## 数据、Excel、文档、财务与知识库
 
-48 项独立工具可通过 Python、CLI 和按名称授权的 MCP 调用。以下分组仅在包内声明，不自动注册到后端或授权给 Agent。用 `prism-tools --kit dataBusiness` 列出分组工具，用 `--describe` 查看必填参数。输入文件由调用方显式提供，输出文件以二进制产物返回。
+53 项独立工具可通过 Python、CLI 和按名称授权的 MCP 调用。以下分组仅在包内声明，不自动注册到后端或授权给 Agent。用 `prism-tools --kit dataBusiness` 列出分组工具，用 `--describe` 查看必填参数。输入文件由调用方显式提供，输出文件以二进制产物返回。
+
+### 差异复核与证据定位
+
+| 工具 | 参数示例 | 结果 |
+|---|---|---|
+| data.composite_diff | `{"paths":["old","new"],"keys":["店铺","订单号"]}` | 按 1 到 12 个字段匹配，拒绝空键和重复键。返回匹配数、增删行和修改字段的前后值。 |
+| finance.group_reconcile | `{"paths":["订单","流水"],"keys":["门店","订单号"],"amount":"金额","tolerance":"0.01"}` | 每笔先舍入到分，再按复合键汇总。列出两侧笔数、总额、右减左差额和状态。单边记录即使金额为零也标记缺失。 |
+| excel.diff_report | `{"paths":["old","new"]}` | 返回带筛选和冻结表头的 XLSX，记录工作表增删和单元格值变化。公式以文本保存，不比较样式。 |
+| document.validate_fields | `{"path":"doc","schema":{"required":["金额"],"properties":{"金额":{"type":"number","minimum":0},"日期":{"type":"date"}}}}` | 按单行字段校验必填、重复、类型、枚举和数值上下限，返回问题及行号。类型支持 string、integer、number 和 ISO 日期 date。 |
+| knowledge.quote_context | `{"paths":["doc"],"query":"第一行\\n第二行","radius":2}` | 统一换行后精确匹配，返回提取文本中的起止行、起始列和前后 0 到 5 行上下文。最多 100 处非重叠命中，上下文合计最多 1 MiB，超限标记 truncated。 |
 
 ```powershell
 python -m pip install "./packages/prism-tools[office,parquet]"

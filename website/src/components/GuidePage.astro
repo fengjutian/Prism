@@ -2,6 +2,7 @@
 import DocPageLayout from './DocPageLayout.astro';
 import CodeBlock from './CodeBlock.astro';
 import { guides } from '../guides';
+import { walkthroughs } from '../walkthroughs';
 
 interface Props {
   guide: typeof guides[number];
@@ -9,7 +10,9 @@ interface Props {
 }
 const { guide, en = false } = Astro.props;
 const i = en ? 1 : 0;
+const flow = walkthroughs[guide.slug];
 const sections = guide.steps.map((step, n) => ({ id: `step-${n+1}`, label: step.title[i] }));
+const check = { id: 'verify', label: en ? 'Verify and troubleshoot' : '验收与排错' };
 const next = guides[guides.findIndex(g => g.slug === guide.slug) + 1];
 const root = en ? '/en/docs' : '/docs';
 ---
@@ -23,8 +26,21 @@ const root = en ? '/en/docs' : '/docs';
   kicker={`GUIDES / ${guide.slug.toUpperCase()}`}
   alternate={`${en ? '' : '/en'}/docs/${guide.slug}`}
   source={`https://github.com/fengjutian/Prism/blob/main/docs/features/${guide.source}.md`}
-  sections={sections}
+  sections={[...sections, check]}
 >
+  <figure>
+    <figcaption>{en ? 'Concept map · Select a stage to jump to its instructions' : '概念图 · 点击节点查看对应步骤'}</figcaption>
+    <div class="flow">
+      {flow.nodes.map((node, n) => (
+        <a href={`#${sections[n].id}`}><small>0{n+1}</small>{node[i]}</a>
+      ))}
+    </div>
+    <div class="decision">{flow.decision[i]}</div>
+    <div class="branches">
+      <div><b>{en ? 'Yes' : '是'}</b>{flow.pass[i]}</div>
+      <div><b>{en ? 'No' : '否'}</b>{flow.fail[i]}</div>
+    </div>
+  </figure>
   {guide.steps.map((step, n) => (
     <section id={sections[n].id}>
       <h2>{step.title[i]}</h2>
@@ -36,9 +52,50 @@ const root = en ? '/en/docs' : '/docs';
         </a>}
     </section>
   ))}
+  <section id={check.id}>
+    <h2>{check.label}</h2>
+    <h3>{en ? 'Test case' : '验证方法'}</h3>
+    <p>{flow.test[i]}</p>
+    <h3>{en ? 'If the result differs' : '结果不符时'}</h3>
+    <p>{flow.diagnose[i]}</p>
+  </section>
   <p><a href={next ? `${root}/${next.slug}` : `${root}#guides`}>{next ? next.title[i] : (en ? 'All guides' : '全部指南')} →</a></p>
 </DocPageLayout>
 <style>
+  figure {
+    margin: 0 0 24px;
+    padding: clamp(14px, 3vw, 24px);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    background: color-mix(in srgb, var(--green) 4%, transparent);
+    font-size: 14px;
+    text-align: center;
+    container-type: inline-size;
+  }
+  figcaption { text-align: left; color: var(--muted); margin-bottom: 18px; }
+  .flow, .branches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 30px; }
+  .flow a {
+    position: relative;
+    border: 1px solid currentColor;
+    border-radius: 9px;
+    padding: 12px 4px;
+    font-weight: 600;
+  }
+  .flow a:hover, .flow a:focus-visible { background: color-mix(in srgb, var(--green) 12%, transparent); }
+  small { display: block; font: 12px monospace; margin-bottom: 5px; }
+  .flow a + a::before { content: '→'; position: absolute; left: -31px; width: 30px; top: calc(50% - 12px); line-height: 24px; }
+  .decision { margin-top: 22px; font-weight: 600; }
+  .branches { grid-template-columns: 1fr 1fr; gap: 12px; position: relative; padding-top: 24px; }
+  .branches::before, .branches::after { content: ''; position: absolute; }
+  .branches::before { left: 50%; height: 12px; border-left: 1px solid var(--muted); }
+  .branches::after { inset: 12px 25% 0; border: 1px solid var(--muted); border-bottom: none; }
+  .branches div { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  b { display: block; color: var(--green); margin-bottom: 4px; }
+  @container (max-width: 440px) {
+    .flow { grid-template-columns: 1fr; gap: 24px; }
+    .flow a + a::before { content: '↓'; top: -25px; left: calc(50% - 15px); }
+    small { display: inline; margin-right: 8px; }
+  }
   img { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line); margin: 22px 0; cursor: zoom-in; }
   section { overflow-wrap: anywhere; }
 </style>
