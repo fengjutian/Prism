@@ -2955,6 +2955,11 @@ export const english = new Map<string, string>([
   ["重命名文档", "Rename document"],
   ["编辑正文", "Edit text"],
   ["文档正文", "Document text"],
+  ["联合数据分析、Visio 和 PPT 专家", "Work with data, Visio and PowerPoint experts"],
+  [
+    "请协调数据分析师核对指标和制作图表、Visio 制图专家绘制流程图、PPT 专家提炼摘要与配图。将核实过的图片和来源插入 Word。缺少专家或资料时说明缺口。",
+    "Ask the data analyst to verify metrics and create charts, the Visio expert to draw a flowchart and the PowerPoint expert to prepare a summary and supporting visuals. Insert verified images and sources into Word. Flag missing experts or materials.",
+  ],
   ["分页预览", "Page preview"],
   ["修订记录", "Revisions"],
   ["下载 Word", "Download Word"],

@@ -74,7 +74,10 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
     expect(groups.map((group) => group.querySelector("h2")?.textContent)).toEqual(["精品任务", "推荐任务"]);
     expect(
       groups.map((group) => Array.from(group.querySelectorAll(".task-agent h3"), (h) => h.textContent)),
-    ).toEqual([["生成一份 PPT", "绘制流程图", "生成一份 Word 文档"], ["写本周周报", "做季度汇报"]]);
+    ).toEqual([
+      ["生成一份 PPT", "绘制流程图", "生成一份 Word 文档"],
+      ["写本周周报", "做季度汇报"],
+    ]);
     expect(groups[0].textContent).toContain(".docx");
     expect(groups[0].textContent).toContain("客服试点周五能上线吗");
     await act(async () =>
@@ -96,6 +99,59 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
       pendingTaskId: "make-deck",
       pendingPrompt: expect.stringContaining(".pptx"),
     });
+  } finally {
+    act(() => root.unmount());
+    useChat.setState(previous);
+    useWorkspace.setState(workspace);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("从 Word 模板中心选择研究报告并联合专家", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  stubBrowserApis();
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  const previous = useChat.getState();
+  const workspace = useWorkspace.getState();
+  const word: Agent = {
+    id: "word",
+    name: "企业文档专家",
+    description: null,
+    model: "test",
+    system_prompt: "",
+    supports_image_input: false,
+    created_at: "",
+    updated_at: "",
+    skill_names: ["document-authoring"],
+  };
+  useWorkspace.setState({agents: [word], activeAgentId: null, dockAgentIds: []});
+  vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
+  try {
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <MemoryRouter initialEntries={["/tasks"]}>
+            <Routes>
+              <Route path="/tasks" element={<TasksPage />} />
+              <Route path="/chat" element={<div>对话页</div>} />
+            </Routes>
+          </MemoryRouter>
+        </PreferencesProvider>,
+      ),
+    );
+    await act(async () => container.querySelector<HTMLElement>(".task-agent .task-compact-hit")?.click());
+    for (const label of ["研究报告", "联合数据分析、Visio 和 PPT 专家", "开始任务"]) {
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (el) => el.textContent?.trim() === label,
+      );
+      expect(button).toBeTruthy();
+      await act(async () => button?.click());
+    }
+    expect(useChat.getState().pendingPrompt).toContain("research");
+    expect(useChat.getState().pendingPrompt).toContain("Visio 制图专家");
+    expect(useWorkspace.getState().activeAgentId).toBe("word");
   } finally {
     act(() => root.unmount());
     useChat.setState(previous);

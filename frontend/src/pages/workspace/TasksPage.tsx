@@ -324,6 +324,7 @@ export function TasksPage() {
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [checkDrafts, setCheckDrafts] = useState<Record<string, string>>({});
   const [wordTemplate, setWordTemplate] = useState("minutes");
+  const [collaborate, setCollaborate] = useState(false);
   const wordTemplates = [
     ["minutes", t("会议纪要"), ""],
     ["official", t("公文"), t("主送单位、事项与依据、执行要求、落款与日期")],
@@ -396,6 +397,11 @@ export function TasksPage() {
   const selectedCheckPrompt = selectedRecommendation
     ? (checkDrafts[draftKey ?? selectedRecommendation.id] ?? selectedCheckOriginal)
     : "";
+  const collaboration = t(
+    "请协调数据分析师核对指标和制作图表、Visio 制图专家绘制流程图、PPT 专家提炼摘要与配图。将核实过的图片和来源插入 Word。缺少专家或资料时说明缺口。",
+  );
+  const launchPrompt =
+    isWord && collaborate ? [selectedCheckPrompt, collaboration].join("\n\n") : selectedCheckPrompt;
 
   return (
     <div className="workspace-page tasks-page" aria-busy={loading || undefined}>
@@ -483,7 +489,7 @@ export function TasksPage() {
             key={selectedAgent.id}
             agentId={selectedAgent.id}
             taskId={selectedRecommendation?.id === deckId ? "make-deck" : ""}
-            prompt={selectedCheckPrompt}
+            prompt={launchPrompt}
           />
         )}
         {selectedTemplateAgent?.tool_scope && selectedTemplate && (
@@ -511,6 +517,16 @@ export function TasksPage() {
                       {label}
                     </Button>
                   ))}
+                </div>
+                <div style={{marginTop: 12}}>
+                  <Button
+                    aria-pressed={collaborate}
+                    type={collaborate ? "primary" : "default"}
+                    onClick={() => setCollaborate(!collaborate)}
+                  >
+                    {t("联合数据分析、Visio 和 PPT 专家")}
+                  </Button>
+                  {collaborate && <p>{collaboration}</p>}
                 </div>
               </section>
             )}
@@ -542,7 +558,7 @@ export function TasksPage() {
               onClick={() =>
                 start(
                   selectedAgent,
-                  selectedCheckPrompt,
+                  launchPrompt,
                   selectedRecommendation.id === deckId ? "make-deck" : `agent-task:${selectedAgent.id}`,
                 )
               }

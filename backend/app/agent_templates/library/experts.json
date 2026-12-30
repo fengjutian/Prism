@@ -978,6 +978,16 @@
       "default_expert": true
     },
     "visio-expert": {
+      "tools": [
+        "visio.create",
+        "visio.create_flow",
+        "visio.create_native_flow",
+        "visio.create_native_flow_pages",
+        "visio.render",
+        "visio.export_png",
+        "visio.export_svg",
+        "send_file_to_user"
+      ],
       "welcome_message": "告诉我图的用途、读者和内容，或提供现有 Visio 文件；我会从结构梳理到 .vsdx 交付全程处理",
       "quick_prompts": [
         {
@@ -1026,6 +1036,20 @@
         "每季度首日「09:30」审计关键流程图的版本、图例和责任边界"
       ],
       "default_expert": true
+    },
+    "support-analytics-reporter": {
+      "default_expert": true,
+      "welcome_message": "提供数据和业务问题，我会核对统计口径、计算指标并制作带来源的图表。",
+      "quick_prompts": [
+        {
+          "title": "分析经营数据",
+          "prompt": "以下为模拟数据。前三个月订单量分别为 120、135、150 件，请计算环比增幅，生成标明单位和数据来源的趋势图，并说明样本限制。",
+          "icon": "chart-column",
+          "color": "#CCFBF1"
+        }
+      ],
+      "skills": ["chart-authoring", "office-documents"],
+      "tools": ["office.exec", "send_file_to_user"]
     },
     "document-writer": {
       "default_expert": true,

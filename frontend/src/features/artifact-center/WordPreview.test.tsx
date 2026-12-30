@@ -1,0 +1,65 @@
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {expect, it, vi} from "vitest";
+import {downloadArtifact, downloadWordPdf, request} from "../../api";
+import {WordPreview} from "./WordPreview";
+
+const pdf = vi.hoisted(() => ({
+  getPage: vi.fn(async (_page: number) => ({
+    getViewport: () => ({width: 600, height: 800}),
+    render: () => ({promise: Promise.resolve(), cancel: vi.fn()}),
+    cleanup: vi.fn(),
+  })),
+  numPages: 2,
+}));
+vi.mock("pdfjs-dist", () => ({
+  GlobalWorkerOptions: {},
+  getDocument: () => ({promise: Promise.resolve(pdf), destroy: vi.fn()}),
+}));
+vi.mock("../../api", () => ({
+  api: {},
+  downloadArtifact: vi.fn(),
+  downloadWordPdf: vi.fn(),
+  fetchArtifactBlob: async () => ({type: "application/pdf", arrayBuffer: async () => new ArrayBuffer(1)}),
+  request: vi.fn(async () => ({
+    total: 2,
+    changes: [
+      {change: "del", text: "Before"},
+      {change: "ins", text: "After"},
+    ],
+  })),
+}));
+vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (key: string) => key})}));
+
+it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({} as CanvasRenderingContext2D);
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  async function click(text: string) {
+    const button = Array.from(container.querySelectorAll("button")).find((item) => item.textContent === text);
+    expect(button).toBeTruthy();
+    await act(async () => button?.click());
+  }
+  try {
+    await act(async () => root.render(<WordPreview id="r1" filename="report.docx" markdown="Draft" />));
+    expect(container.textContent).toContain("Draft");
+    await click("分页预览");
+    await act(async () => vi.dynamicImportSettled());
+    expect(pdf.getPage).toHaveBeenCalledWith(1);
+    await click("下一页");
+    expect(pdf.getPage).toHaveBeenCalledWith(2);
+    await click("修订记录");
+    expect(request).toHaveBeenCalledWith("/artifacts/r1/download?preview_revisions=true");
+    expect(container.querySelector("del")?.textContent).toBe("Before");
+    expect(container.querySelector("ins")?.textContent).toBe("After");
+    await click("下载 Word");
+    await click("下载 PDF");
+    expect(downloadArtifact).toHaveBeenCalledWith("r1", "report.docx");
+    expect(downloadWordPdf).toHaveBeenCalledWith("r1", "report.docx");
+  } finally {
+    act(() => root.unmount());
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
