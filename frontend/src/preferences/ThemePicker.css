@@ -14,41 +14,87 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
-.theme-auto,
-.theme-choices h3,
-.theme-bar {
+
+.theme-toolbar,
+.theme-custom,
+.theme-heading,
+.theme-bar,
+.theme-picker h3,
+.theme-mode {
   display: flex;
   align-items: center;
   gap: 9px;
 }
-.theme-auto {
-  padding: 13px 16px;
-  border: 1px solid var(--line);
-  background: var(--subtle);
-  border-radius: 11px;
-  cursor: pointer;
-  font-weight: 600;
+.theme-toolbar,
+.theme-custom,
+.theme-heading {
+  flex-wrap: wrap;
 }
-.theme-auto:has([data-checked]) {
+.theme-toolbar {
+  justify-content: space-between;
+}
+.theme-modes.ui-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 4px;
+  gap: 3px;
+  border-radius: 11px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+}
+.theme-mode {
+  position: relative;
+  padding: 8px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.theme-mode:has([data-checked]) {
   background: var(--accent-soft);
   color: var(--accent);
-  border-color: var(--accent);
+  font-weight: 650;
 }
-.theme-auto small {
-  display: block;
+.theme-mode:hover {
+  box-shadow: inset 0 0 0 1px var(--input-line);
+}
+.theme-basics {
+  min-width: 0;
+}
+.theme-basics .theme-row.ui-radio-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 3px;
+}
+.theme-picker small,
+.theme-custom code {
   color: var(--muted);
   font-weight: 400;
-  margin-top: 3px;
 }
-.theme-auto .ui-radio-item {
-  margin-left: auto;
+.theme-custom {
+  margin-top: 14px;
+  font-size: 13px;
 }
-.theme-choices h3 {
+.theme-custom .ui-input-wrap {
+  width: 42px;
+  padding: 3px;
+  flex: none;
+}
+.theme-custom .ui-input {
+  padding: 0;
+  cursor: pointer;
+  height: 26px;
+  width: 100%;
+}
+.theme-heading {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.theme-picker h3 {
   font-size: 13px;
   margin: 0 0 12px;
   color: var(--ink);
 }
-.theme-row {
+.theme-picker .theme-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 10px;
@@ -62,6 +108,7 @@
   cursor: pointer;
   border-radius: 50%;
 }
+.theme-mode .ui-radio-item,
 .theme-choice .ui-radio-item {
   position: absolute;
   inset: 0;
@@ -95,7 +142,7 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 .theme-choice:has(:focus-visible),
-.theme-auto:has(:focus-visible) {
+.theme-mode:has(:focus-visible) {
   outline: 2px solid var(--ink);
   outline-offset: 3px;
 }

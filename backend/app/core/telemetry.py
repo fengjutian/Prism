@@ -28,6 +28,7 @@ from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcess
 
 from app.core.config import settings
 from app.core.trace_context import current_trace_ids as current_trace_ids
+from app.core.version import API_VERSION
 
 _load_sampling = partial(import_module, "opentelemetry.sdk.trace.sampling")
 _load_trace_exporter = partial(import_module, "opentelemetry.exporter.otlp.proto.http.trace_exporter")
@@ -36,7 +37,7 @@ _load_export = partial(import_module, "opentelemetry.sdk.metrics.export")
 
 logger = logging.getLogger(__name__)
 
-SERVICE_VERSION = "0.12.0"
+SERVICE_VERSION = API_VERSION
 _TRACER_NAME = "agent_platform"
 
 _initialized = False

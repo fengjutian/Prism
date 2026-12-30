@@ -1,3 +1,4 @@
+import {paletteParts} from "./palette";
 import {usePreferences} from "./Preferences";
 import {parseTheme} from "./translator";
 import {Select} from "@prism/ui";
@@ -5,6 +6,7 @@ import "./preferences.css";
 
 export function PreferenceControls() {
   const {language, theme, fontFamily, t, setLanguage, setTheme, setFontFamily} = usePreferences();
+  const palette = paletteParts(theme);
   return (
     <div className="preference-controls">
       <Select
@@ -18,7 +20,7 @@ export function PreferenceControls() {
       />
       <Select
         label={t("主题")}
-        value={theme}
+        value={palette?.mode ?? theme}
         items={[
           {value: "system", label: t("跟随系统")},
           {value: "light", label: t("浅色")},
@@ -44,7 +46,14 @@ export function PreferenceControls() {
           {value: "paper", label: t("纸张阅读")},
           {value: "colorblind-safe", label: t("色觉友好")},
         ]}
-        onValueChange={(value) => setTheme(parseTheme(value) ?? "system")}
+        onValueChange={(value) => {
+          const next = parseTheme(value) ?? "system";
+          setTheme(
+            palette && (next === "system" || next === "dark" || next === "light")
+              ? (parseTheme(`${next}:${palette.color}`) ?? next)
+              : next,
+          );
+        }}
       />
       <Select
         label={t("界面字体")}

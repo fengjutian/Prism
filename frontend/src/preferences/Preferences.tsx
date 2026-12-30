@@ -1,3 +1,4 @@
+import {paletteParts, paletteTokens, type PaletteTheme} from "./palette";
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState} from "react";
 import type {ReactNode} from "react";
 import {api} from "../api";
@@ -84,10 +85,11 @@ type PreferencesContextValue = {
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
 
 /** 解析后的具体主题：`system` 已经展开成 light / dark。 */
-export type ResolvedTheme = Exclude<Theme, "system">;
+export type ResolvedTheme = Exclude<Theme, "system" | PaletteTheme>;
 
 function resolveTheme(theme: Theme): ResolvedTheme {
-  if (theme !== "system") return theme;
+  const mode = paletteParts(theme)?.mode ?? theme;
+  if (mode !== "system") return mode as ResolvedTheme;
   return typeof window !== "undefined" && window.matchMedia(SYSTEM_THEME).matches ? "dark" : "light";
 }
 
@@ -169,8 +171,16 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
 
   useLayoutEffect(() => {
     const media = window.matchMedia(SYSTEM_THEME);
+    const palette = paletteParts(theme);
+    const style = document.documentElement.style;
+    let keys: string[] = [];
     const apply = () => {
       const next = resolveTheme(theme);
+      if (palette) {
+        const tokens = paletteTokens(palette.color, next === "dark");
+        keys = Object.keys(tokens);
+        for (const [key, value] of Object.entries(tokens)) style.setProperty(key, value);
+      }
       document.documentElement.dataset.theme = next;
       // data-theme 是具体主题名，data-scheme 只区分明暗两系：
       // 组件样式里「深色下要换一套颜色」的地方认后者，加新深色主题时不用改一遍选择器。
@@ -178,9 +188,11 @@ export function PreferencesProvider({children}: {children: ReactNode}) {
       setResolvedTheme(next);
     };
     apply();
-    if (theme !== "system") return;
-    media.addEventListener("change", apply);
-    return () => media.removeEventListener("change", apply);
+    if ((palette?.mode ?? theme) === "system") media.addEventListener("change", apply);
+    return () => {
+      media.removeEventListener("change", apply);
+      for (const key of keys) style.removeProperty(key);
+    };
   }, [theme]);
 
   useLayoutEffect(() => {

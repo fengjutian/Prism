@@ -1,4 +1,6 @@
-import {RadioGroup, RadioGroupItem} from "@prism/ui";
+import {useState, type CSSProperties} from "react";
+import {paletteParts, paletteTokens, type Mode} from "./palette";
+import {Button, Input, RadioGroup, RadioGroupItem} from "@prism/ui";
 import {Check, Monitor, Moon, Sun} from "lucide-react";
 import {usePreferences} from "./Preferences";
 import {parseTheme, type Theme} from "./translator";
@@ -7,7 +9,7 @@ import "./ThemePicker.css";
 type Choice = {value: Theme; label: string};
 
 export function ThemePicker() {
-  const {theme, setTheme, t} = usePreferences();
+  const {theme, setTheme, t, isDark} = usePreferences();
   const lightThemes: Choice[] = [
     {value: "light", label: t("浅色")},
     {value: "warm", label: t("暖阳米白")},
@@ -40,26 +42,104 @@ export function ThemePicker() {
     {label: t("浅色主题"), Icon: Sun, options: lightThemes},
     {label: t("深色主题"), Icon: Moon, options: darkThemes},
   ];
+  const colors = [
+    {color: "#2563eb", label: t("晴空蓝")},
+    {color: "#0284c7", label: t("冰川蓝")},
+    {color: "#4945cf", label: t("靛蓝")},
+    {color: "#84659e", label: t("雾霭紫")},
+    {color: "#9333ea", label: t("薰衣草紫")},
+    {color: "#ce3975", label: t("玫瑰粉")},
+    {color: "#d94340", label: t("珊瑚红")},
+    {color: "#e26724", label: t("蜜桃橙")},
+    {color: "#d59912", label: t("琥珀金")},
+    {color: "#72a63e", label: t("青提绿")},
+    {color: "#658367", label: t("鼠尾草绿")},
+    {color: "#218251", label: t("松叶绿")},
+    {color: "#0d9488", label: t("薄荷青")},
+    {color: "#996847", label: t("摩卡棕")},
+    {color: "#64748b", label: t("云雾灰")},
+    {color: "#262626", label: t("极简黑白")},
+  ];
+  const palette = paletteParts(theme);
+  const mode: Mode = palette?.mode ?? (theme === "system" ? "system" : isDark ? "dark" : "light");
+  const active = colors.find((item) => item.color === palette?.color);
+  const [draft, setDraft] = useState<string | null>(null);
+  const custom = draft ?? palette?.color ?? "#386735";
+  const modes = [
+    {value: "system", label: t("跟随系统"), Icon: Monitor},
+    {value: "light", label: t("浅色"), Icon: Sun},
+    {value: "dark", label: t("深色"), Icon: Moon},
+  ] as const;
+  function choose(value: unknown) {
+    const next = parseTheme(value);
+    if (next) {
+      setDraft(null);
+      setTheme(next);
+    }
+  }
   const selected = [...lightThemes, ...darkThemes].find((option) => option.value === theme);
   return (
     <div className="theme-picker">
-      <RadioGroup
-        className="theme-choices"
-        aria-label={t("主题")}
-        value={theme}
-        onValueChange={(value) => {
-          const next = parseTheme(value);
-          if (next) setTheme(next);
-        }}
-      >
-        <label className="theme-auto">
-          <Monitor size={19} aria-hidden="true" />
-          <span>
-            {t("跟随系统")}
-            <small>{t("根据系统设置自动切换浅色或深色。")}</small>
-          </span>
-          <RadioGroupItem value="system" />
-        </label>
+      <div className="theme-toolbar">
+        <RadioGroup
+          className="theme-modes"
+          aria-label={t("外观模式")}
+          value={mode}
+          onValueChange={(next) => choose(palette ? `${next}:${palette.color}` : next)}
+        >
+          {modes.map(({value, label, Icon}) => (
+            <label key={value} className="theme-mode">
+              <RadioGroupItem value={value} />
+              <Icon size={15} aria-hidden="true" />
+              {label}
+            </label>
+          ))}
+        </RadioGroup>
+        <Button onClick={() => choose("system")}>{t("恢复默认")}</Button>
+      </div>
+      <div className="theme-basics">
+        <h3>
+          {t("基础颜色")}
+          <small>{active?.label ?? palette?.color}</small>
+        </h3>
+        <RadioGroup
+          aria-label={t("基础颜色")}
+          className="theme-row"
+          value={active?.color ?? ""}
+          onValueChange={(color) => choose(`${mode}:${color}`)}
+        >
+          {colors.map(({color, label}) => (
+            <label key={color} className="theme-choice" title={label}>
+              <RadioGroupItem aria-label={label} value={color} />
+              <span
+                className="prism-palette"
+                style={paletteTokens(color, isDark) as CSSProperties}
+                aria-hidden="true"
+              >
+                {color === active?.color && <Check size={15} strokeWidth={3} />}
+              </span>
+            </label>
+          ))}
+        </RadioGroup>
+        <div className="theme-custom">
+          <Input
+            type="color"
+            aria-label={t("自定义颜色")}
+            value={custom}
+            onChange={(event) => setDraft(event.target.value)}
+          />
+          <span>{t("自定义颜色")}</span>
+          <code>{custom.toUpperCase()}</code>
+          <Button disabled={custom === palette?.color} onClick={() => choose(`${mode}:${custom}`)}>
+            {t("应用颜色")}
+          </Button>
+        </div>
+      </div>
+      <RadioGroup className="theme-choices" aria-label={t("经典主题")} value={theme} onValueChange={choose}>
+        <div className="theme-heading">
+          <strong>{t("经典主题")}</strong>
+          <small>{t("经典主题使用固定明暗模式。")}</small>
+        </div>
         {groups.map(({label, Icon, options}) => (
           <section key={label}>
             <h3>
@@ -80,7 +160,11 @@ export function ThemePicker() {
           </section>
         ))}
       </RadioGroup>
-      <div className="theme-preview" aria-hidden="true">
+      <div
+        className="theme-preview"
+        aria-hidden="true"
+        style={draft ? (paletteTokens(draft, isDark) as CSSProperties) : undefined}
+      >
         <div className="theme-bar">
           <i />
           <i />
@@ -95,7 +179,7 @@ export function ThemePicker() {
             <b />
           </div>
           <div className="theme-canvas">
-            <strong>{selected?.label ?? t("跟随系统")}</strong>
+            <strong>{draft ?? active?.label ?? palette?.color ?? selected?.label ?? t("跟随系统")}</strong>
             <b />
             <b />
             <span>

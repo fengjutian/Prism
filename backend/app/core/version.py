@@ -30,9 +30,8 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-# API 契约版本。与 `frontend/package.json` 的 `version`、`main.py` 里
-# `FastAPI(version=...)` 保持一致。
-API_VERSION = "0.12.0"
+# 服务端对外显示的四段版本号，对应桌面打包版本 2026.12.30+1。
+API_VERSION = "2026.12.30.1"
 
 # 源码形态下 git 仓库根目录：`backend/app/core/version.py` 往上四级。
 _REPO_ROOT = Path(__file__).resolve().parents[3]

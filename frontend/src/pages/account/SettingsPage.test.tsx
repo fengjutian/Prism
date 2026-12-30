@@ -151,19 +151,39 @@ describe("设置页的左侧目录", () => {
       expect(host.innerHTML).toContain('value="solarized-light"');
       expect(host.innerHTML).toContain('value="catppuccin-mocha"');
       expect(host.innerHTML).toContain('value="colorblind-safe"');
-      expect(host.querySelectorAll(".prism-palette")).toHaveLength(22);
+      expect(host.querySelectorAll(".prism-palette[data-theme]")).toHaveLength(22);
       const midnight = host.querySelector<HTMLElement>('.prism-palette[data-theme="midnight"]');
       await act(async () => midnight?.click());
       expect(document.documentElement.dataset.theme).toBe("midnight");
       expect(localStorage.getItem("agent-platform.theme")).toBe("midnight");
       expect(host.querySelector(".theme-canvas strong")?.textContent).toBe("深黑蓝");
-      const radio = host.querySelector<HTMLElement>('.theme-choice [role="radio"][data-checked]');
+      const radio = host.querySelector<HTMLElement>('.theme-choices [role="radio"][data-checked]');
       expect(radio).toBeTruthy();
       await act(async () => radio?.focus());
       await act(async () => {
         radio?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
       });
       expect(document.documentElement.dataset.theme).toBe("graphite");
+      const colors = host.querySelectorAll<HTMLElement>(".theme-basics .theme-choice");
+      expect(colors).toHaveLength(16);
+      await act(async () => colors[0].click());
+      expect(localStorage.getItem("agent-platform.theme")).toBe("dark:#2563eb");
+      const modes = host.querySelectorAll<HTMLElement>(".theme-mode");
+      await act(async () => modes[1].click());
+      expect(localStorage.getItem("agent-platform.theme")).toBe("light:#2563eb");
+      const input = host.querySelector<HTMLInputElement>(".theme-custom input")!;
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "#ffcc11");
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      expect(host.querySelector(".theme-canvas strong")?.textContent).toBe("#ffcc11");
+      await act(async () => host.querySelector<HTMLElement>(".theme-custom button")?.click());
+      await act(async () => modes[0].click());
+      expect(localStorage.getItem("agent-platform.theme")).toBe("system:#ffcc11");
+      expect(document.documentElement.style.getPropertyValue("--accent")).toMatch(/^#/);
+      await act(async () => host.querySelector<HTMLElement>(".theme-toolbar button")?.click());
+      expect(localStorage.getItem("agent-platform.theme")).toBe("system");
+      expect(document.documentElement.style.getPropertyValue("--accent")).toBe("");
     } finally {
       await act(async () => root.unmount());
       host.remove();

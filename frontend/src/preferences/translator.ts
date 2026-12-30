@@ -1,8 +1,10 @@
+import {isPalette, type PaletteTheme} from "./palette";
 import {createInstance} from "i18next";
 import {english} from "./english";
 
 export type Language = "zh-CN" | "en";
 export type Theme =
+  | PaletteTheme
   | "light"
   | "dark"
   | "midnight"
@@ -54,6 +56,7 @@ const THEMES: readonly Theme[] = [
 
 /** 把 localStorage / 服务端偏好里的任意值收敛成合法主题；不认识的值返回 null。 */
 export function parseTheme(value: unknown): Theme | null {
+  if (isPalette(value)) return value;
   return typeof value === "string" && (THEMES as readonly string[]).includes(value) ? (value as Theme) : null;
 }
 export type FontFamily = "system" | "inter" | "noto-sans-sc";
