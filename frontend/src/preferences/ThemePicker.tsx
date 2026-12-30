@@ -59,6 +59,22 @@ export function ThemePicker() {
     {color: "#996847", label: t("摩卡棕")},
     {color: "#64748b", label: t("云雾灰")},
     {color: "#262626", label: t("极简黑白")},
+    {color: "#15376b", label: t("深海蓝")},
+    {color: "#00667d", label: t("孔雀蓝")},
+    {color: "#7892f8", label: t("矢车菊蓝")},
+    {color: "#67275f", label: t("桑葚紫")},
+    {color: "#c346c6", label: t("兰花紫")},
+    {color: "#c9859c", label: t("藕荷粉")},
+    {color: "#991538", label: t("石榴红")},
+    {color: "#b64a2c", label: t("赤陶橙")},
+    {color: "#f4cc18", label: t("向日葵黄")},
+    {color: "#787c18", label: t("橄榄绿")},
+    {color: "#49cc65", label: t("嫩芽绿")},
+    {color: "#005849", label: t("孔雀绿")},
+    {color: "#15cbd7", label: t("碧波青")},
+    {color: "#ae7625", label: t("焦糖棕")},
+    {color: "#857b71", label: t("岩石灰")},
+    {color: "#263d4b", label: t("墨蓝灰")},
   ];
   const palette = paletteParts(theme);
   const mode: Mode = palette?.mode ?? (theme === "system" ? "system" : isDark ? "dark" : "light");

@@ -158,12 +158,14 @@ def test_update_check_is_disabled_by_default(client, monkeypatch):
 def test_update_check_reports_a_newer_release(client, monkeypatch):
     """有更新时如实报告。"""
     monkeypatch.setattr(version_module.settings, "update_check_enabled", True)
-    monkeypatch.setattr(version_module, "_fetch_latest_version", lambda url: "v99.0.0")
+    prefix, revision = API_VERSION.rsplit(".", 1)
+    latest = f"v{prefix}.{int(revision) + 1}"
+    monkeypatch.setattr(version_module, "_fetch_latest_version", lambda url: latest)
 
     body = client.get("/api/v1/version/update").json()
     assert body["checked"] is True
     assert body["update_available"] is True
-    assert body["latest_version"] == "v99.0.0"
+    assert body["latest_version"] == latest
 
 
 def test_update_check_reports_being_up_to_date(client, monkeypatch):

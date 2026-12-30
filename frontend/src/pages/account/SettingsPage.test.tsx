@@ -165,7 +165,11 @@ describe("设置页的左侧目录", () => {
       });
       expect(document.documentElement.dataset.theme).toBe("graphite");
       const colors = host.querySelectorAll<HTMLElement>(".theme-basics .theme-choice");
-      expect(colors).toHaveLength(16);
+      expect(colors).toHaveLength(32);
+      expect(new Set(Array.from(colors, (color) => color.title)).size).toBe(32);
+      await act(async () => colors[31].click());
+      expect(localStorage.getItem("agent-platform.theme")).toBe("dark:#263d4b");
+      expect(host.querySelector(".theme-canvas strong")?.textContent).toBe("墨蓝灰");
       await act(async () => colors[0].click());
       expect(localStorage.getItem("agent-platform.theme")).toBe("dark:#2563eb");
       const modes = host.querySelectorAll<HTMLElement>(".theme-mode");
