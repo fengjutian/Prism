@@ -1,6 +1,37 @@
 # prism-tools 0.3.0
 
-Python 3.11+，可独立于 Prism 后端安装。769 项工具定义中，577 项有独立执行入口。portable 表示无需后端，运行时仍可能需要依赖、授权文件或外部程序。其余 192 项需要宿主，例如桌面操作、项目启动、实时浏览器会话和宿主平台管理工具。
+Python 3.11+，可独立于 Prism 后端安装。844 项工具定义中，569 项有独立执行入口。portable 表示无需后端，运行时仍可能需要依赖、授权文件或外部程序。其余 275 项需要宿主，例如桌面操作、项目启动、实时浏览器会话和宿主平台管理工具。
+
+## 数据、Excel、文档、财务与知识库
+
+48 项独立工具可通过 Python、CLI 和按名称授权的 MCP 调用。以下分组仅在包内声明，不自动注册到后端或授权给 Agent。用 `prism-tools --kit dataBusiness` 列出分组工具，用 `--describe` 查看必填参数。输入文件由调用方显式提供，输出文件以二进制产物返回。
+
+```powershell
+python -m pip install "./packages/prism-tools[office,parquet]"
+'{"paths":["orders","bank"],"key":"id","amount":"amount","tolerance":"0.01"}' | prism-tools --run finance.reconcile --args - --input orders=./orders.csv --input bank=./bank.csv
+'{"amount":"10001.05"}' | prism-tools --run finance.amount_uppercase --args -
+```
+
+| 分组 | 输入与规则 |
+|---|---|
+| dataBusiness | UTF-8 CSV 或扁平 JSON 数组。diff、reconcile 使用两个输入和唯一非空主键。added 只在右表，removed 只在左表。fuzzy_join 按字符串相似度选最佳匹配，threshold 取 0 到 1。profile 统计空值和不同值数量，mask 将 columns 数组指定的列替换为星号。validate 示例见下文。anomaly 使用 1.5 倍四分位距，correlation 为皮尔逊系数，forecast 按行序线性外推 1 到 365 步。parquet 需要 parquet 扩展，输入 Parquet 输出 JSON，反向接受 CSV 和 JSON。 |
+| excelBusiness | 需要 office 扩展和 XLSX。compare_workbooks 比较所有表的单元格值及公式。reconcile 用 sheets 指定两张表，追加状态列。formula_trace 列直接引用，formula_explain 返回标记序列，quality_check 检查空值、错误和混用数字格式，均不重算公式。template_fill 用 records 数组填充文本中的 {{字段}}，与 split_by_column 一样返回 ZIP。batch_update 按 key 更新 records。group_dashboard 按 column 汇总 amount。拆分与 consolidate 只复制活动表的表头与数据，公式作为文字，样式不保留。 |
+| documentBusiness | UTF-8 文本，或通过 office 扩展提取 DOCX 和带文本层的 PDF。compare 比较提取后的行，extract_tables 合并相邻且表头相同的表格。classify 按 labels 中各类关键词出现次数评分。extract_fields 取每个字段首次出现的值，支持扁平 string、integer、number 与 required。check_consistency 比对同名字段值。verify_citations 逐行精确查找 quotes 数组，timeline 按日期排序。batch_rename 只建议名称。detect_pii 与 redact 使用邮箱、中国大陆手机号、18 位身份证号模式，脱敏只输出 TXT，需人工复核。 |
+| financeBusiness | 金额按十进制四舍五入到分，reconcile 差额为右减左，绝对值超过 tolerance 才列为 changed。amount_uppercase 接受绝对值小于一万亿的金额。invoice_parse 读取发票号码、开票日期、价税合计、购买方、销售方等文本字段，扫描件先做 OCR。invoice_duplicate 按 invoice_number 查重。bank_statement 需要 id、date、amount 或 credit 和 debit。expense_check 按 category 和 limits 核对 amount。aging_analysis 以 due_date、amount 和 as_of 计算账龄。budget_variance 计算 actual 减 budget。日期参数使用 YYYY-MM-DD。 |
+| knowledgeBusiness | hybrid_search 和 rerank 复用 knowledge.search 的文本输入和索引，未配置 embedding 时使用 BM25，重排优先包含完整短语的结果。citation 返回从 1 开始的行列号，每条最多 100 处。deduplicate 对规范化字符三元组计算 Jaccard 相似度。entity_extract 按模式提取组织、英文专名和日期，graph 统计同行共现。version_diff 比较文本行。conflict 标记同名字段不同值。stale_check 按 expires、到期日或有效期至与 as_of 比较，缺失返回 unknown。coverage 按 topics 数组查找字面匹配。 |
+
+除检索引擎自身限制外，每次最多 50 个不同输入，普通文本分析合计最多 1 MiB。文档字段写作每行一个“字段：值”，也接受英文冒号和等号。下面是可直接传给对应工具的参数示例。
+
+```json
+{
+  "data.validate": {"path":"rows","rules":{"amount":{"required":true,"min":0,"max":1000},"type":{"enum":["A","B"]}}},
+  "excel.reconcile": {"path":"book","sheets":["订单","流水"],"key":"编号","amount":"金额","tolerance":0},
+  "document.classify": {"path":"doc","labels":{"发票":["发票号码","价税合计"],"合同":["甲方","乙方"]}},
+  "document.extract_fields": {"path":"doc","schema":{"properties":{"编号":{"type":"string"}},"required":["编号"]}},
+  "finance.expense_check": {"path":"rows","limits":{"交通":200,"住宿":500}},
+  "knowledge.coverage": {"paths":["a","b"],"topics":["报销","差旅"]}
+}
+```
 
 ## 安装和命令行
 

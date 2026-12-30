@@ -1,6 +1,11 @@
 """Standalone business tools. Each entry declares all required arguments."""
 
 TOOLS = {
+    "data.composite_diff": ("复合主键逐字段比较", "paths keys", True),
+    "finance.group_reconcile": ("复合主键汇总对账", "paths keys amount tolerance", True),
+    "excel.diff_report": ("导出工作簿差异明细", "paths", False),
+    "document.validate_fields": ("文档必填项与字段类型校验", "path schema", True),
+    "knowledge.quote_context": ("跨行引文定位与上下文", "paths query radius", True),
     "data.reconcile": ("按主键核对金额", "paths key amount tolerance", True),
     "data.diff": ("按主键比较数据集", "paths key", True),
     "data.anomaly": ("四分位距异常值检测", "path column", True),

@@ -5,7 +5,7 @@ import zipfile
 from functools import partial
 from importlib import import_module
 
-from . import business_data, business_text, insights
+from . import business_data, business_review, business_text, insights
 
 _LOADERS = {
     key: partial(import_module, module)
@@ -35,7 +35,17 @@ def run(kind, op, a, reader, embed, embedding_name, index):
     ):
         raise ValueError("Expected 1-50 distinct input names")
     if len(paths) != 2 and (
-        op in {"diff", "compare", "compare_workbooks", "version_diff", "fuzzy_join"}
+        op
+        in {
+            "diff",
+            "compare",
+            "compare_workbooks",
+            "version_diff",
+            "fuzzy_join",
+            "composite_diff",
+            "group_reconcile",
+            "diff_report",
+        }
         or (op == "reconcile" and kind != "excel")
     ):
         raise ValueError("Expected two inputs")
@@ -54,6 +64,8 @@ def run(kind, op, a, reader, embed, embedding_name, index):
                 expanded += sum(m.file_size for m in z.infolist())
             if expanded > 32 * 1024**2:
                 raise ValueError("Expanded Office files exceed 32 MiB")
+    if op == "diff_report":
+        return business_review.report(optional("office"), list(raw.values()))
     if kind == "excel":
         return optional("office").excel(op, a, list(raw.values()))
     body = raw[paths[0]]
@@ -69,6 +81,10 @@ def run(kind, op, a, reader, embed, embedding_name, index):
         if remaining < 0:
             raise ValueError("Extracted text exceeds 1 MiB")
         docs[p] = text
+    if op in {"group_reconcile", "composite_diff"}:
+        return business_review.compare([insights.table(t) for t in docs.values()], a)
+    if op in {"validate_fields", "quote_context"}:
+        return business_review.review(docs, a)
     if kind in {"document", "knowledge"} or op == "invoice_parse":
         return business_text.analyze(op, a, docs)
     return business_data.analyze(op, a, [insights.table(t) for t in docs.values()])

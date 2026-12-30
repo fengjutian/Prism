@@ -39,7 +39,7 @@ class BusinessTests(unittest.TestCase):
         return result
 
     def test_catalog(self):
-        self.assertEqual(len(TOOLS), 48)
+        self.assertEqual(len(TOOLS), 53)
         for name, (_, keys, read) in TOOLS.items():
             d = self.r.describe(name)
             self.assertTrue(d.portable)
