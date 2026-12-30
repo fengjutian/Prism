@@ -226,6 +226,32 @@ Chatscope，JSON 编辑继续使用 Monaco。
 
 ## 工程质量
 
+### CI 门禁重新变得可信
+
+`ci` workflow 从 2026-12-02 到 2026-12-30 连续失败 **400 次**。根因不是某条门禁坏了，
+而是**门禁自己短路**：第一个失败的步骤让后面所有步骤变成 skipped，于是 `Test` 一步
+都没跑过——仓库看起来"全红"，却没有任何一条具体的失败信息。
+
+拆开短路后暴露出的 33 条真实失败已逐条修掉（quality-gates 安装路径、backend job 缺
+`SECRETS_KEY`、缺 Playwright 浏览器、rust-executor userns、`.gitignore` 吞掉插件 UI
+产物、PG 迁移 boolean→int、word/document 契约等）。此后 `ci` 与 `Runtime reliability`
+两个 workflow **连续两轮全绿**（`f72ca25d`、`d0bc3c81`）。
+
+配套三道保险：
+
+- [x] **门禁各报各的**：CI 里每个步骤独立结算，一个失败不再屏蔽其余步骤；本地
+      `scripts/check_all.py` 同样是「跑完全部门禁再汇总」，不会让一道门禁藏住别的问题。
+- [x] **分支保护**：`main` 要求 19 个 required status check 全绿才允许合并；
+      `strict=false`、`enforce_admins=false`（保留直推 main 的工作流），禁止 force push
+      与删除分支。
+- [x] **提交前本地门禁**：`AGENTS.md` 早就写了「提交前必跑 `check_all.py --fast`」，
+      但那只是一行文字，没有任何东西会被它拦住——写下来的约定不是门禁。新增
+      `.githooks/pre-commit`（每个 clone 跑一次 `git config core.hooksPath .githooks`
+      启用），门禁红就以退出码 1 拦下提交；`SKIP_CHECK_ALL=1` 是唯一的逃生阀，必须
+      显式使用。hook 是 sh 脚本但没有 `.sh` 后缀，`.gitattributes` 因此单列
+      `.githooks/** text eol=lf`，否则在 `core.autocrlf=true` 的 Windows 上检出就是
+      CRLF，`#!/bin/sh` 直接跑不起来。
+
 ### 类型检查棘轮（mypy）
 
 主后端此前没有任何类型检查关卡：`packages/gateway/` 和 `packages/memory/` 两个独立包都跑 `mypy`，
