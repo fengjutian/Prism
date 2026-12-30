@@ -6,6 +6,26 @@ from app.core.errors import AppError
 from app.services.knowledge_base import ocr
 from app.services.tooling.office.local import local_catalog, secure_archive
 
+#: 运行时真正需要系统里装了 LibreOffice（soffice）的工具。
+#: 单一来源：探测逻辑的分支和测试里的跳过条件都从这里取，
+#: 免得「探测认得、测试不认」——之前就因为两份名单对不上，
+#: 让 CI 上 `convert.office_pdf` 在没装 soffice 的机器上报 FileNotFoundError。
+_WORD_SOFFICE_TOOLS = frozenset(
+    {"word.render", "word.preview", "word.layout_check", "word.export_pdf", "word.finalize"}
+)
+_CONVERT_PPT_SOFFICE_TOOLS = frozenset(
+    {
+        "convert.office_pdf",
+        "ppt.render",
+        "ppt.visual_review",
+        "ppt.validate",
+        "ppt.finalize",
+        "ppt.compare",
+        "ppt.ai_review",
+    }
+)
+SOFFICE_TOOLS = _WORD_SOFFICE_TOOLS | _CONVERT_PPT_SOFFICE_TOOLS
+
 
 def _dependencies(tools):
     """Probe only host programs used by the corresponding registered builtins, once per page."""
@@ -28,7 +48,7 @@ def _dependencies(tools):
                 except AppError:
                     checked["7-Zip"] = False
             programs = ("7-Zip",)
-        elif name in {"word.render", "word.preview", "word.layout_check", "word.export_pdf", "word.finalize"}:
+        elif name in _WORD_SOFFICE_TOOLS:
             programs = ("soffice",)
             if name != "word.export_pdf":
                 checked["PyMuPDF"] = find_spec("pymupdf") is not None
@@ -48,15 +68,7 @@ def _dependencies(tools):
             programs = ("ffprobe",) if name == "video.info" else ("ffprobe", "ffmpeg")
         elif name.startswith("audio.") and name in local_catalog.TOOLS:
             programs = ("ffprobe",) if name == "audio.info" else ("ffprobe", "ffmpeg")
-        elif name in {
-            "convert.office_pdf",
-            "ppt.render",
-            "ppt.visual_review",
-            "ppt.validate",
-            "ppt.finalize",
-            "ppt.compare",
-            "ppt.ai_review",
-        }:
+        elif name in _CONVERT_PPT_SOFFICE_TOOLS:
             programs = ("soffice",)
         elif (
             name in local_catalog.advanced_catalog.TOOLS or name in local_catalog.pro_catalog.TOOLS

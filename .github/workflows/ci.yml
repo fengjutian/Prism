@@ -8,7 +8,11 @@ on:
 
 jobs:
   backend:
-    runs-on: ubuntu-latest
+    # 钉在 ubuntu-24.04：`ubuntu-latest` 已经换成 ubuntu26.04，而仓库钉的
+    # Playwright 1.58.0 不认这个系统（"does not support chromium on ubuntu26.04-x64"），
+    # 浏览器二进制装不上，下面几道浏览器用例就等于没有防线。
+    # ui-visual / e2e 两个同样用 Playwright 的 job 早就是 24.04，这里对齐。
+    runs-on: ubuntu-24.04
     defaults:
       run:
         working-directory: backend

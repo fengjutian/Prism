@@ -16,19 +16,15 @@ from pypdf import PdfReader
 from app.services.tooling.office.advanced import advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
 from app.services.tooling.office.pro import native_visio, pro_catalog, pro_local, pro_visual
+from app.services.tooling.office.shared.dependencies import SOFFICE_TOOLS
 
 #: 这些工具要把文档转成 PDF 再渲染，**需要系统里装了 LibreOffice**。
 #: CI 的后端 job 不装 LibreOffice（几百 MB），所以按仓库既有惯例
 #: （PyMuPDF / 本地 OCR 缺失即跳过）在这里跳过，并写明原因——
 #: 不能让「没装 soffice」变成一条红，那会让人误以为工具本身坏了。
-_SOFFICE_TOOLS = {
-    "convert.office_pdf",
-    "word.export_pdf",
-    "word.finalize",
-    "word.layout_check",
-    "word.preview",
-    "word.render",
-}
+#: 名单取自产品代码里的同一份常量（``SOFFICE_TOOLS``），
+#: 免得「探测认得、测试不认」：之前这份名单只覆盖了 word.*，
+#: 于是 ``convert.office_pdf`` 在 CI 上直接报 FileNotFoundError。
 
 #: 逐工具覆盖样例值（理由见调用处）。
 _TOOL_OVERRIDES = {
@@ -117,7 +113,7 @@ def test_pro(name, samples, monkeypatch):
     }.get(source, source)
     if ext == "pdf" and "a.pdf" not in samples:
         pytest.skip("optional PyMuPDF unavailable")
-    if name in _SOFFICE_TOOLS and not shutil.which("soffice"):
+    if name in SOFFICE_TOOLS and not shutil.which("soffice"):
         pytest.skip("optional LibreOffice unavailable")
     path = "a." + ext
     values = {

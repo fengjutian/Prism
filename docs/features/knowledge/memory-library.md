@@ -231,7 +231,9 @@ unavailable / stale / too_large，直接沿用上游状态机），候选列表�
 
 ## 7. 数据迁移（旧 `memories` 表 → 新库）
 
-一次性脚本 `backend/scripts/migrate_memories.py`，幂等，可重跑：
+一次性脚本 `backend/scripts/migrate_memories.py`，可重跑：按「正文 + 标签」判重，
+规则与 portable 导入一致；迁移崩在半路留下的孤儿 atom（记忆库里有、主库没标注）
+会被就地补标注回收，不会写出第二份同样的记忆。
 
 | 旧字段 | 新落点 |
 |---|---|
@@ -352,7 +354,10 @@ slash / backup ................................ 72 passed, 2 skipped
 session 级临时目录会让用例互相看到对方的记忆。
 
 数据迁移：`python -m scripts.migrate_memories --dry-run` 先看条数，`--apply` 写入，
-`--drop-old` 删旧表；标注表非空时拒绝重跑（要重跑加 `--force`）。
+`--drop-old` 删旧表。判重按「正文 + 标签」，所以**旧表与标注表互不干扰**：
+标注表里已有的其它记忆（正常 API 写入的）不会阻塞迁移，只有正文重复才算重复。
+单条被治理规则拦下时跳过并记账、保留旧表（不删），处理完重跑即可；
+`--force` 会跳过判重强制写入，会写出重复记忆，只在明确知道后果时用。
 
 ### M2 实测（捕获 + 后台提炼已接线，默认关）
 
@@ -647,9 +652,9 @@ JSON、一键复制，并管理**终端令牌**。
 | 项 | 状态 | 备注 |
 |---|---|---|
 | Docker 构建 | 暂缓 | `backend/Dockerfile` 已 `COPY packages/memory /packages/memory`，`requirements.txt` 已 `-e ../packages/memory`；镜像未构建过 |
-| PostgreSQL | 未验证 | PG 维护分支只有 skip 用例；`.hmpkg` / 快照在 PG 下明确拒绝（已测） |
+| PostgreSQL | 已验证 | CI 的 `postgres` job 在真实 PG 上跑 PG 分支用例（迁移 + 列级漂移 + JSON 往返）；本地另用 PostgreSQL 18 实例复现过 `alembic upgrade head` 与 `tests/platform/test_postgres_dialect.py`。`.hmpkg` / 快照在 PG 下明确拒绝（已测） |
 | 浏览器复核 | 未做 | 待审、情景与日志、详情抽屉、MCP 令牌管理只过了 `tsc` + vitest |
-| 迁移演练 | 未做 | `migrate_memories --apply --drop-old` 未在真实 `memories` 数据上跑过 |
+| 迁移演练 | 已验证 | 真库副本上跑通：43 条旧记忆（含空白/长文/L2/L3/租户级等边界）→ 写入 42 条、跳过 1 条空白；**重跑写入 0 条**；中途崩溃留下 12 个孤儿 atom，重跑全部回收，最终 78 条标注 / 44 个 atom，无重复。旧表按 `--drop-old` 删除后数据完好 |
 
 启用容器前的第一件事仍是 `docker compose build backend`：确认镜像里能装上
 `prism-memory` 并启动。写在这里，避免以后有人以为“文档写了就是验证过了”。

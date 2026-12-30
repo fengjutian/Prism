@@ -18,6 +18,7 @@ from pypdf import PdfReader
 from app.services.tooling.office import _prism
 from app.services.tooling.office.advanced import advanced_catalog, advanced_media
 from app.services.tooling.office.local import local_catalog, local_files
+from app.services.tooling.office.shared.dependencies import SOFFICE_TOOLS
 
 
 @pytest.fixture(scope="module")
@@ -146,6 +147,13 @@ def test_tools(name, samples, monkeypatch):
     }.get(kind, {"markdown_word": "a.md", "ppt_markdown": "a.pptx", "pdf_text": "2.pdf"}.get(op, "a.docx"))
     if not (samples / path).exists():
         pytest.skip("optional renderer or FFmpeg not installed")
+    # 这些工具要把文档转成 PDF 再渲染，**需要系统里装了 LibreOffice**。
+    # CI 的后端 job 不装 LibreOffice（几百 MB），按仓库既有惯例
+    # （PyMuPDF / 本地 OCR 缺失即跳过）跳过并写明原因——
+    # 不能让「没装 soffice」变成一条红，那会让人误以为工具本身坏了。
+    # 名单取自产品代码里的同一份常量（``SOFFICE_TOOLS``）。
+    if name in SOFFICE_TOOLS and not shutil.which("soffice"):
+        pytest.skip("optional LibreOffice unavailable")
 
     def read(path, grant_key):
         assert grant_key == "test"

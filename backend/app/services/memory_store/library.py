@@ -212,17 +212,20 @@ class LibraryStore:
         tags: list[str],
         level: str,
         source_conversation_id: str | None,
+        created_at: datetime | None = None,
     ) -> None:
-        self.db.add(
-            MemoryAnnotation(
-                id=atom_id,
-                tenant_id=self.tenant_id,
-                agent_id=agent_id,
-                tags=list(tags),
-                sensitivity=_norm_level(level),
-                source_conversation_id=source_conversation_id,
-            )
+        annotation = MemoryAnnotation(
+            id=atom_id,
+            tenant_id=self.tenant_id,
+            agent_id=agent_id,
+            tags=list(tags),
+            sensitivity=_norm_level(level),
+            source_conversation_id=source_conversation_id,
         )
+        # 迁移场景要保留旧记忆的原始时间；不给就走列默认值（写入当下）。
+        if created_at is not None:
+            annotation.created_at = _as_utc(created_at)
+        self.db.add(annotation)
         self.db.flush()
 
     # ------------------------------------------------------------------
@@ -237,6 +240,7 @@ class LibraryStore:
         tags: list[str],
         level: str | None,
         source_conversation_id: str | None,
+        created_at: datetime | None = None,
     ) -> MemoryItem:
         with open_memory(self.tenant_id, agent_id) as memory:
             node = memory.store(
@@ -246,7 +250,7 @@ class LibraryStore:
             )
             atom_id = node.atom_id or node.id
             atom = memory.get_atom(atom_id)
-        created_at = _as_utc(atom.created_at if atom else None)
+        stamp = _as_utc(created_at) if created_at is not None else _as_utc(atom.created_at if atom else None)
         item = MemoryItem(
             id=atom_id,
             content=atom.assertion if atom else content.strip(),
@@ -254,7 +258,7 @@ class LibraryStore:
             tags=tags,
             sensitivity=_norm_level(level),
             source_conversation_id=source_conversation_id,
-            created_at=created_at,
+            created_at=stamp,
         )
         self._annotate(
             atom_id,
@@ -262,6 +266,7 @@ class LibraryStore:
             tags=tags,
             level=item.sensitivity,
             source_conversation_id=source_conversation_id,
+            created_at=created_at,
         )
         return item
 
@@ -273,6 +278,7 @@ class LibraryStore:
         tags: list[str] | None = None,
         level: str | None = None,
         source_conversation_id: str | None = None,
+        created_at: datetime | None = None,
     ) -> MemoryItem:
         tags = list(tags or [])
         guardrails.check_memory_write(self.db, "\n".join([content, *tags]), level)
@@ -282,6 +288,7 @@ class LibraryStore:
             tags=tags,
             level=level,
             source_conversation_id=source_conversation_id,
+            created_at=created_at,
         )
 
     async def asave(
@@ -292,6 +299,7 @@ class LibraryStore:
         tags: list[str] | None = None,
         level: str | None = None,
         source_conversation_id: str | None = None,
+        created_at: datetime | None = None,
     ) -> MemoryItem:
         tags = list(tags or [])
         await guardrails.acheck_memory_write(self.db, "\n".join([content, *tags]), level)
@@ -301,6 +309,48 @@ class LibraryStore:
             tags=tags,
             level=level,
             source_conversation_id=source_conversation_id,
+            created_at=created_at,
+        )
+
+    def adopt(
+        self,
+        atom_id: str,
+        *,
+        agent_id: str | None = None,
+        tags: list[str] | None = None,
+        level: str | None = None,
+        source_conversation_id: str | None = None,
+        created_at: datetime | None = None,
+    ) -> MemoryItem:
+        """给记忆库里**已存在**的 atom 补宿主标注。
+
+        迁移崩在半路时会出现这种半成品：事实（atom）已经写进记忆库，
+        但主库事务没提交，宿主字段（密级 / 标签 / 归属 / 来源会话）没写上。
+        这里只补标注，不重复写 atom——否则重跑会写出第二份同样的记忆。
+        """
+        tags = list(tags or [])
+        normalized = _norm_level(level)
+        if self.db.get(MemoryAnnotation, atom_id) is None:
+            self._annotate(
+                atom_id,
+                agent_id=agent_id,
+                tags=tags,
+                level=normalized,
+                source_conversation_id=source_conversation_id,
+                created_at=created_at,
+            )
+        with open_memory(self.tenant_id, agent_id) as memory:
+            atom = memory.get_atom(atom_id)
+        return MemoryItem(
+            id=atom_id,
+            content=atom.assertion if atom else "",
+            agent_id=agent_id,
+            tags=tags,
+            sensitivity=normalized,
+            source_conversation_id=source_conversation_id,
+            created_at=_as_utc(created_at)
+            if created_at is not None
+            else _as_utc(atom.created_at if atom else None),
         )
 
     def delete(self, atom_id: str) -> bool:

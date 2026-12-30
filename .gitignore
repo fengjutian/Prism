@@ -11,7 +11,10 @@ dist/
 # 被上面那条 dist/ 吞掉的后果是：全新检出的仓库里 chart_card / weather_card
 # 的清单会因为「ui.entry 指向的文件不存在」而**整包被拒**，市场里就少了
 # 这两个插件（CI 上表现为 8 条用例红）。
+# 两处都要放行：backend/market/plugins/ 是市场目录，backend/plugins/ 是内置插件集
+# （tests/tooling/test_guarded_text_plugins.py 等用例从这里复制插件到临时目录）。
 !backend/market/plugins/*/ui/dist/
+!backend/plugins/*/ui/dist/
 target/
 *.tsbuildinfo
 .DS_Store

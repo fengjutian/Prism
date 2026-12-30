@@ -210,12 +210,19 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [ ] **Docker 构建**（暂缓）：`backend/Dockerfile` 已加 `COPY packages/memory /packages/memory`、
       `backend/requirements.txt` 已加 `-e ../packages/memory`，但镜像未实际构建过；一旦启用容器，
       先验证 `docker compose build backend` 能装上 `prism-memory` 并启动。
-- [ ] **PostgreSQL 路径**：`tests/knowledge` 与 `memory_maintenance` 的 PG 分支目前只有
-      skip 用例，未在真实 PG 上跑过；`.hmpkg` 与快照在 PG 下明确拒绝（已测）。
+- [x] **PostgreSQL 路径**：CI 的 `postgres` job 在真实 PG 上跑通 PG 分支用例（迁移 + 列级漂移 +
+      JSON 往返）；本地另用 PostgreSQL 18 实例复现过 `alembic upgrade head` 与
+      `tests/platform/test_postgres_dialect.py`（5 条全过）、`test_memory_maintenance.py -k pg`。
+      `.hmpkg` 与快照在 PG 下明确拒绝（已测）。
 - [ ] **浏览器复核**：记忆页的待审列表、情景与日志、详情抽屉、MCP 令牌管理只过了
       `tsc` 与 vitest，没有人工点过。
-- [ ] **迁移演练**：拿一份真实 `memories` 数据跑 `python -m scripts.migrate_memories
-      --apply --drop-old`（先备份），验证中断后可重跑。
+- [x] **迁移演练**：拿真库副本（先备份）跑 `python -m scripts.migrate_memories --apply --drop-old`：
+      43 条旧记忆（真实标注元数据 + 真实消息正文，另加空白 / 长文 / L2 / L3 / 租户级等边界）
+      → 写入 42 条、跳过 1 条空白；**重跑写入 0 条**（不写重复）；中途崩溃留下 12 个孤儿 atom，
+      重跑全部回收，最终 78 条标注 / 44 个 atom，无重复。演练同时暴露并修掉三个真问题：
+      ①标注表非空就整体拒绝迁移（真库当时正好有 36 条正常 API 写入的标注，脚本根本跑不起来）；
+      ②`--force` 重跑把同一批记忆写出第二遍；③崩溃留下「库里有、主库无标注」的孤儿 atom。
+      回归用例见 `backend/tests/knowledge/test_migrate_memories.py`（9 条）。
 
 ## 工程质量
 
