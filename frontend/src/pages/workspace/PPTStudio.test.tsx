@@ -38,7 +38,14 @@ it("opens the template gallery from recent presentations and edits slide order",
     expect(host.querySelector("textarea")).toBeNull();
     await click("经营汇报");
     expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
+    await click("下一页");
+    expect(host.querySelector(".ppt-canvas")?.textContent).toContain("核心指标");
+    await click("上一页");
     await click("复制幻灯片");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(5);
+    await click("撤销编辑");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
+    await click("重做编辑");
     expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(5);
     await click("下移");
     expect(host.querySelectorAll(".ppt-slides li")[1].textContent).toContain("核心指标");

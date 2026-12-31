@@ -160,7 +160,7 @@
   align-self: stretch;
 }
 @container (min-width: 1200px) {
-  .plugin-market-grid .ui-list-items {
+  .plugin-grid .ui-list-items {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }

@@ -19,6 +19,7 @@ import {runDeliverables} from "./runDeliverables";
 import {WordPreview} from "../../artifact-center/WordPreview";
 import {WordStudioButton} from "../../artifact-center/WordStudioButton";
 import {previewDocument} from "../canvas/CanvasEdit";
+import {PPTPreviewLoading} from "./PPTPreviewLoading";
 
 type Timing = {model?: number; tools: number; retries: string[]};
 
@@ -113,6 +114,8 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
       : undefined;
   const [raw, setRaw] = useState(false);
   const [overview, setOverview] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [ready, setReady] = useState(false);
   const mime =
     isDeck || /\.pdf$/i.test(filename)
       ? "application/pdf"
@@ -127,6 +130,8 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
     setData(undefined);
     setFailed(false);
     setRaw(false);
+    setReady(false);
+    setOverview(false);
     async function load() {
       // The inline content endpoint only accepts bitmaps. Keep SVG in an image context.
       const blob = mime === "image/png" ? await api.artifactContent(id) : await fetchArtifactBlob(id, isDeck);
@@ -149,15 +154,48 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
       closed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id, mime, isDeck, format]);
+  }, [id, mime, isDeck, format, attempt]);
   return (
     <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
-      {isDeck && data && (
-        <Button aria-pressed={overview} onClick={() => setOverview(!overview)}>
+      {isDeck && (
+        <Button
+          disabled={!data || failed}
+          aria-pressed={overview}
+          onClick={() => {
+            setReady(false);
+            setOverview(!overview);
+          }}
+        >
           {overview ? t("整稿预览") : t("全页缩略图与选页重做")}
         </Button>
       )}
-      {format && data ? (
+      {isDeck ? (
+        <div className="ppt-preview-area">
+          {failed ? (
+            <div className="ppt-preview-error">
+              <span role="alert">{t("PPT 预览失败，请检查下载权限、文件或 LibreOffice。")}</span>
+              <Button onClick={() => setAttempt((n) => n + 1)}>{t("重试")}</Button>
+            </div>
+          ) : overview && data ? (
+            <Suspense fallback={<PPTPreviewLoading stage="overview" />}>
+              <DeckOverview key={id} id={id} url={data.url} close={close} />
+            </Suspense>
+          ) : (
+            <>
+              {data && (
+                <iframe
+                  className="run-file-preview"
+                  title={filename}
+                  src={data.url}
+                  onLoad={() => setReady(true)}
+                  onError={() => setFailed(true)}
+                />
+              )}
+              {!ready && <PPTPreviewLoading key={id} stage={data ? "open" : "fetch"} />}
+            </>
+          )}
+        </div>
+      ) : format && data ? (
         <>
           <div style={{display: "flex", gap: 8, marginBottom: 12}}>
             <Button aria-pressed={!raw} type={raw ? "default" : "primary"} onClick={() => setRaw(false)}>
@@ -187,15 +225,9 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
       ) : data && mime === "image/svg+xml" ? (
         <SvgPreview data={data} filename={filename} />
       ) : failed ? (
-        <span role="alert">
-          {isDeck ? t("PPT 预览失败，请检查下载权限、文件或 LibreOffice。") : t("预览失败")}
-        </span>
+        <span role="alert">{t("预览失败")}</span>
       ) : !data ? (
         t("加载中…")
-      ) : isDeck && overview ? (
-        <Suspense fallback={t("加载中…")}>
-          <DeckOverview key={id} id={id} url={data.url} close={close} />
-        </Suspense>
       ) : mime === "application/pdf" ? (
         <iframe
           className="run-file-preview"

@@ -3,6 +3,10 @@ import {
   ArrowLeft,
   ArrowUp,
   ArrowDown,
+  ChevronLeft,
+  ChevronRight,
+  Undo2,
+  Redo2,
   Copy,
   Download,
   FilePlus2,
@@ -11,7 +15,7 @@ import {
   RefreshCw,
   Trash2,
 } from "lucide-react";
-import {type CSSProperties, useEffect, useState} from "react";
+import {type CSSProperties, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
 import {RunFilePreview} from "../../features/chat/messages/RunEvidence";
@@ -27,6 +31,7 @@ import "./wordStudio.css";
 import "./PPTStudio.css";
 
 const blank = {title: "", body: ""};
+type Snapshot = {slides: PPTSlide[]; index: number; theme: number};
 export default function PPTStudio() {
   const {t} = usePreferences();
   const navigate = useNavigate();
@@ -100,7 +105,33 @@ export default function PPTStudio() {
     [s.title, s.body].filter(Boolean).join(" ").replace(/\r?\n/g, " ").trim(),
   );
   const valid = content.length > 0 && content.every(Boolean);
+  const rail = useRef<HTMLOListElement>(null);
+  const [past, setPast] = useState<Snapshot[]>([]);
+  const [future, setFuture] = useState<Snapshot[]>([]);
+  const typing = useRef(false);
+  useEffect(() => {
+    if (editing) rail.current?.children[index]?.scrollIntoView?.({block: "nearest"});
+  }, [index, editing]);
+  function remember() {
+    setPast((previous) => [...previous.slice(-49), {slides, index, theme}]);
+    setFuture([]);
+    typing.current = false;
+  }
+  function travel(back: boolean) {
+    const stack = back ? past : future;
+    const target = stack.at(-1);
+    if (!target) return;
+    (back ? setPast : setFuture)(stack.slice(0, -1));
+    (back ? setFuture : setPast)((previous) => [...previous, {slides, index, theme}]);
+    typing.current = false;
+    setSlides(target.slides);
+    setIndex(target.index);
+    setTheme(target.theme);
+  }
   function open(next: PPTSlide[], title = "", style = 0) {
+    setPast([]);
+    setFuture([]);
+    typing.current = false;
     setSlides(next);
     setName(title);
     setTheme(style);
@@ -124,15 +155,19 @@ export default function PPTStudio() {
     }
   }
   function update(patch: Partial<PPTSlide>) {
+    if (!typing.current) remember();
+    typing.current = true;
     setSlides(slides.map((s, i) => (i === index ? {...s, ...patch} : s)));
   }
   function insert(value: PPTSlide) {
+    remember();
     const next = slides.slice();
     next.splice(index + 1, 0, value);
     setSlides(next);
     setIndex(index + 1);
   }
   function move(to: number) {
+    remember();
     const next = slides.slice();
     next.splice(index, 1);
     next.splice(to, 0, current);
@@ -196,8 +231,8 @@ export default function PPTStudio() {
   if (editing)
     return (
       <div className="workspace-page word-studio ppt-studio" style={colors(theme)}>
-        <div className="word-studio-row">
-          <div className="ws-actions">
+        <div className="ppt-toolbar">
+          <div className="ws-actions ppt-name">
             <Button disabled={busy} icon={<ArrowLeft size={16} />} onClick={() => setEditing(false)}>
               {t("最近的 PPT")}
             </Button>
@@ -209,6 +244,20 @@ export default function PPTStudio() {
             />
           </div>
           <div className="ws-actions ppt-tools">
+            <Button
+              aria-label={t("撤销编辑")}
+              title={t("撤销编辑")}
+              disabled={!past.length}
+              icon={<Undo2 size={16} />}
+              onClick={() => travel(true)}
+            />
+            <Button
+              aria-label={t("重做编辑")}
+              title={t("重做编辑")}
+              disabled={!future.length}
+              icon={<Redo2 size={16} />}
+              onClick={() => travel(false)}
+            />
             <Button icon={<Download size={16} />} disabled={!valid || busy} onClick={save}>
               {t("导出 PPTX")}
             </Button>
@@ -220,13 +269,13 @@ export default function PPTStudio() {
         <div className="ppt-editor">
           <section className="ws-box ppt-rail">
             <h3>{t("演示大纲")}</h3>
-            <ol className="ppt-slides">
+            <ol className="ppt-slides" ref={rail}>
               {slides.map((slide, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: Slide numbers identify positions in the outline.
                 <li key={i}>
                   <UnstyledButton aria-pressed={i === index} onClick={() => setIndex(i)}>
                     <strong>{i + 1}</strong>
-                    {slide.title || t("无标题")}
+                    <span title={slide.title}>{slide.title || t("无标题")}</span>
                   </UnstyledButton>
                 </li>
               ))}
@@ -237,7 +286,23 @@ export default function PPTStudio() {
           </section>
           <section className="ws-box ppt-stage">
             <div className="word-studio-row">
-              <strong>{t("第 {0} 页，共 {1} 页", index + 1, slides.length)}</strong>
+              <div className="ws-actions ppt-pager">
+                <Button
+                  size="small"
+                  aria-label={t("上一页")}
+                  disabled={!index}
+                  icon={<ChevronLeft size={16} />}
+                  onClick={() => setIndex(index - 1)}
+                />
+                <strong>{t("第 {0} 页，共 {1} 页", index + 1, slides.length)}</strong>
+                <Button
+                  size="small"
+                  aria-label={t("下一页")}
+                  disabled={index === slides.length - 1}
+                  icon={<ChevronRight size={16} />}
+                  onClick={() => setIndex(index + 1)}
+                />
+              </div>
               <div className="ws-actions">
                 <Button
                   size="small"
@@ -265,24 +330,33 @@ export default function PPTStudio() {
                   icon={<Trash2 size={15} />}
                   disabled={slides.length === 1}
                   onClick={() => {
+                    remember();
                     setSlides(slides.filter((_, i) => i !== index));
                     setIndex(Math.min(index, slides.length - 2));
                   }}
                 />
               </div>
             </div>
-            <div className="ppt-canvas" data-cover={index === 0}>
-              <strong>{current.title || t("幻灯片标题")}</strong>
-              <span>{current.body}</span>
+            <div className="ppt-frame">
+              <div className="ppt-canvas" key={index} data-cover={index === 0}>
+                <strong>{current.title || t("幻灯片标题")}</strong>
+                <span>{current.body}</span>
+              </div>
             </div>
-            <div className="ws-actions">
+            <div className="ws-actions ppt-palette">
               {palette.map((label, i) => (
                 <Button
                   size="small"
                   key={label}
                   aria-pressed={theme === i}
                   type={theme === i ? "primary" : "default"}
-                  onClick={() => setTheme(i)}
+                  icon={<span className="ppt-swatch" style={{background: themes[i].base}} />}
+                  onClick={() => {
+                    if (theme !== i) {
+                      remember();
+                      setTheme(i);
+                    }
+                  }}
                 >
                   {label}
                 </Button>
@@ -293,14 +367,21 @@ export default function PPTStudio() {
             <h3>{t("编辑本页")}</h3>
             <strong>{t("幻灯片标题")}</strong>
             <Textarea
-              rows={3}
+              rows={2}
+              onBlur={() => {
+                typing.current = false;
+              }}
               aria-label={t("幻灯片标题")}
               value={current.title}
               onChange={(e) => update({title: e.target.value})}
             />
             <strong>{t("正文要点")}</strong>
             <Textarea
-              rows={9}
+              rows={6}
+              className="ppt-body"
+              onBlur={() => {
+                typing.current = false;
+              }}
               aria-label={t("正文要点")}
               value={current.body}
               onChange={(e) => update({body: e.target.value})}

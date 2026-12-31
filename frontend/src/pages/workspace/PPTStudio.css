@@ -1,3 +1,6 @@
+.ppt-studio {
+  container-name: ppt-workspace;
+}
 .ppt-canvas span {
   font-size: clamp(13px, 2.1cqi, 26px);
   line-height: 1.5;
@@ -81,13 +84,74 @@
     0 0 0 12px var(--deck),
     0 0 0 14px var(--stripe);
 }
-.ppt-studio .word-studio-row > .ppt-tools {
+.ppt-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ppt-toolbar .ppt-name {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.ppt-name button {
+  flex: none;
+}
+.ppt-name .ui-input-wrap {
+  flex: 1;
+  min-width: 0;
+  max-width: 740px;
+}
+.ppt-tools {
+  margin-inline-start: auto;
+}
+.ppt-tools,
+.ppt-stage .ws-actions {
+  gap: 6px;
+}
+.ppt-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #ffffff99;
+}
+.ppt-stage .ppt-pager {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ppt-frame {
+  min-width: 0;
+}
+.ppt-canvas {
+  container-type: inline-size;
+}
+.ppt-canvas > * {
+  flex: none;
   max-width: 100%;
+}
+.ppt-fields .ui-textarea {
+  resize: none;
+  min-height: 68px;
+}
+.ppt-fields .ppt-body {
+  flex: 1 0 110px;
+}
+.ppt-rail .ppt-slides button span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  line-height: 1.45;
+}
+.ppt-slides li {
+  min-width: 0;
 }
 .ppt-editor {
   display: grid;
   grid-template-columns: clamp(170px, 18cqi, 260px) minmax(0, 1fr) clamp(245px, 23cqi, 360px);
-  gap: 14px;
+  gap: 12px;
   align-items: start;
 }
 .ppt-fields,
@@ -95,7 +159,8 @@
 .ppt-stage {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 12px;
+  min-height: 0;
 }
 .ppt-stage {
   container-type: inline-size;
@@ -115,14 +180,16 @@
   color: var(--deck);
 }
 .ppt-canvas strong {
-  font-size: clamp(17px, 3.6cqi, 44px);
+  font-size: clamp(17px, 4.5cqi, 48px);
   line-height: 1.22;
 }
 .ppt-slides {
   padding: 0;
   margin: 0;
   display: grid;
-  gap: 8px;
+  grid-auto-rows: max-content;
+  align-content: start;
+  gap: 4px;
   max-height: 60vh;
   overflow: auto;
   list-style: none;
@@ -131,7 +198,7 @@
   display: flex;
   gap: 8px;
   text-align: left;
-  padding: 10px;
+  padding: 8px 6px;
   border: 1px solid var(--border);
   border-radius: 8px;
   width: 100%;
@@ -139,6 +206,9 @@
   overflow-wrap: anywhere;
 }
 .ppt-slides strong {
+  flex: 0 0 22px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
   color: var(--accent);
 }
 .ppt-slides button[aria-pressed="true"],
@@ -146,7 +216,40 @@
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 8%, var(--surface));
 }
-@container (max-width: 980px) {
+@container ppt-workspace (width > 980px) {
+  .ppt-editor {
+    flex: 1 1 0;
+    min-height: 410px;
+    grid-template-rows: minmax(0, 1fr);
+    align-items: stretch;
+  }
+  .ppt-fields {
+    overflow: auto;
+  }
+  .ppt-fields > :not(.ppt-body) {
+    flex-shrink: 0;
+  }
+  .ppt-slides {
+    flex: 1;
+    min-height: 0;
+    max-height: none;
+  }
+  .ppt-frame {
+    container-type: size;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .ppt-frame .ppt-canvas {
+    width: min(100cqw, 177.777cqh);
+    height: min(56.25cqw, 100cqh);
+    padding: min(7cqw, 12.44cqh);
+  }
+}
+@container ppt-workspace (max-width: 980px) {
   .ppt-editor {
     grid-template-columns: 180px minmax(0, 1fr);
   }
@@ -154,7 +257,7 @@
     grid-column: 2;
   }
 }
-@container (max-width: 680px) {
+@container ppt-workspace (max-width: 680px) {
   .ppt-editor {
     display: flex;
     flex-direction: column;
