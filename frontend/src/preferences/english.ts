@@ -5746,6 +5746,7 @@ export const english = new Map<string, string>([
   ["Word", "Word"],
   ["Word 工作台", "Word Studio"],
   ["段落编辑", "Edit paragraphs"],
+  ["正在生成 PDF…","Generating PDF…"],
   ["自动选择渲染引擎", "Automatic renderer"],
   ["本机 LibreOffice", "Local LibreOffice"],
   ["Prism 服务端 LibreOffice", "Prism server LibreOffice"],
@@ -5763,8 +5764,8 @@ export const english = new Map<string, string>([
     "This renderer could not preview the document. Return to editing and select another renderer.",
   ],
   [
-    "浏览器版仅供阅读，分页和浮动对象可能有差异。导出 PDF 请选用 Office 引擎。",
-    "Browser preview is read-only. Pagination and floating objects may vary. Choose an Office renderer to export PDF.",
+    "浏览器版仅供阅读，分页和浮动对象可能有差异。PDF 在本机生成，文字以图片保存。",
+    "Browser pagination and floating objects may vary. PDFs are generated locally with text saved as images.",
   ],
   ["返回文档编辑", "Back to editing"],
   ["按实际排版预览", "Preview rendered pages"],

@@ -12,6 +12,7 @@ import {
 } from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {browserPaper} from "./wordRendering";
+import {browserPdf} from "./browserPdf";
 
 type Changes = {
   total: number;
@@ -153,7 +154,8 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     setSaving(true);
     setDownloadFailed(false);
     try {
-      if (draft) {
+      if(asPdf&&localPage)await saveResultBlob(await browserPdf(localPage),filename.replace(/\.docx$/i,".pdf"));
+      else if (draft) {
         if (asPdf && snapshot) await saveResultBlob(snapshot, filename.replace(/\.docx$/i, ".pdf"));
         if (!asPdf) await saveResultBlob(draft, filename);
       } else await (asPdf ? downloadWordPdf : downloadArtifact)(id, filename);
@@ -198,7 +200,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
           <Button disabled={saving} onClick={() => void save(false)}>
             {t("下载 Word")}
           </Button>
-          <Button disabled={saving || !!localPage || (!!draft && !snapshot)} onClick={() => void save(true)}>
+          <Button disabled={saving || (!!draft && !snapshot)} onClick={() => void save(true)}>
             {t("下载 PDF")}
           </Button>
         </div>
@@ -249,7 +251,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
           </div>
         ) : localPage ? (
           <div>
-            <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。导出 PDF 请选用 Office 引擎。")}</p>
+            <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。PDF 在本机生成，文字以图片保存。")}</p>
             <iframe
               title={t("浏览器本地预览")}
               sandbox=""

@@ -3,6 +3,7 @@ import {useEffect, useState} from "react";
 import {saveResultBlob} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 import {WordPreview} from "./WordPreview";
+import {browserPdf} from "./browserPdf";
 import {browserPaper, detectEngines, resolveRender, type Engine, type NativeEngine} from "./wordRendering";
 
 function useLabels(): Record<Engine, string> {
@@ -67,6 +68,7 @@ export function WordRenderer({draft, engine}: {draft: File; engine: Engine}) {
   const [pdf, setPdf] = useState<Blob>();
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [saving,setSaving]=useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
@@ -95,7 +97,12 @@ export function WordRenderer({draft, engine}: {draft: File; engine: Engine}) {
         <WordPreview studio draft={draft} rendered={pdf} filename={draft.name} />
       ) : html ? (
         <div>
-          <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。导出 PDF 请选用 Office 引擎。")}</p>
+          <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。PDF 在本机生成，文字以图片保存。")}</p>
+          <Button disabled={saving} onClick={async()=>{
+            setSaving(true);setSaveFailed(false);
+            try{await saveResultBlob(await browserPdf(html),draft.name.replace(/\.docx$/i,".pdf"))}
+            catch{setSaveFailed(true)}finally{setSaving(false)}
+          }}>{saving?t("正在生成 PDF…"):t("下载 PDF")}</Button>
           <Button onClick={() => void saveResultBlob(draft, draft.name).catch(() => setSaveFailed(true))}>
             {t("下载 Word")}
           </Button>
