@@ -123,12 +123,13 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
         ? "image/png"
         : "image/svg+xml";
   const [data, setData] = useState<{source: string; url: string}>();
-  const [failed, setFailed] = useState(false);
+  const [failedAttempt, setFailedAttempt] = useState<number>();
+  const failed = failedAttempt === attempt;
   useEffect(() => {
     let closed = false;
     let url: string | undefined;
     setData(undefined);
-    setFailed(false);
+    setFailedAttempt(undefined);
     setRaw(false);
     setReady(false);
     setOverview(false);
@@ -148,7 +149,7 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
       setData({source, url});
     }
     void load().catch(() => {
-      if (!closed) setFailed(true);
+      if (!closed) setFailedAttempt(attempt);
     });
     return () => {
       closed = true;
@@ -188,7 +189,7 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
                   title={filename}
                   src={data.url}
                   onLoad={() => setReady(true)}
-                  onError={() => setFailed(true)}
+                  onError={() => setFailedAttempt(attempt)}
                 />
               )}
               {!ready && <PPTPreviewLoading key={id} stage={data ? "open" : "fetch"} />}
@@ -233,10 +234,15 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
           className="run-file-preview"
           title={filename}
           src={data.url}
-          onError={() => setFailed(true)}
+          onError={() => setFailedAttempt(attempt)}
         />
       ) : (
-        <img className="run-file-preview" alt={filename} src={data.url} onError={() => setFailed(true)} />
+        <img
+          className="run-file-preview"
+          alt={filename}
+          src={data.url}
+          onError={() => setFailedAttempt(attempt)}
+        />
       )}
     </Modal>
   );

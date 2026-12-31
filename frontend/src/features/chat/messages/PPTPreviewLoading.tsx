@@ -1,4 +1,4 @@
-import {Presentation} from "lucide-react";
+import {Spin} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
 import "./PPTPreviewLoading.css";
@@ -13,13 +13,8 @@ export function PPTPreviewLoading({stage}: {stage: "fetch" | "open" | "overview"
   }, []);
   return (
     <div className="ppt-preview-loading">
-      <div className="ppt-preview-sheet" aria-hidden="true">
-        <Presentation size={32} />
-        <span />
-        <span />
-        <span />
-      </div>
-      <div role="status">
+      <Spin size="large" />
+      <div aria-live="polite">
         <strong>
           {stage === "fetch"
             ? t("正在准备 PPT 预览…")

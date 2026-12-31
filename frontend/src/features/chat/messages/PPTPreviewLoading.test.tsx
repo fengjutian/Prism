@@ -10,13 +10,21 @@ it("reserves the slide area through slow loading, retry and PDF opening", async 
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.useFakeTimers();
   const root = createRoot(document.createElement("div"));
-  const request = Promise.withResolvers<Blob>();
+  let rejectRequest!: (error: Error) => void;
+  const request = new Promise<Blob>((_, reject) => {
+    rejectRequest = reject;
+  });
   const fetch = vi
     .spyOn(client, "fetchArtifactBlob")
-    .mockReturnValueOnce(request.promise)
+    .mockReturnValueOnce(request)
     .mockResolvedValue(new Blob(["pdf"], {type: "application/pdf"}));
-  Object.defineProperty(URL, "createObjectURL", {configurable: true, value: vi.fn(() => "blob:slides")});
-  Object.defineProperty(URL, "revokeObjectURL", {configurable: true, value: vi.fn()});
+  vi.stubGlobal(
+    "URL",
+    class extends URL {
+      static override createObjectURL = vi.fn(() => "blob:slides");
+      static override revokeObjectURL = vi.fn();
+    },
+  );
   try {
     await act(async () =>
       root.render(
@@ -26,13 +34,14 @@ it("reserves the slide area through slow loading, retry and PDF opening", async 
       ),
     );
     const area = document.querySelector(".ppt-preview-area");
+    expect(area?.querySelector(".ui-spin[role=status]")).toBeTruthy();
     expect(area?.textContent).toContain("正在准备 PPT 预览");
     await act(async () => {
       vi.advanceTimersByTime(10000);
     });
     expect(area?.querySelector('[role="timer"]')?.textContent).toContain("10");
     expect(area?.textContent).toContain("仍在处理中");
-    await act(async () => request.reject(new Error()));
+    await act(async () => rejectRequest(new Error()));
     expect(area?.querySelector('[role="alert"]')).toBeTruthy();
     await act(async () => area?.querySelector("button")?.click());
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -41,6 +50,7 @@ it("reserves the slide area through slow loading, retry and PDF opening", async 
       area?.querySelector("iframe")?.dispatchEvent(new Event("load"));
     });
     expect(area?.querySelector('[role="timer"]')).toBeNull();
+    expect(area?.querySelector(".ui-spin")).toBeNull();
   } finally {
     await act(async () => root.unmount());
     vi.useRealTimers();
