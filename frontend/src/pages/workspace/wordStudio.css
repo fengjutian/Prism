@@ -524,7 +524,7 @@
   gap: 12px;
 }
 .ws-detail .ws-preview {
-  grid-template-columns: 112px minmax(0, 1fr);
+  grid-template-columns: 152px minmax(0, 1fr);
   gap: 8px;
 }
 .ws-detail .ws-pages {
@@ -553,6 +553,9 @@
   white-space: normal;
   overflow-wrap: anywhere;
   font-weight: 400;
+}
+.ws-detail .ws-thumb {
+  width: 112px;
 }
 .ws-thumb {
   display: block;

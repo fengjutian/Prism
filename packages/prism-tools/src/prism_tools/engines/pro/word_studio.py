@@ -71,28 +71,37 @@ def edit(doc, args):
 
 
 def _place_trailing_table(doc):
-    """Repair an appended table only when a single empty reference identifies it."""
-    if len(doc.sections) != 1 or len(doc.tables) != 1:
+    """Match trailing tables before moving any, so ambiguity cannot depend on order."""
+    if len(doc.sections) != 1:
         return
-    table = doc.tables[0]
-    if len(table.rows) < 2 or table._tbl.xpath("following-sibling::*[not(self::w:sectPr)]"):
+    refs = [
+        p for p in doc.paragraphs
+        if p.text.strip().startswith("下表")
+        and p._p.xpath("following-sibling::*[1][self::w:p]/w:pPr/w:pStyle[starts-with(@w:val,'Heading')]")
+    ]
+    if not refs:
         return
-    refs = [p for p in doc.paragraphs if p.text.strip().startswith("下表")]
-    if len(refs) != 1:
-        return
-    ref = refs[0]
-    if not ref._p.xpath("following-sibling::*[1][self::w:p]/w:pPr/w:pStyle[starts-with(@w:val,'Heading')]"):
-        return
-    labels = [cell.text.strip() for cell in table.rows[0].cells]
-    if len(set(labels)) < 3 or not all(0 < len(label) <= 12 for label in labels):
-        return
-    if not any(len(label) >= 2 and label in ref.text for label in labels):
-        return
-    ref._p.addnext(table._tbl)
-    ref.paragraph_format.keep_with_next = True
-    props = table.rows[0]._tr.get_or_add_trPr()
-    if props.find(qn("w:tblHeader")) is None:
-        props.append(OxmlElement("w:tblHeader"))
+    matches = {ref: [] for ref in refs}
+    for table in reversed(doc.tables):
+        if table._tbl.xpath("following-sibling::*[1][not(self::w:sectPr or self::w:tbl)]"):
+            break
+        if len(table.rows) < 2:
+            continue
+        labels = [cell.text.strip() for cell in table.rows[0].cells]
+        if len(set(labels)) < 3 or not all(0 < len(label) <= 12 for label in labels):
+            continue
+        candidates = [ref for ref in refs if any(len(s) >= 2 and s in ref.text for s in labels)]
+        for ref in candidates:
+            matches[ref].append(table if len(candidates) == 1 else None)
+    for ref, tables in matches.items():
+        if len(tables) != 1 or tables[0] is None:
+            continue
+        table = tables[0]
+        ref._p.addnext(table._tbl)
+        ref.paragraph_format.keep_with_next = True
+        props = table.rows[0]._tr.get_or_add_trPr()
+        if props.find(qn("w:tblHeader")) is None:
+            props.append(OxmlElement("w:tblHeader"))
 
 
 def design(doc, accent):
@@ -105,6 +114,18 @@ def design(doc, accent):
         style = paragraph.style.style_id
         if style in {"Title", "Heading1"}:
             in_chapter = style == "Heading1"
+        elif (
+            in_chapter and style == "BodyText"
+            and re.fullmatch(r"[\u4e00-\u9fff（）]{2,16}：", paragraph.text)
+            and not paragraph._p.xpath("./w:pPr/w:numPr")
+        ):
+            paragraph.paragraph_format.keep_with_next = True
+            paragraph.paragraph_format.space_before = Pt(6)
+            for run in paragraph.runs:
+                if run.bold is None:
+                    run.bold = True
+                if run.font.color.rgb is None:
+                    run.font.color.rgb = accent
         elif (
             in_chapter
             and style == "BodyText"
