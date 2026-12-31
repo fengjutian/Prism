@@ -170,7 +170,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   }
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
-  const [showExpert, setShowExpert] = useState(false);
+  const [showExpert, setShowExpert] = useState(Boolean(id));
   const editor = useRef<HTMLDivElement>(null);
   const [activeTemplate, setActiveTemplate] = useState<string>();
   const [category, setCategory] = useState<WordCategory>("common");
@@ -304,7 +304,6 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   );
   const assistant = (
     <div className="ws-box ws-write" ref={editor}>
-      {!file && discardDialog}
       <div className="word-studio-row">
         <strong>
           <Sparkles size={16} /> {t("Word 专家")}
@@ -524,26 +523,36 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   if (id)
     return (
       <div className="workspace-page word-studio">
-        <div className="ws-actions">
+        {discardDialog}
+        <div className="ws-actions ws-detail-head">
           <Button icon={<ArrowLeft size={16} />} onClick={() => guard(() => navigate("/office/word"))}>
             {t("返回工作台")}
           </Button>
-          <strong>{name}</strong>
+          <strong title={name}>{name}</strong>
           {item && (
-            <Button disabled={dirty || busy} onClick={() => setEditing((v) => !v)}>
-              {editing ? t("原稿预览") : t("段落编辑")}
-            </Button>
+            <>
+              <Button type="primary" disabled={dirty || busy} onClick={() => setEditing((v) => !v)}>
+                {editing ? t("原稿预览") : t("段落编辑")}
+              </Button>
+              <Button
+                icon={<Sparkles size={16} />}
+                aria-expanded={showExpert}
+                onClick={() => setShowExpert(!showExpert)}
+              >
+                {t("Word 专家")}
+              </Button>
+            </>
           )}
         </div>
         {retry}
         {fetching && t("加载中…")}
         {item && (
-          <div className={editing ? "ws-editor" : "ws-editor ws-reading"}>
+          <div className={`ws-editor${editing ? "" : " ws-reading"}${showExpert ? "" : " ws-wide"}`}>
             <div className="ws-box">
               {!editing && <WordPreview id={item.id} filename={artifactFilename(item.path)} studio />}
               <div hidden={!editing}>{(editing || edited) && localEditor}</div>
             </div>
-            {assistant}
+            {showExpert && assistant}
           </div>
         )}
       </div>

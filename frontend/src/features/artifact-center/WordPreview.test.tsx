@@ -75,10 +75,16 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await act(async () => toggle?.click());
     expect(container.querySelector(".ws-pages")).toBeNull();
     await act(async () =>
-      container.querySelector<HTMLButtonElement>('.ws-tools [aria-label="下一页"]')?.click(),
+      container.querySelector<HTMLButtonElement>('.ws-page-bar [aria-label="下一页"]')?.click(),
     );
     await act(async () => toggle?.click());
     expect(container.querySelectorAll(".ws-pages button")[1]?.getAttribute("aria-current")).toBe("page");
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('.ws-page-bar [aria-label="放大画布"]')?.click(),
+    );
+    expect(container.querySelector("canvas")?.style.width).toBe("110%");
+    await click("110%");
+    expect(container.querySelector("canvas")?.style.width).toBe("100%");
     const draft = new File(["draft"], "copy.docx");
     await act(async () => root.render(<WordPreview key="copy" draft={draft} filename={draft.name} />));
     await act(async () => vi.dynamicImportSettled());

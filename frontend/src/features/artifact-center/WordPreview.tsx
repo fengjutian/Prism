@@ -1,5 +1,14 @@
 import {Button} from "@prism/ui";
-import {ChevronLeft, ChevronRight, Download, PanelLeftClose, PanelLeftOpen} from "lucide-react";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Minus,
+  Plus,
+  Maximize2,
+} from "lucide-react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
 import {useEffect, useRef, useState} from "react";
 import {
@@ -65,6 +74,10 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     };
   }, [pdf, studio]);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const [zoom, setZoom] = useState(100);
+  const [fitWidth, setFitWidth] = useState(false);
+  const detail = studio && !draft;
   const [saving, setSaving] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -76,6 +89,10 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     setSnapshot(undefined);
     setLocalPage("");
     setFailed(false);
+    if (attempt > 0) {
+      setChanges(undefined);
+      setText(markdown);
+    }
     async function load() {
       if (mode === "changes") {
         const result = await request<Changes>(
@@ -129,7 +146,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
       controller.abort();
       setPdf(undefined);
     };
-  }, [id, mode, markdown, draft, rendered]);
+  }, [id, mode, markdown, draft, rendered, attempt]);
 
   useEffect(() => {
     if (!pdf || mode !== "pages") return;
@@ -240,7 +257,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
               </Button>
             </div>
           )}
-          {studio && pager}
+          {studio && !detail && pager}
           <div className="ws-downloads" style={studio ? undefined : {display: "contents"}}>
             <Button
               icon={studio ? <Download size={14} /> : undefined}
@@ -260,7 +277,10 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
         </div>
         {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
         {failed ? (
-          <p role="alert">{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
+          <div role="alert">
+            <p>{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
+            {detail && <Button onClick={() => setAttempt((n) => n + 1)}>{t("重试")}</Button>}
+          </div>
         ) : mode === "text" ? (
           <pre
             style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
@@ -315,7 +335,16 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
             />
           </div>
         ) : !pdf ? (
-          t("加载中…")
+          detail ? (
+            <div className="ws-sheet ws-wait" role="status">
+              <div className="ws-placeholder">
+                <div aria-hidden="true" />
+                {t("正在加载分页预览…")}
+              </div>
+            </div>
+          ) : (
+            t("加载中…")
+          )
         ) : (
           <>
             {!studio && pager}
@@ -331,9 +360,43 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
               <canvas
                 ref={canvas}
                 aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
-                style={{width: "100%", display: "block"}}
+                style={{
+                  width: detail ? zoom + "%" : "100%",
+                  maxWidth: detail ? (fitWidth ? "none" : zoom * 9.6) : undefined,
+                  display: "block",
+                }}
               />
             </div>
+            {detail && (
+              <div className="ws-page-bar">
+                {pager}
+                <div className="ws-actions">
+                  <Button aria-label={t("缩小画布")} disabled={zoom <= 50} onClick={() => setZoom(zoom - 10)}>
+                    <Minus size={15} />
+                  </Button>
+                  <Button type="text" title={t("重置缩放")} onClick={() => setZoom(100)}>
+                    {zoom}%
+                  </Button>
+                  <Button
+                    aria-label={t("放大画布")}
+                    disabled={zoom >= 200}
+                    onClick={() => setZoom(zoom + 10)}
+                  >
+                    <Plus size={15} />
+                  </Button>
+                  <Button
+                    icon={<Maximize2 size={14} />}
+                    aria-pressed={fitWidth && zoom === 100}
+                    onClick={() => {
+                      setZoom(100);
+                      setFitWidth(!fitWidth || zoom !== 100);
+                    }}
+                  >
+                    {t("适应宽度")}
+                  </Button>
+                </div>
+              </div>
+            )}
           </>
         )}
       </div>
