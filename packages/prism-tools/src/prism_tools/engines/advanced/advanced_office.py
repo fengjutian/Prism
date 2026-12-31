@@ -312,7 +312,7 @@ def _chart_preview(body):
         return result.getvalue()
 
 
-def _office_pdf(ext, body):
+def _office_pdf(ext, body, *, word_converter=None):
     if ext == ".docx":
         body = _chart_preview(body)
     has_contents = False
@@ -347,6 +347,11 @@ def _office_pdf(ext, body):
         root = Path(tmp)
         source = root / ("source" + ext)
         source.write_bytes(body)
+        if ext == ".docx" and word_converter and word_converter(program, source):
+            result = source.with_suffix(".pdf")
+            if result.stat().st_size > 16 * 1024**2:
+                raise ValueError
+            return "pdf", result.read_bytes()
         subprocess.run(
             [
                 program,

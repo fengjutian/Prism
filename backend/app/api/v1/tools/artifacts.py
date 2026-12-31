@@ -41,6 +41,7 @@ from app.schemas.dto import (
     as_read,
 )
 from app.services.artifacts import doc_edit
+from app.services.artifacts.word_preview import preview_pdf_bytes
 from app.services.artifacts.service import artifact_conversation_filter, artifact_storage_key, stored_path
 from app.services.governance import abac, sensitivity, watermark
 from app.services.tooling.office.deck.deck_preview import preview_copy
@@ -277,7 +278,10 @@ def download_artifact(
             if suffix not in {".pptx", ".docx"} or path.stat().st_size > 16 * 1024**2:
                 raise ValueError
             body = path.read_bytes()
-            _, pdf = _office_pdf(suffix, preview_copy(body) if suffix == ".pptx" else body)
+            if suffix == ".docx":
+                pdf = preview_pdf_bytes((principal.tenant_id, principal_actor(principal)), artifact.id, body)
+            else:
+                _, pdf = _office_pdf(suffix, preview_copy(body))
             if not pdf.startswith(b"%PDF-"):
                 raise ValueError
         except Exception as exc:

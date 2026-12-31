@@ -37,6 +37,7 @@ type Changes = {
 type Props = {
   filename: string;
   studio?: boolean;
+  excerpt?: string;
   toolbar?: HTMLElement | null;
   onPages?: (count: number | undefined) => void;
 } & (
@@ -44,7 +45,17 @@ type Props = {
   | {draft: File; id?: never; markdown?: never; rendered?: Blob}
 );
 
-export function WordPreview({id = "", filename, markdown, studio, draft, rendered, toolbar, onPages}: Props) {
+export function WordPreview({
+  id = "",
+  filename,
+  markdown,
+  studio,
+  draft,
+  rendered,
+  toolbar,
+  onPages,
+  excerpt,
+}: Props) {
   const [snapshot, setSnapshot] = useState<Blob>();
   const [localPage, setLocalPage] = useState("");
   const {t} = usePreferences();
@@ -52,6 +63,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const [text, setText] = useState(markdown);
   const [changes, setChanges] = useState<Changes>();
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
+  const [painted, setPainted] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
   const [collapsed, setCollapsed] = useState(false);
   const navigation = useRef<HTMLElement>(null);
@@ -92,6 +104,13 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const [engineChoice, setEngineChoice] = useState<Engine>("server");
   const [available, setAvailable] = useState<NativeEngine[]>([]);
   const [continuous, setContinuous] = useState(Boolean(detail));
+  const prioritize = continuous && pdf !== painted;
+  useEffect(() => {
+    if (!pdf || !prioritize) return;
+    // Don't starve navigation if the initial page fails or is scrolled away.
+    const timer = window.setTimeout(() => setPainted(pdf), 800);
+    return () => window.clearTimeout(timer);
+  }, [pdf, prioritize]);
   const [fitPage, setFitPage] = useState(false);
   const [timeout, setTimeoutError] = useState(false);
   const [stage, setStage] = useState<"fetch" | "parse" | "fallback">("fetch");
@@ -310,7 +329,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
               aria-pressed={n === page}
               onClick={() => go(n)}
             >
-              {detail && <WordPageCanvas thumbnail pdf={pdf} index={n} />}
+              {detail && <WordPageCanvas thumbnail deferred={prioritize} pdf={pdf} index={n} />}
               <span>{t("第 {0} 页", n)}</span> <span>{outline.get(n)}</span>
             </Button>
           ))}
@@ -478,14 +497,21 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
         ) : !pdf ? (
           detail ? (
             <div className="ws-sheet ws-wait" role="status">
-              <div className="ws-placeholder">
-                <div aria-hidden="true" />
-                {stage === "parse"
-                  ? t("正在解析 PDF…")
-                  : stage === "fallback"
-                    ? t("正在切换到浏览器预览…")
-                    : t("正在加载分页预览…")}
-              </div>
+              {excerpt && engineChoice === "server" && stage !== "fallback" ? (
+                <div className="ws-excerpt">
+                  <small>{stage === "parse" ? t("正在解析 PDF…") : t("正文速览 · 正在生成分页预览…")}</small>
+                  <p aria-live="off">{excerpt}</p>
+                </div>
+              ) : (
+                <div className="ws-placeholder">
+                  <div aria-hidden="true" />
+                  {stage === "parse"
+                    ? t("正在解析 PDF…")
+                    : stage === "fallback"
+                      ? t("正在切换到浏览器预览…")
+                      : t("正在加载分页预览…")}
+                </div>
+              )}
             </div>
           ) : (
             t("加载中…")
@@ -529,7 +555,12 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
                       fitPage ? undefined : {width: zoom + "%", maxWidth: fitWidth ? "none" : zoom * 9.6}
                     }
                   >
-                    <WordPageCanvas pdf={pdf} index={i + 1} />
+                    <WordPageCanvas
+                      pdf={pdf}
+                      index={i + 1}
+                      deferred={prioritize && i + 1 !== page}
+                      onPaint={setPainted}
+                    />
                   </div>
                 ))
               ) : (

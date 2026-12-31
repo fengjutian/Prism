@@ -6112,6 +6112,7 @@ export const english = new Map<string, string>([
   ["Word 专家", "Word expert"],
   ["按文件名搜索", "Search by filename"],
   ["页面导航", "Page navigation"],
+  ["正文速览 · 正在生成分页预览…", "Text preview · Preparing pages…"],
   ["正在解析 PDF…", "Parsing PDF…"],
   ["正在切换到浏览器预览…", "Switching to browser preview…"],
   ["第 {0} 页渲染失败，请切换到单页重试。", "Page {0} could not render. Retry in single-page mode."],

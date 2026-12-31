@@ -182,6 +182,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   const [immersive, setImmersive] = useState(false);
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
   const [pageCount, setPageCount] = useState<number>();
+  const [excerpt, setExcerpt] = useState("");
   useEffect(() => {
     if (!immersive) return;
     function exit(event: KeyboardEvent) {
@@ -437,6 +438,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             </Button>
           </div>
           <WordInsights
+            onExcerpt={setExcerpt}
             id={id}
             file={edited ?? file}
             pages={edited || editing ? undefined : pageCount}
@@ -659,6 +661,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             <div className="ws-box">
               {!editing && (
                 <WordPreview
+                  excerpt={excerpt}
                   id={item.id}
                   filename={artifactFilename(item.path)}
                   studio

@@ -763,6 +763,18 @@
   display: flex;
   justify-content: center;
 }
+.ws-excerpt {
+  width: min(100%, 960px);
+  padding: 4% 7%;
+  background: var(--surface);
+  overflow: hidden;
+  line-height: 1.8;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.ws-excerpt p::first-line {
+  font-weight: 600;
+}
 .ws-placeholder {
   width: min(100%, 760px);
   background: var(--surface);

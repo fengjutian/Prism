@@ -6,17 +6,21 @@ export function WordPageCanvas({
   pdf,
   index,
   thumbnail = false,
+  deferred = false,
+  onPaint,
 }: {
   pdf: PDFDocumentProxy;
   index: number;
   thumbnail?: boolean;
+  deferred?: boolean;
+  onPaint?: (pdf: PDFDocumentProxy) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const [failed, setFailed] = useState(false);
   const {t} = usePreferences();
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || deferred) return;
     let generation = 0;
     let cancel: (() => void) | undefined;
     function release() {
@@ -43,6 +47,7 @@ export function WordPageCanvas({
       cancel = () => task.cancel();
       try {
         await task.promise;
+        if (ticket === generation) onPaint?.(pdf);
       } finally {
         page.cleanup();
       }
@@ -70,7 +75,7 @@ export function WordPageCanvas({
       observer.disconnect();
       release();
     };
-  }, [index, pdf, thumbnail]);
+  }, [index, pdf, thumbnail, deferred, onPaint]);
   if (failed)
     return thumbnail ? null : <p role="alert">{t("第 {0} 页渲染失败，请切换到单页重试。", index)}</p>;
   return (

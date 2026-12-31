@@ -30,6 +30,7 @@ export function inspectWordSource(bytes: Uint8Array) {
   const punctuation = paragraphs.filter((r) => /([，。；：])\1|[ \t]{3,}/.test(r.text)).length;
   return {
     characters: text.replace(/\s/g, "").length,
+    excerpt: text.slice(0, 900),
     tables: doc.objects.tables.length,
     images: doc.objects.pictures.length,
     checks: [
@@ -44,11 +45,13 @@ export function inspectWordSource(bytes: Uint8Array) {
 export function WordInsights({
   id,
   file,
+  onExcerpt,
   pages,
   history,
 }: {
   id?: string;
   file?: File;
+  onExcerpt?: (value: string) => void;
   pages?: number;
   history?: string[];
 }) {
@@ -64,7 +67,10 @@ export function WordInsights({
       const source = file ?? (id ? await fetchArtifactBlob(id) : undefined);
       if (!source || source.size > 16 * 1024 * 1024) throw new Error();
       const bytes = await source.arrayBuffer();
-      if (!stale) setInfo(inspectWordSource(new Uint8Array(bytes)));
+      if (stale) return;
+      const analysis = inspectWordSource(new Uint8Array(bytes));
+      setInfo(analysis);
+      if (!file) onExcerpt?.(analysis.excerpt);
     }
     void read().catch(() => {
       if (!stale) setInfo(null);
@@ -72,7 +78,7 @@ export function WordInsights({
     return () => {
       stale = true;
     };
-  }, [id, file]);
+  }, [id, file, onExcerpt]);
   useEffect(() => {
     if (!history?.length) return;
     let stale = false;
