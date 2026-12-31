@@ -5747,6 +5747,11 @@ export const english = new Map<string, string>([
   ["Word 工作台", "Word Studio"],
   ["段落编辑", "Edit paragraphs"],
   ["整段格式", "Paragraph formatting"],
+  ["选区格式","Selection formatting"],
+  ["清除选区格式","Clear selection formatting"],
+  ["切换到整段","Switch to paragraph"],
+  ["局部格式预览","Inline formatting preview"],
+  ["已选中「{0}」","Selected “{0}”"],
   ["字体", "Font"],
   ["字号", "Font size"],
   ["字体沿用原稿", "Original font"],
@@ -5760,8 +5765,8 @@ export const english = new Map<string, string>([
   ["两端对齐", "Justify"],
   ["沿用原稿格式", "Restore original formatting"],
   [
-    "格式应用于整段。加粗和斜体依次切换为开启、关闭、沿用原稿。",
-    "Formatting affects the entire paragraph. Bold and italic cycle through on, off and original.",
+    "选中文字可单独设置字体、字号、粗斜体。对齐始终作用于整段。",
+    "Select text to change its font, size, bold or italic. Alignment applies to the entire paragraph.",
   ],
   ["放弃未保存的修改？", "Discard unsaved changes?"],
   [

@@ -55,7 +55,9 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(bold.getAttribute("aria-pressed")).toBe("mixed");
     await click("重做");
     expect(bold.getAttribute("aria-pressed")).toBe("true");
+    expect(input.style.fontWeight).toBe("bold");
     await click("撤销");
+    expect(input.style.fontWeight).toBe("");
     const warning = new Event("beforeunload", {cancelable: true});
     window.dispatchEvent(warning);
     expect(warning.defaultPrevented).toBe(true);

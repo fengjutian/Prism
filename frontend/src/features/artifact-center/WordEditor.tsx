@@ -1,8 +1,8 @@
 import {Button, Input, Textarea} from "@prism/ui";
-import {useEffect, useState} from "react";
+import {type CSSProperties, useEffect, useState} from "react";
 import {fetchArtifactBlob, saveResultBlob} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {difference, openDocx, type ParagraphEdit, type WordFormat} from "./docxEditing";
+import {difference, openDocx, paintRange, shiftRanges, type ParagraphEdit, type WordFormat,type WordRange} from "./docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
 
 type Edits = Map<number, ParagraphEdit>;
@@ -35,6 +35,13 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   const [active, setActive] = useState(-1);
   const [draft, setDraft] = useState("");
   const [pendingFormat, setPendingFormat] = useState<WordFormat>();
+  const [pendingRanges,setPendingRanges]=useState<WordRange[]>();
+  const [selection,setSelection]=useState<{start:number;end:number}>();
+  function resetFormatting(){
+    setPendingFormat(undefined);
+    setPendingRanges(undefined);
+    setSelection(undefined);
+  }
   const [history, setHistory] = useState<Edits[]>([new Map()]);
   const [position, setPosition] = useState(0);
   const [saved, setSaved] = useState<Edits>(history[0]);
@@ -66,7 +73,27 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   const original = edits.get(active)?.text ?? row?.text ?? "";
   const appliedFormat = edits.get(active)?.format ?? {};
   const format = pendingFormat ?? appliedFormat;
-  const dirty = original !== draft || !sameFormat(format, appliedFormat);
+  const previewStyle = (style: WordFormat): CSSProperties => ({
+    fontFamily: style.family,
+    fontSize: style.size ? `${style.size}pt` : undefined,
+    fontWeight: style.bold === undefined ? undefined : style.bold ? "bold" : "normal",
+    fontStyle: style.italic === undefined ? undefined : style.italic ? "italic" : "normal",
+    textAlign: style.align === "both" ? "justify" : style.align,
+  });
+  const appliedRanges=edits.get(active)?.ranges??[];
+  const ranges=pendingRanges??appliedRanges;
+  const dirty = original !== draft || !sameFormat(format, appliedFormat)||JSON.stringify(ranges)!==JSON.stringify(appliedRanges);
+  const selectedStyle=selection?ranges.find(r=>r.start<=selection.start&&r.end>=selection.end)?.style:undefined;
+  function updateFormat(next:WordFormat,patch?:WordFormat){
+    if(!selection){
+      setPendingFormat(next);
+      if(!patch)setPendingRanges([]);
+    }else if(patch&&"align" in patch){
+      setPendingFormat({...format,align:patch.align});
+    }else{
+      setPendingRanges(paintRange(ranges,selection.start,selection.end,patch));
+    }
+  }
   const unsaved =
     dirty ||
     edits.size !== saved.size ||
@@ -113,7 +140,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
       setHistory(stack);
       setPosition(index);
       setDraft(next.get(active)?.text ?? row?.text ?? "");
-      setPendingFormat(undefined);
+      resetFormatting();
       setError(false);
     } catch {
       setError(true);
@@ -122,8 +149,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   function apply() {
     if (!row || invalid || !dirty) return;
     const next = new Map(edits);
-    if (draft === row.text && sameFormat(format, {})) next.delete(active);
-    else next.set(active, {text: draft, format});
+    if (draft === row.text && sameFormat(format, {})&&!ranges.length) next.delete(active);
+    else next.set(active, {text: draft, format,ranges});
     const stack = [...history.slice(0, position + 1), next].slice(-51);
     move(stack, stack.length - 1);
   }
@@ -191,7 +218,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
               );
               setActive(first?.index ?? -1);
               setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
-              setPendingFormat(undefined);
+              resetFormatting();
             }}
           >
             {text}
@@ -219,7 +246,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
               onClick={() => {
                 setActive(r.index);
                 setDraft(edits.get(r.index)?.text ?? r.text);
-                setPendingFormat(undefined);
+                resetFormatting();
               }}
             >
               <span>
@@ -237,34 +264,43 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
         {row && (
           <div className="ws-edit-body">
             <strong>{label(row)}</strong>
-            <WordFormatBar format={format} disabled={busy} onChange={setPendingFormat} />
+            {selection&&<div className="ws-row"><small>{t("已选中「{0}」",draft.slice(selection.start,selection.end).slice(0,40))}</small>
+            <Button size="small" onClick={()=>setSelection(undefined)}>{t("切换到整段")}</Button></div>}
+            <WordFormatBar selection={!!selection} hasRanges={!!ranges.length} format={selection?{...selectedStyle,align:format.align}:format} disabled={busy} onChange={updateFormat} />
             <Textarea
+              style={previewStyle(format)}
               rows={7}
               value={draft}
               disabled={busy}
               aria-label={t("编辑文本")}
               maxLength={50000}
-              onChange={(e) => setDraft(e.target.value)}
+              onSelect={e=>{
+                const {selectionStart:start,selectionEnd:end}=e.currentTarget;
+                setSelection(end>start?{start,end}:undefined);
+              }}
+              onChange={(e) => {
+                setPendingRanges(shiftRanges(ranges,draft,e.target.value));
+                setSelection(undefined);
+                setDraft(e.target.value);
+              }}
             />
             {invalid && <small role="alert">{t("请去掉制表符，每次最多新增 1000 段。")}</small>}
+            {!!ranges.length&&<div className="ws-diff"><small>{t("局部格式预览")}</small>
+              <p style={{...previewStyle(format),whiteSpace:"pre-wrap"}}>
+                {ranges.map((range,i)=><span key={range.start}>{draft.slice(ranges[i-1]?.end??0,range.start)}<span style={previewStyle(range.style)}>{draft.slice(range.start,range.end)}</span></span>)}
+                {draft.slice(ranges[ranges.length-1].end)}
+              </p>
+            </div>}
             {(dirty || comparing) && (
               <div className="ws-diff" style={{whiteSpace: "pre-wrap"}}>
                 <small>{t("原文")}</small>
-                <p>
+                <p style={comparing ? undefined : previewStyle(appliedFormat)}>
                   {diff.prefix}
                   <del>{diff.removed}</del>
                   {diff.suffix}
                 </p>
                 <small>{t("修改后")}</small>
-                <p
-                  style={{
-                    fontFamily: format.family,
-                    fontSize: format.size ? `${format.size}pt` : undefined,
-                    fontWeight: format.bold === undefined ? undefined : format.bold ? "bold" : "normal",
-                    fontStyle: format.italic === undefined ? undefined : format.italic ? "italic" : "normal",
-                    textAlign: format.align === "both" ? "justify" : format.align,
-                  }}
-                >
+                <p style={previewStyle(format)}>
                   {diff.prefix}
                   <ins>{diff.added}</ins>
                   {diff.suffix}
@@ -276,7 +312,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                 disabled={busy || !dirty}
                 onClick={() => {
                   setDraft(original);
-                  setPendingFormat(undefined);
+                  resetFormatting();
                 }}
               >
                 {t("放弃修改")}

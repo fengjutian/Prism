@@ -5,12 +5,16 @@ import type {WordFormat} from "./docxEditing";
 
 export function WordFormatBar({
   format,
+  selection,
+  hasRanges,
   disabled,
   onChange,
 }: {
   format: WordFormat;
+  selection:boolean;
+  hasRanges:boolean;
   disabled: boolean;
-  onChange: (format: WordFormat) => void;
+  onChange: (format: WordFormat,patch?:WordFormat) => void;
 }) {
   const {t} = usePreferences();
   const fonts = ["宋体", "微软雅黑", "黑体", "仿宋", "楷体", "Arial", "Calibri", "Times New Roman"];
@@ -18,10 +22,10 @@ export function WordFormatBar({
     const next = {...format, ...patch};
     for (const key of Object.keys(next) as (keyof WordFormat)[])
       if (next[key] === undefined) delete next[key];
-    onChange(next);
+    onChange(next,patch);
   };
   return (
-    <div className="ws-actions" role="group" aria-label={t("整段格式")}>
+    <div className="ws-actions" role="group" aria-label={selection?t("选区格式"):t("整段格式")}>
       <Select
         size="small"
         disabled={disabled}
@@ -90,10 +94,10 @@ export function WordFormatBar({
           <Icon size={15} />
         </Button>
       ))}
-      <Button size="small" disabled={disabled || !Object.keys(format).length} onClick={() => onChange({})}>
-        {t("沿用原稿格式")}
+      <Button size="small" disabled={disabled || (!hasRanges&&!Object.keys(format).length)} onClick={() => onChange({})}>
+        {selection?t("清除选区格式"):t("沿用原稿格式")}
       </Button>
-      <small>{t("格式应用于整段。加粗和斜体依次切换为开启、关闭、沿用原稿。")}</small>
+      <small>{t("选中文字可单独设置字体、字号、粗斜体。对齐始终作用于整段。")}</small>
     </div>
   );
 }
