@@ -6,10 +6,12 @@ import re
 
 from app.core.errors import AppError, ErrorCode
 from app.services.git import history_reports
+from app.services.git.performance_audit import audit_repository
 from app.services.git.repo import _run_git, ensure_repo
 from app.services.git.target import GitTarget
 
 TOOLS = {
+    "git.performance_audit": "只读检查仓库提交中的性能线索，返回技术栈、文件位置和覆盖范围，不运行项目。",
     **{k: v[0] for k, v in history_reports.GIT.items()},
     "git.untracked_files": "列出 Git 未跟踪文件路径，排除已忽略项。",
     "git.deleted_files": "列出 Git 工作区已删除但尚未暂存删除的文件路径。",
@@ -31,13 +33,17 @@ def schema(name: str) -> dict:
         "repo": {"type": "string", "minLength": 1, "maxLength": 1024},
         "limit": {"type": "integer", "minimum": 1, "maximum": 500, "default": 100},
     }
-    if name == "git.changed_files":
+    if name == "git.performance_audit":
+        del props["limit"]
+    if name in {"git.changed_files", "git.performance_audit"}:
         props["revision"] = {"type": "string", "pattern": _REVISION, "default": "HEAD"}
     return {"type": "object", "properties": props, "required": ["repo"], "additionalProperties": False}
 
 
 def inspect(target: GitTarget, name: str, arguments: dict) -> dict:
     ensure_repo(target)
+    if name == "git.performance_audit":
+        return audit_repository(target, arguments.get("revision", "HEAD"))
     if name in history_reports.GIT:
         return history_reports.report(target, name, arguments)
     limit = max(1, min(500, int(arguments.get("limit", 100))))

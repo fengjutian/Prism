@@ -51,6 +51,7 @@ from app.services.git import (
     unstage_paths,
 )
 from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
+from app.services.git.inspect_refs import inspect
 from app.services.tooling.builtin.git import ensure_git_tools
 
 _ERRORS: ResponsesSpec = {
@@ -149,6 +150,17 @@ def update_git_roots(
         total=len(entries),
         enabled=git_enabled(),
     )
+
+
+@router.get("/git/performance-audit", responses=_ERRORS)
+def git_performance_audit(
+    repo: str = Query(min_length=1, max_length=1024),
+    revision: str = Query("HEAD", pattern=r"^(HEAD|[0-9a-fA-F]{7,64})$"),
+    _principal: Principal = Depends(require_permission(READ)),
+) -> dict:
+    """只读分析授权仓库中的指定提交，不运行仓库代码。"""
+    _require_enabled()
+    return inspect(resolve_target(repo), "git.performance_audit", {"revision": revision})
 
 
 @router.get("/git/status", response_model=GitStatusRead, responses=_ERRORS)

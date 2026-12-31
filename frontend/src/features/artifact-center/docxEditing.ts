@@ -256,6 +256,28 @@ function applyRunFormat(run: Element, style: WordFormat) {
       property(props, tag, runOrder).setAttributeNS(W, "w:val", String(Math.round(style.size * 2)));
 }
 
+function readPaper(section?: Element) {
+  const size = section && direct(section, "pgSz")[0];
+  const margin = section && direct(section, "pgMar")[0];
+  const dimension = (el: Element | undefined, key: string, fallback: number, min: number) => {
+    const raw = el?.getAttributeNS(W, key);
+    const value = Number(raw);
+    return raw && Number.isInteger(value) && value >= min && value <= 31680 ? value : fallback;
+  };
+  const landscape = size?.getAttributeNS(W, "orient") === "landscape";
+  const width = dimension(size, "w", landscape ? 16838 : 11906, 1440);
+  const height = dimension(size, "h", landscape ? 11906 : 16838, 1440);
+  const edge = (key: string, extent: number) => Math.min(dimension(margin, key, 1417, 0), extent * 0.45);
+  return {
+    width,
+    height,
+    left: edge("left", width),
+    right: edge("right", width),
+    top: edge("top", height),
+    bottom: edge("bottom", height),
+  };
+}
+
 export function openDocx(bytes: Uint8Array) {
   if (bytes.length > LIMIT) throw new Error();
   const seen = new Set<string>();
@@ -313,6 +335,20 @@ export function openDocx(bytes: Uint8Array) {
       defaultStyle = id;
   }
   const startsPage = new Set<number>();
+  const body = xml.getElementsByTagNameNS(W, "body")[0];
+  const lastPaper = readPaper(direct(body, "sectPr")[0]);
+  const papers = blocks.map(() => lastPaper);
+  let paper = lastPaper;
+  // A paragraph section break describes the section ending at that paragraph.
+  for (let i = order.length - 1; i >= 0; i--) {
+    const index = order[i];
+    const {p, cell} = blocks[index];
+    const pp = !cell && direct(p, "pPr")[0];
+    const section = pp && direct(pp, "sectPr")[0];
+    if (section) paper = readPaper(section);
+    papers[index] = paper;
+  }
+  const spans: WordRange[][] = blocks.map(() => []);
   const endsPage = new Set<number>();
   const chain = (id: string) => {
     const result: Element[] = [];
@@ -328,13 +364,10 @@ export function openDocx(bytes: Uint8Array) {
   };
   const styles = blocks.map(({p, cell}, index): WordFormat => {
     const pp = direct(p, "pPr")[0];
-    const run = direct(p, "r")[0];
-    const props = run && direct(run, "rPr")[0];
+    const runs = direct(p, "r");
     const val = (el?: Element) => el?.getAttributeNS(W, "val");
     const inherited = chain((pp && val(direct(pp, "pStyle")[0])) || defaultStyle);
     const paraProps = [pp, ...inherited.map((n) => direct(n, "pPr")[0])];
-    const chars = chain((props && val(direct(props, "rStyle")[0])) || "");
-    const runProps = [props, ...chars.concat(inherited).map((n) => direct(n, "rPr")[0])];
     const property = (sources: (Element | undefined)[], tag: string) => {
       for (const node of sources) {
         const found = node && direct(node, tag)[0];
@@ -361,7 +394,11 @@ export function openDocx(bytes: Uint8Array) {
       if (align === "center" || align === "right" || align === "both" || align === "left")
         style.align = align;
     }
-    {
+    const runStyle = (run?: Element): WordFormat => {
+      const props = run && direct(run, "rPr")[0];
+      const chars = chain((props && val(direct(props, "rStyle")[0])) || "");
+      const runProps = [props, ...chars.concat(inherited).map((n) => direct(n, "rPr")[0])];
+      const style: WordFormat = {};
       const fonts = property(runProps, "rFonts");
       const family = fonts?.getAttributeNS(W, "eastAsia") || fonts?.getAttributeNS(W, "ascii");
       if (family) style.family = family;
@@ -374,8 +411,20 @@ export function openDocx(bytes: Uint8Array) {
         const node = property(runProps, tag);
         if (node) style[key] = enabled(node);
       }
+      return style;
+    };
+    if (
+      runs.length > 1 &&
+      Array.from(p.children).every((el) => el.localName === "pPr" || el.localName === "r")
+    ) {
+      let start = 0;
+      for (const run of runs) {
+        const end = start + direct(run, "t").reduce((n, t) => n + (t.textContent?.length ?? 0), 0);
+        if (end > start) spans[index].push({start, end, style: runStyle(run)});
+        start = end;
+      }
     }
-    return style;
+    return {...style, ...runStyle(runs[0])};
   });
   const rows = blocks.map(({p, cell}, index) => {
     const runs = Array.from(p.children);
@@ -460,6 +509,9 @@ export function openDocx(bytes: Uint8Array) {
     startsPage,
     endsPage,
     styles,
+    spans,
+    papers,
+    lastPaper,
     save(edits: ReadonlyMap<number, string | ParagraphEdit>, name: string) {
       return new File([new Uint8Array(pack(edits))], name, {type: TYPE});
     },

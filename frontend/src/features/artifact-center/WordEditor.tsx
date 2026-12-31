@@ -169,11 +169,13 @@ export function WordEditor({
   if (paper)
     for (const r of rows) {
       const size = edits.get(r.index)?.format.size ?? doc.styles[r.index].size ?? 12;
-      const columns = Math.max(1, Math.floor((32 * 12) / size));
+      const sheet = doc.papers[r.index];
+      const columns = Math.max(1, Math.floor((sheet.width - sheet.left - sheet.right) / (20 * size)));
+      const capacity = (sheet.height - sheet.top - sheet.bottom) / (20 * 18);
       const height = (edits.get(r.index)?.text ?? r.text)
         .split("\n")
         .reduce((n, s) => n + (Math.max(1, Math.ceil(s.length / columns)) * size) / 12, 1);
-      if (lines && (newPage || doc.startsPage.has(r.index) || lines + height > 36)) {
+      if (lines && (newPage || doc.startsPage.has(r.index) || lines + height > capacity)) {
         pages.push([]);
         lines = 0;
       }
@@ -182,6 +184,39 @@ export function WordEditor({
       newPage = doc.endsPage.has(r.index);
     }
   const current = Math.min(page, pages.length - 1);
+  const sheet = doc.papers[pages[current][0]?.index] ?? doc.lastPaper;
+  const margin = (n: number) => String((100 * n) / sheet.width) + "%";
+  const paperText = (r: (typeof rows)[number]) => {
+    const edit = r.index === active ? {text: draft, format, ranges} : edits.get(r.index);
+    const text = edit?.text ?? r.text;
+    if (!text) return t("空段落");
+    const source = doc.spans[r.index];
+    const original = text === r.text ? source : shiftRanges(source, r.text, text);
+    const overrides = edit?.ranges ?? [];
+    if (!original.length && !overrides.length)
+      return <span style={previewStyle({...doc.styles[r.index], ...edit?.format})}>{text}</span>;
+    const cuts = Array.from(
+      new Set([
+        0,
+        text.length,
+        ...original.flatMap((x) => [x.start, x.end]),
+        ...overrides.flatMap((x) => [x.start, x.end]),
+      ]),
+    ).sort((a, b) => a - b);
+    let i = 0,
+      j = 0;
+    return cuts.slice(0, -1).map((start, k) => {
+      while (i < original.length && original[i].end <= start) i++;
+      while (j < overrides.length && overrides[j].end <= start) j++;
+      const base = original[i]?.start <= start ? original[i].style : doc.styles[r.index];
+      const patch = overrides[j]?.start <= start ? overrides[j].style : {};
+      return (
+        <span key={start} style={previewStyle({...base, ...edit?.format, ...patch})}>
+          {text.slice(start, cuts[k + 1])}
+        </span>
+      );
+    });
+  };
   function turnPage(to: number) {
     const first = pages[to]?.find((r) => r.editable);
     setPage(to);
@@ -414,7 +449,16 @@ export function WordEditor({
         )}
       </div>
       <div className={paper ? "ws-paragraphs ws-paper" : "ws-paragraphs"}>
-        <aside>
+        <aside
+          style={
+            paper
+              ? {
+                  aspectRatio: sheet.width + "/" + sheet.height,
+                  padding: [sheet.top, sheet.right, sheet.bottom, sheet.left].map(margin).join(" "),
+                }
+              : undefined
+          }
+        >
           <Input
             aria-label={t("搜索正文")}
             placeholder={t("搜索正文")}
@@ -444,7 +488,8 @@ export function WordEditor({
                   style={
                     paper
                       ? {
-                          ...previewStyle({...doc.styles[r.index], ...edits.get(r.index)?.format}),
+                          ...previewStyle({align: doc.styles[r.index].align, ...edits.get(r.index)?.format}),
+                          display: "block",
                           whiteSpace: "pre-wrap",
                           overflowWrap: "anywhere",
                           width: "100%",
@@ -460,9 +505,7 @@ export function WordEditor({
                       <br />
                     </>
                   )}
-                  {paper
-                    ? (active === r.index ? draft : (edits.get(r.index)?.text ?? r.text)) || t("空段落")
-                    : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
+                  {paper ? paperText(r) : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
                 </span>
               </Button>
             ),
@@ -514,17 +557,16 @@ export function WordEditor({
                 }}
               />
             )}
-            {!!ranges.length && (
+            {(!!ranges.length || !!doc.spans[active]?.length) && (
               <div className="ws-diff">
                 <small>{t("局部格式预览")}</small>
-                <p style={{...previewStyle(format), whiteSpace: "pre-wrap"}}>
-                  {ranges.map((range, i) => (
-                    <span key={range.start}>
-                      {draft.slice(ranges[i - 1]?.end ?? 0, range.start)}
-                      <span style={previewStyle(range.style)}>{draft.slice(range.start, range.end)}</span>
-                    </span>
-                  ))}
-                  {draft.slice(ranges[ranges.length - 1].end)}
+                <p
+                  style={{
+                    ...previewStyle({align: doc.styles[active]?.align, ...format}),
+                    whiteSpace: "pre-wrap",
+                  }}
+                >
+                  {paperText(row)}
                 </p>
               </div>
             )}

@@ -181,6 +181,7 @@ def _run_git(
     max_bytes: int,
     read_query: bool = False,
     check: bool = True,
+    stdin: bytes | None = None,
 ) -> tuple[int, bytes, bytes]:
     """跑一条 git 命令，返回 (退出码, stdout, stderr)。
 
@@ -197,6 +198,7 @@ def _run_git(
         proc = subprocess.run(
             ["git", *full],
             cwd=str(target.root),
+            input=stdin,
             capture_output=True,
             timeout=timeout,
             check=False,

@@ -31,6 +31,20 @@ it("renders interleaved tables, inherited styles and explicit page breaks withou
   const changed = openDocx(doc.pack(new Map([[2, "Updated"]])));
   expect(changed.displayRows.map((r) => r.text)).toEqual(["Before", "Updated", "After"]);
 });
+it("reads section dimensions and preserves margins on save", async () => {
+  const files = unzipSync(await bytes(blankWord("sections.docx")));
+  const main = "word/document.xml";
+  files[main] = strToU8(
+    strFromU8(files[main]).replace(
+      "<w:r><w:t/></w:r>",
+      '<w:pPr><w:sectPr><w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/><w:pgMar w:top="720" w:left="0" w:right="1440" w:bottom="720"/></w:sectPr></w:pPr><w:r><w:t>Landscape</w:t></w:r></w:p><w:p><w:r><w:t>Portrait</w:t></w:r>',
+    ),
+  );
+  const doc = openDocx(zipSync(files));
+  expect(doc.papers[0]).toEqual({width: 15840, height: 12240, top: 720, left: 0, right: 1440, bottom: 720});
+  expect(doc.papers[1]).toMatchObject({width: 11906, height: 16838, left: 1417});
+  expect(openDocx(doc.pack(new Map([[1, "Edited"]]))).papers).toEqual(doc.papers);
+});
 it("writes native formatting for each new paragraph and keeps the original unchanged", async () => {
   const source = openDocx(await bytes(blankWord("blank.docx")));
   const copy = source.save(
@@ -105,6 +119,10 @@ it("preserves untouched styling, images and table cells and locks complex paragr
   const doc = openDocx(zipSync(files));
   expect(doc.rows.map((r) => r.editable)).toEqual([true, false, false, true]);
   expect(doc.rows[3].cell).toMatchObject({table: 1, row: 1, column: 1});
+  expect(doc.spans[0]).toEqual([
+    {start: 0, end: 10, style: {bold: true}},
+    {start: 10, end: 18, style: {}},
+  ]);
   const styled = doc.save(
     new Map([
       [0, {text: doc.rows[0].text, format: {}, ranges: paintRange([], 6, 14, {italic: true})}],
