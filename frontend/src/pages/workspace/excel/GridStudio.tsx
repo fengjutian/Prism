@@ -77,7 +77,7 @@ function inspect(){
 reset()
 const book=current()
 const selected=book.getActiveRange()
-const range=!selected||selected.getNumRows()===1&&selected.getNumColumns()===1?book.getActiveSheet().getDataRange():selected
+const range=!selected||selected.getHeight()===1&&selected.getWidth()===1?book.getActiveSheet().getDataRange():selected
 const rows=read(range)
 const second=book.getSheetByName(against)
 if((mode==="diff"||mode==="reconcile")&&!second)throw Error()
