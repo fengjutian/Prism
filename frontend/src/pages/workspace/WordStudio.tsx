@@ -13,6 +13,18 @@ import {
   BriefcaseBusiness,
   FileSignature,
   ChartColumn,
+  Target,
+  CalendarDays,
+  ListChecks,
+  FlaskConical,
+  ClipboardCheck,
+  History,
+  TrendingUp,
+  Calculator,
+  Users,
+  Contact,
+  GraduationCap,
+  ArrowRightLeft,
   type LucideIcon,
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
@@ -24,17 +36,61 @@ import {blankWord} from "../../features/artifact-center/docxEditing";
 import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../preferences/Preferences";
 import {artifactFilename} from "../../shared/artifactMedia";
+import {fileSize} from "../../shared/format";
 import {useChat} from "../../stores/chat";
 import {useAuth} from "../../stores/auth";
 import {getApiBase} from "../../client/config";
 import {useWorkspace} from "../../stores/workspace";
 import {useUi} from "../../stores/ui";
 import type {Artifact} from "../../types";
-import {wordTaskPrompts} from "./wordTaskPrompts";
+import {wordTaskPrompts, type WordCategory} from "./wordTaskPrompts";
+
+function TemplateCategories({
+  value,
+  onChange,
+}: {
+  value: WordCategory;
+  onChange: (category: WordCategory) => void;
+}) {
+  const {t} = usePreferences();
+  return (
+    <div className="ws-actions">
+      {(
+        [
+          ["common", t("常用模板")],
+          ["project", t("项目与技术")],
+          ["business", t("经营与人事")],
+        ] as const
+      ).map(([id, label]) => (
+        <Button
+          key={id}
+          size="small"
+          type={value === id ? "primary" : "default"}
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+        >
+          {label}
+        </Button>
+      ))}
+    </div>
+  );
+}
 import "./wordStudio.css";
 
 const isDoc = (path: string) => /\.docx$/i.test(path);
 const templateIcons: Record<string, LucideIcon> = {
+  proposal: Target,
+  weekly: CalendarDays,
+  prd: ListChecks,
+  testing: FlaskConical,
+  acceptance: ClipboardCheck,
+  review: History,
+  monthly: TrendingUp,
+  budget: Calculator,
+  customer: Users,
+  role: Contact,
+  training: GraduationCap,
+  handover: ArrowRightLeft,
   minutes: ClipboardList,
   official: Landmark,
   technical: Workflow,
@@ -117,6 +173,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   const [showExpert, setShowExpert] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
   const [activeTemplate, setActiveTemplate] = useState<string>();
+  const [category, setCategory] = useState<WordCategory>("common");
   const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
   const mounted = useRef(true);
   useEffect(() => {
@@ -355,11 +412,23 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       <Button onClick={() => setCursor({...cursor})}>{t("重试")}</Button>
     </div>
   );
+  const options = wordTaskPrompts(t, activeTemplate === undefined ? "common" : category);
   const gallery = (
     <div className="ws-box ws-templates">
-      <strong>{t("企业模板中心")}</strong>
+      <div className="ws-actions">
+        <strong>{t("企业模板中心")}</strong>
+        {activeTemplate !== undefined && (
+          <TemplateCategories
+            value={category}
+            onChange={(next) => {
+              setCategory(next);
+              setActiveTemplate(wordTaskPrompts(t, next)[0][0]);
+            }}
+          />
+        )}
+      </div>
       <div className="ws-template-grid">
-        {wordTaskPrompts(t).map(([key, label, text]) => {
+        {options.map(([key, label, text]) => {
           const Icon = templateIcons[key] ?? FileText;
           return (
             <Button
@@ -378,7 +447,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     </div>
   );
   if (activeTemplate !== undefined) {
-    const template = wordTaskPrompts(t).find(([key]) => key === activeTemplate);
+    const template = options.find(([key]) => key === activeTemplate);
     const content = templateDrafts[activeTemplate] ?? template?.[2] ?? "";
     return (
       <div key="template-center" className="workspace-page word-studio">
@@ -544,7 +613,17 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         >
           {t("导入文档")}
         </FilePicker>
-        <Button disabled={busy} onClick={() => setActiveTemplate(selected || "minutes")}>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            const group =
+              (["common", "project", "business"] as const).find((group) =>
+                wordTaskPrompts(t, group).some(([key]) => key === selected),
+              ) ?? "common";
+            setCategory(group);
+            setActiveTemplate(selected || "minutes");
+          }}
+        >
           <LayoutTemplate />
           {t("模板中心")}
         </Button>
@@ -563,24 +642,38 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {!fetching &&
-          !failed &&
-          items.map((a) => (
-            <div key={a.id} className="ws-item">
-              <FileText size={19} />
-              <strong>{artifactFilename(a.path)}</strong>
-              <small>{new Date(a.created_at).toLocaleString()}</small>
-              <Button onClick={() => guard(() => navigate(`/office/word/${encodeURIComponent(a.id)}`))}>
-                {t("打开")}
-              </Button>
-              <Button
-                icon={<Download size={15} />}
-                onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
-              >
-                {t("下载")}
-              </Button>
-            </div>
-          ))}
+        {!fetching && !failed && items.length > 0 && (
+          <div className="ws-documents">
+            {items.map((a) => (
+              <div key={a.id} className="ws-item">
+                <FileText size={19} aria-hidden="true" />
+                <div className="ws-doc-info">
+                  <strong title={artifactFilename(a.path)}>{artifactFilename(a.path)}</strong>
+                  <small>
+                    <time dateTime={a.created_at}>{new Date(a.created_at).toLocaleString()}</time> ·{" "}
+                    {fileSize(a.size_bytes)}
+                  </small>
+                </div>
+                <Button
+                  size="small"
+                  type="text"
+                  onClick={() => guard(() => navigate(`/office/word/${encodeURIComponent(a.id)}`))}
+                >
+                  {t("打开")}
+                </Button>
+                <Button
+                  type="text"
+                  size="small"
+                  title={t("下载 {0}", artifactFilename(a.path))}
+                  aria-label={t("下载 {0}", artifactFilename(a.path))}
+                  onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
+                >
+                  <Download size={16} />
+                </Button>
+              </div>
+            ))}
+          </div>
+        )}
         {retry}
         {fetching
           ? t("加载中…")
@@ -622,7 +715,8 @@ function CreateWordDialog({
   const [invalid, setInvalid] = useState(false);
   const [selected, setSelected] = useState("");
   const [edits, setEdits] = useState<Record<string, string>>({});
-  const templates = wordTaskPrompts(t);
+  const [category, setCategory] = useState<WordCategory>("common");
+  const templates = wordTaskPrompts(t, category);
   const text =
     mode === "ai" ? draft : (edits[selected] ?? templates.find(([key]) => key === selected)?.[2] ?? "");
   const stem = name
@@ -713,13 +807,22 @@ function CreateWordDialog({
         ) : (
           <>
             {mode === "template" && (
-              <div className="ws-create-templates">
-                {templates.map(([key, label]) => (
-                  <Button key={key} aria-pressed={key === selected} onClick={() => setSelected(key)}>
-                    {label}
-                  </Button>
-                ))}
-              </div>
+              <>
+                <TemplateCategories
+                  value={category}
+                  onChange={(next) => {
+                    setCategory(next);
+                    setSelected(wordTaskPrompts(t, next)[0][0]);
+                  }}
+                />
+                <div className="ws-create-templates">
+                  {templates.map(([key, label]) => (
+                    <Button key={key} aria-pressed={key === selected} onClick={() => setSelected(key)}>
+                      {label}
+                    </Button>
+                  ))}
+                </div>
+              </>
             )}
             {(mode === "ai" || selected) && (
               <Textarea

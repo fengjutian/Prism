@@ -5953,6 +5953,117 @@ export const english = new Map<string, string>([
   ["新建文档", "New document"],
   ["创建空白文档", "Create blank document"],
   ["套用模板", "Apply template"],
+  ["常用模板", "Essentials"],
+  ["项目与技术", "Projects & technology"],
+  ["经营与人事", "Business & HR"],
+  ["项目立项书", "Project charter"],
+  [
+    "为项目评审会起草立项书，首页用一句话说明要批准什么、为什么现在做。列出当前痛点、基线、目标指标、受益部门及不在范围内的事项。",
+    "Draft a charter for the review board. Lead with the decision and its urgency. Define the baseline, targets, beneficiaries and exclusions.",
+  ],
+  [
+    "比较维持现状、小范围试点和全面实施的成本、周期与风险。按阶段列负责人、预算依据、交付物和退出条件，末页留出审批意见与日期。",
+    "Compare the status quo, a pilot and full rollout by cost, timeline and risk. List owners, budget assumptions, deliverables and exit criteria by phase. Leave space for approval and date.",
+  ],
+  ["项目周报", "Project weekly update"],
+  [
+    "给项目发起人写一页周报，标明报告周期与数据截止时间。开头说明是否按期，列出本周最重要的交付结果及需要拍板的事项。",
+    "Write a one-page sponsor update with reporting period and cutoff. Lead with schedule health, key outcomes and decisions needed.",
+  ],
+  [
+    "用表格对照上周承诺、实际产出、验收证据与偏差。阻塞项注明影响、责任人、最晚解决日和升级路径。下周计划逐条写明完成标准。",
+    "Tabulate commitments, results, evidence and variance. For each blocker give impact, owner, deadline and escalation path. Set acceptance criteria for next week.",
+  ],
+  ["产品需求文档", "Product requirements"],
+  [
+    "从用户反馈整理产品需求文档，说明目标用户、使用场景、现有障碍和成功指标。区分本期必做、可选与明确不做的功能，给每条需求编号。",
+    "Turn feedback into product requirements. Define users, scenarios, pain points and success metrics. Number requirements and classify must-haves, options and exclusions.",
+  ],
+  [
+    "以一个核心任务串联主流程、空状态、权限不足和失败重试。逐条写出前置条件、用户操作与可验证结果，附埋点口径、依赖和上线检查表。",
+    "Trace one core task through the happy path, empty states, denied permissions and retries. Specify preconditions, actions and testable outcomes. Include event definitions, dependencies and launch checks.",
+  ],
+  ["测试方案", "Test plan"],
+  [
+    "根据需求和变更清单制定发布测试方案。说明覆盖范围、环境版本、测试数据准备与排除项，按业务影响排序，不把尚未执行的用例写成通过。",
+    "Plan release tests from requirements and changes. Specify scope, environments, fixtures and exclusions by business impact. Never mark unrun tests as passed.",
+  ],
+  [
+    "建立需求到用例的追踪表，覆盖正常、边界、异常和回归场景。每例列步骤、预期、实际、证据位置。末尾列缺陷分级、准入准出条件和遗留风险。",
+    "Map requirements to normal, boundary, failure and regression cases. Record steps, expected and actual outcomes and evidence. Define severity, entry and exit gates and residual risks.",
+  ],
+  ["项目验收报告", "Project acceptance"],
+  [
+    "面向交付双方编制验收报告，列明合同版本、交付范围、验收环境和参与角色。按原条款编号关联交付物、验收标准、实测数据与证据附件。",
+    "Prepare an acceptance report for both parties. Identify contract version, scope, environment and roles. Map clause IDs to deliverables, criteria, measured results and evidence.",
+  ],
+  [
+    "分别列出已通过、不符合和待验证项目。缺陷附整改人、截止日、复验方法与关闭条件。证据不足时保留待确认结论，签字和验收日期留空。",
+    "Separate passed, failed and unverified items. Assign remediation owners, dates, retests and closure criteria. Leave unsupported conclusions pending and signatures and dates blank.",
+  ],
+  ["项目复盘", "Project retrospective"],
+  [
+    "为团队复盘还原项目目标、计划基线和关键决策时间线。比较预计与实际工期、投入、质量和用户反馈，先写影响最大的三项差异。",
+    "Reconstruct project goals, baseline and decision timeline. Compare planned and actual schedule, effort, quality and feedback, starting with the three largest gaps.",
+  ],
+  [
+    "对每项差异区分事实、原因假设和反证，避免归咎个人。列出继续、停止和新增的做法，指定负责人、验证指标和下次复查时间。",
+    "Separate facts, hypotheses and counterevidence without personal blame. List practices to keep, stop or start, with owners, measures and review dates.",
+  ],
+  ["经营月报", "Monthly business review"],
+  [
+    "面向管理层编写经营月报。首页概括收入、成本、利润和现金流中最重要的变化及待决策事项，注明币种、统计范围、月份和数据来源。",
+    "Write a monthly leadership review. Summarize key revenue, cost, profit and cash flow changes and decisions, noting currency, scope, period and sources.",
+  ],
+  [
+    "按指标列本月、上月、去年同期、目标与达成率，分母为零时说明不可比。拆解主要偏差，区分数据事实和解释假设，附下月行动与跟踪指标。",
+    "Show current, prior and year-ago values, targets and attainment. Flag zero denominators. Explain variances, separate facts from assumptions and assign next-month actions and metrics.",
+  ],
+  ["预算申请", "Budget request"],
+  [
+    "为部门负责人起草预算申请，开头写明用途、申请总额、使用周期与批准截止日。说明现有资源缺口和不投入的影响，区分一次性采购与持续费用。",
+    "Draft a department budget request with purpose, total, period and approval deadline. Explain resource gaps and the cost of inaction. Separate purchases from recurring fees.",
+  ],
+  [
+    "逐项列数量、单价、税费、币种、报价依据和付款节点，复核小计与合计。提供精简方案和完整方案的取舍，列验收标准、超支处理和审批栏。",
+    "Itemize quantities, prices, tax, currency, quotes and payment milestones. Reconcile totals. Compare lean and full options, acceptance, overrun handling and approvals.",
+  ],
+  ["客户拜访纪要", "Client visit notes"],
+  [
+    "为销售与交付团队整理客户拜访纪要，记录时间、双方角色、客户现状、采购流程和关键限制。区分客户原话、我方判断及尚未证实的需求。",
+    "Summarize a client visit for sales and delivery. Capture dates, roles, current state, buying process and constraints. Separate quotes, interpretations and unverified needs.",
+  ],
+  [
+    "按优先级列业务问题、影响、建议方案和验证方式。分开记录双方承诺与待讨论条件，附跟进人、截止时间、下次沟通议程，避免虚构成交概率。",
+    "Prioritize problems, impact, solutions and validation. Distinguish commitments from open terms. Assign follow-ups, dates and the next agenda without inventing win probabilities.",
+  ],
+  ["岗位说明书", "Job description"],
+  [
+    "为用人部门编写岗位说明书，明确岗位使命、汇报关系、协作对象和决策权限。按重要性列核心职责，每项写出具体产出、频率和衡量标准。",
+    "Write a role profile with mission, reporting line, collaborators and authority. Rank responsibilities by importance with outputs, frequency and measures.",
+  ],
+  [
+    "将任职条件拆成必需能力与加分项，关联实际工作任务。给出入职首月、第二月和第三月的阶段成果及支持资源，未确认的薪酬职级留待核实。",
+    "Separate essential and preferred skills, linking them to tasks. Define outcomes and support for each of the first three months. Leave unconfirmed pay and grade pending.",
+  ],
+  ["培训计划", "Training plan"],
+  [
+    "面向培训负责人制定可执行的培训计划。列学员画像、能力差距、学习目标与课前准备。把目标改写成学员结课时可以独立完成的任务。",
+    "Prepare a training plan covering learner profiles, gaps, objectives and prerequisites. Express each objective as a task learners can perform independently.",
+  ],
+  [
+    "按课次列时间、讲师、演示内容、练习材料和考核方式，核对总时长。提供一项实操练习及评分标准，安排课后跟进和岗位应用效果复查。",
+    "Schedule instructors, demos, materials, exercises and assessments. Check total duration. Include a practical task, scoring rubric, follow-up and workplace review.",
+  ],
+  ["工作交接单", "Work handover"],
+  [
+    "为交接双方制作可逐项确认的工作交接单。列明交接范围、生效日期、接收人和临时联系人，优先标出未来两周到期或存在阻塞的任务。",
+    "Prepare a handover checklist with scope, effective date, recipient and interim contact. Prioritize blockers and tasks due within two weeks.",
+  ],
+  [
+    "分表记录进行中事项、例行工作、资料位置和权限移交状态。每项注明下一步、截止日与验收人。不得写入密码或密钥，末尾列未接收事项与签收栏。",
+    "Separate ongoing tasks, routines, file locations and access transfer. Give next steps, due dates and reviewers. Omit credentials and include outstanding items and sign-off.",
+  ],
   ["将在本地编辑 {0}，完成后可另存副本。", "Edit {0} locally and save a copy when finished."],
   ["选择本地 DOCX 文件，原稿保留。", "Choose a local DOCX file. The original will be preserved."],
   [

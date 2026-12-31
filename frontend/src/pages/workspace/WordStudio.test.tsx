@@ -104,6 +104,10 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     await dialogClick("AI 写作");
     expect(dialog?.querySelector("textarea")?.value).toBe("测试草稿");
     await dialogClick("模板中心");
+    await dialogClick("经营与人事");
+    await dialogClick("培训计划");
+    expect(dialog?.querySelector("textarea")?.value).toContain("评分标准");
+    await dialogClick("常用模板");
     await dialogClick("投标书");
     expect(dialog?.querySelector("textarea")?.value).toContain("投标");
     await dialogClick("导入文档");
@@ -115,6 +119,21 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     await click("模板中心");
     expect(host.querySelector(".ws-launch, .ws-compose, .ws-recent, .ws-write")).toBeNull();
     expect(host.querySelectorAll(".ws-template-grid button")).toHaveLength(6);
+    await click("项目与技术");
+    await click("项目验收报告");
+    expect(host.querySelector("textarea")?.value).toContain("复验方法");
+    const field = host.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(field, "验收草稿");
+      field.dispatchEvent(new Event("input", {bubbles: true}));
+    });
+    await click("经营与人事");
+    await click("经营月报");
+    expect(host.querySelector("textarea")?.value).toContain("达成率");
+    await click("项目与技术");
+    await click("项目验收报告");
+    expect(host.querySelector("textarea")?.value).toBe("验收草稿");
+    await click("常用模板");
     await click("合同");
     expect(host.querySelector("textarea")?.value).toContain("合同");
     await click("返回工作台");
