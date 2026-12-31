@@ -1,4 +1,9 @@
 {
+  "当前会话有多个同名附件，请指定原件的 artifact_id。": "Multiple attachments have this name in the current conversation. Specify the original artifact_id.",
+  "原件读取失败，不能新建替代报告。请用原件的 artifact_id 重试读取，或请用户重新上传。": "Cannot create a replacement report after a failed read. Retry with the original artifact_id or ask the user to upload it again.",
+  "输入文档超过 16 MiB，请拆分后重试。": "The input document exceeds 16 MiB. Split it and try again.",
+  "未找到本地文档，请检查文件名或附件的 artifact_id。": "Local document not found. Check the filename or the attachment artifact_id.",
+  "本地文档路径无效或无权读取，请使用授权目录内普通文件的相对路径。": "Invalid or inaccessible local path. Use a relative path to a regular file in the authorized directory.",
   "无法读取性能分析所需的提交，请确认仓库已有提交且版本有效。": "Cannot read the requested commit. Check that the repository has commits and the revision is valid.",
   "性能分析任务繁忙，请稍后重试。": "Performance analysis is busy. Please try again later.",
   "配图未通过质量检查，请改用其他素材或原生图形。": "The illustration failed quality checks. Use another asset or a native graphic.",

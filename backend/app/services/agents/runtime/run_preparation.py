@@ -62,6 +62,7 @@ from app.services.conversations.summarizer import (
 )
 from app.services.conversations.summary_quality import evaluate_summary
 from app.services.conversations.todos import normalize_todos, todos_block
+from app.services.conversations.upload_refs import upload_hint
 from app.services.conversations.word_export import requests_word
 from app.services.execution.runs import (
     STATUS_RUNNING,
@@ -609,6 +610,10 @@ async def prepare_run(
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in scope]
         tool_names = [spec["function"]["name"] for spec in tool_specs]
     messages: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in context.messages]
+    if attachments:
+        hint = upload_hint(db, conversation.id, run.id)
+        if hint and messages and messages[-1]["role"] == "user":
+            messages[-1]["content"] += hint
     if image_urls:
         if not messages or messages[-1]["role"] != "user":
             messages.append({"role": "user", "content": ""})

@@ -2,7 +2,9 @@
 
 from copy import deepcopy
 
+from app.core.errors import AppError, ErrorCode
 from app.services.artifacts.service import ArtifactStore
+from app.services.conversations.upload_refs import match_upload
 from app.services.tooling.office.deck import deck_pipeline, deck_studio
 
 _FAMILIES = frozenset(
@@ -82,7 +84,7 @@ def document_schema(name, schema):
     return schema
 
 
-def resolve_documents(db, name, args, fields=("paths",)):
+def resolve_documents(db, name, args, fields=("paths",), *, conversation_id=None):
     if name.partition(".")[0] not in _FAMILIES:
         return args, {}
     normalized = dict(args)
@@ -91,12 +93,17 @@ def resolve_documents(db, name, args, fields=("paths",)):
 
     def resolve(value, explicit=False):
         if not explicit and not value.startswith("artifact:"):
-            return value
+            upload = match_upload(db, conversation_id, value) if conversation_id else None
+            if not upload:
+                return value
+            value = upload
         ref = value.removeprefix("artifact:")
         artifact_id, _, suffix = ref.partition(".")
         path = store.resolve_input(artifact_id)
-        if path is None or path.stat().st_size > 16 * 1024**2:
+        if path is None:
             raise InvalidArtifact(artifact_id)
+        if path.stat().st_size > 16 * 1024**2:
+            raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "输入文档超过 16 MiB，请拆分后重试。", status_code=413)
         if suffix and ("." + suffix).lower() != path.suffix.lower():
             raise InvalidArtifact(artifact_id)
         key = f"artifact:{artifact_id}{path.suffix}"

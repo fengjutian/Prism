@@ -19,7 +19,9 @@ from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.local import local_office, local_visual
 
 from app.core.errors import AppError, ErrorCode
+from app.models.entities import Run
 from app.services.artifacts.service import ArtifactStore, CollectedArtifact
+from app.services.conversations.upload_refs import check_report_source
 from app.services.tooling import (
     api_examples,
     api_lab,
@@ -149,7 +151,12 @@ async def execute(db, invocation_id, run_id, name, args, grant):
                     deck_library.select_assets, args, deck_library.catalog(db)
                 )
         fields = local_catalog.TOOLS[name][1].split()
-        args, sources = document_inputs.resolve_documents(db, name, args, fields)
+        run = db.get(Run, run_id) if db is not None and run_id else None
+        if run and run.conversation_id and name in {"word.create_report", "word.create"}:
+            check_report_source(db, run)
+        args, sources = document_inputs.resolve_documents(
+            db, name, args, fields, conversation_id=run.conversation_id if run else None
+        )
         automatic = name == "ppt.create_deck" and "variants" not in args and not args.get("independent")
         if name == "ppt.create_deck":
             args = deck_pipeline.structured_slides(args)

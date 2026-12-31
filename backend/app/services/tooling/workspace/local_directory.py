@@ -745,15 +745,21 @@ def _read_local_bytes(arguments: dict, *, grant_key: str) -> tuple[Path, str, by
             if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
                 raise ValueError("Unsupported file")
             if info.st_size > MAX_DOCUMENT_BYTES:
-                raise ValueError("File is too large")
+                raise AppError(
+                    ErrorCode.TOOL_EXECUTION_FAILED, "输入文档超过 16 MiB，请拆分后重试。", status_code=413
+                )
             data = stream.read(MAX_DOCUMENT_BYTES + 1)
         if len(data) > MAX_DOCUMENT_BYTES:
-            raise ValueError("File is too large")
+            raise AppError(ErrorCode.TOOL_EXECUTION_FAILED, "输入文档超过 16 MiB，请拆分后重试。", status_code=413)
         return root.joinpath(*parts), relative, data
+    except FileNotFoundError as exc:
+        raise AppError(
+            ErrorCode.TOOL_EXECUTION_FAILED, "未找到本地文档，请检查文件名或附件的 artifact_id。", status_code=404
+        ) from exc
     except (OSError, ValueError, KeyError, TypeError) as exc:
         raise AppError(
             ErrorCode.TOOL_EXECUTION_FAILED,
-            "无法读取本地文档。请确认路径在所选目录内、是普通文件，且小于 16 MiB。",
+            "本地文档路径无效或无权读取，请使用授权目录内普通文件的相对路径。",
             status_code=422,
         ) from exc
 
