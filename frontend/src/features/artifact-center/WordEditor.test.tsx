@@ -47,6 +47,11 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(dirty).toHaveBeenLastCalledWith(true);
     expect(update).not.toHaveBeenCalled();
     await click("应用到副本");
+    const warning = new Event("beforeunload", {cancelable: true});
+    window.dispatchEvent(warning);
+    expect(warning.defaultPrevented).toBe(true);
+    await click("仅看修改");
+    expect(host.querySelector("ins")?.textContent).toBe("标题草稿");
     expect(dirty).toHaveBeenLastCalledWith(false);
     await click("撤销");
     expect(input.value).toBe("");
@@ -54,6 +59,9 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     await click("重做");
     expect(input.value).toBe("标题草稿");
     await click("另存副本");
+    const savedEvent = new Event("beforeunload", {cancelable: true});
+    window.dispatchEvent(savedEvent);
+    expect(savedEvent.defaultPrevented).toBe(false);
     const saved = vi.mocked(saveResultBlob).mock.calls[0][0] as File;
     expect(openDocx(new Uint8Array(await read(saved))).rows[0].text).toBe("标题草稿");
     expect(openDocx(new Uint8Array(bytes)).rows[0].text).toBe("");

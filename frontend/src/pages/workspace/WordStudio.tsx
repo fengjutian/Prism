@@ -1,4 +1,4 @@
-import {Button, FilePicker, Input, Textarea} from "@prism/ui";
+import {Button, FilePicker, Input, Modal, Textarea} from "@prism/ui";
 import {ArrowLeft, Download, FilePlus2, FileText, FolderOpen, LayoutTemplate, Sparkles} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
@@ -53,7 +53,14 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [unsaved, setUnsaved] = useState(false);
+  const [pending, setPending] = useState<() => void>();
+  function guard(action: () => void) {
+    if (unsaved) setPending(() => action);
+    else action();
+  }
   function replaceFile(next?: File) {
+    setUnsaved(false);
     setFile(next);
     setEdited(undefined);
     setDirty(false);
@@ -164,10 +171,26 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         busy={busy}
         onChange={setEdited}
         onDirty={setDirty}
+        onUnsaved={setUnsaved}
       />
     ) : null;
   const assistant = (
     <div className="ws-box ws-write" ref={editor}>
+      {pending && (
+        <Modal
+          open
+          title={t("放弃未保存的修改？")}
+          okText={t("放弃修改")}
+          cancelText={t("取消")}
+          onCancel={() => setPending(undefined)}
+          onOk={() => {
+            setPending(undefined);
+            pending();
+          }}
+        >
+          {t("当前修改尚未另存。继续后将丢失本页的修改。")}
+        </Modal>
+      )}
       <div className="ws-row">
         <strong>
           <Sparkles size={16} /> {t("Word 专家")}
@@ -177,7 +200,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       {file && (
         <div className="ws-row">
           <span>{file.name}</span>
-          <Button size="small" disabled={busy || dirty} onClick={() => replaceFile()}>
+          <Button size="small" disabled={busy} onClick={() => guard(() => replaceFile())}>
             {t("移除附件")}
           </Button>
         </div>
@@ -260,7 +283,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     return (
       <div className="workspace-page word-studio">
         <div className="ws-actions">
-          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate("/office/word")}>
+          <Button icon={<ArrowLeft size={16} />} onClick={() => guard(() => navigate("/office/word"))}>
             {t("返回工作台")}
           </Button>
           <strong>{name}</strong>
@@ -291,8 +314,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           icon={<FilePlus2 size={16} />}
           disabled={busy}
           onClick={() => {
-            replaceFile();
-            choose("");
+            guard(() => {
+              replaceFile();
+              choose("");
+            });
           }}
         >
           {t("新建文档")}
@@ -306,8 +331,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         <Button
           disabled={busy}
           onClick={() => {
-            replaceFile(blankWord(t("空白文档.docx")));
-            choose("");
+            guard(() => {
+              replaceFile(blankWord(t("空白文档.docx")));
+              choose("");
+            });
           }}
         >
           <FileText />
@@ -323,8 +350,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
               useUi.getState().setError(t("只支持 DOCX 文件。"));
               return;
             }
-            replaceFile(f);
-            choose("");
+            guard(() => {
+              replaceFile(f);
+              choose("");
+            });
           }}
         >
           <FolderOpen />
@@ -366,7 +395,9 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             <FileText size={19} />
             <strong>{artifactFilename(a.path)}</strong>
             <small>{new Date(a.created_at).toLocaleString()}</small>
-            <Button onClick={() => navigate(`/office/word/${encodeURIComponent(a.id)}`)}>{t("打开")}</Button>
+            <Button onClick={() => guard(() => navigate(`/office/word/${encodeURIComponent(a.id)}`))}>
+              {t("打开")}
+            </Button>
             <Button
               icon={<Download size={15} />}
               onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}

@@ -11,19 +11,22 @@ type Props = {
   busy: boolean;
   onChange: (file?: File) => void;
   onDirty: (dirty: boolean) => void;
+  onUnsaved?: (value: boolean) => void;
 };
 
-export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
+export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: Props) {
   const {t} = usePreferences();
   const [doc, setDoc] = useState<ReturnType<typeof openDocx>>();
   const [failed, setFailed] = useState(false);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<"all" | "body" | "cells" | "changed">("all");
   const [limit, setLimit] = useState(50);
   const [active, setActive] = useState(-1);
   const [draft, setDraft] = useState("");
   const [history, setHistory] = useState<Edits[]>([new Map()]);
   const [position, setPosition] = useState(0);
+  const [saved, setSaved] = useState<Edits>(history[0]);
   const edits = history[position];
   const filename = t("{0}-修改稿.docx", name.replace(/\.docx$/i, ""));
   useEffect(() => {
@@ -51,6 +54,22 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
   const row = doc?.rows[active];
   const original = edits.get(active) ?? row?.text ?? "";
   const dirty = original !== draft;
+  const unsaved =
+    dirty ||
+    edits.size !== saved.size ||
+    (edits !== saved && Array.from(edits).some(([i, value]) => saved.get(i) !== value));
+  useEffect(() => {
+    onUnsaved?.(unsaved);
+  }, [unsaved, onUnsaved]);
+  useEffect(() => {
+    if (!unsaved) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [unsaved]);
   useEffect(() => {
     onDirty(dirty);
     return () => onDirty(false);
@@ -59,10 +78,20 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
     return <p role="alert">{t("此文档无法安全编辑。请使用未加密、未保护且解压后不超过 32 MB 的 DOCX。")}</p>;
   if (!doc) return <p>{t("加载中…")}</p>;
   const rows = doc.rows.filter(
-    (r) => !query || (edits.get(r.index) ?? r.text).toLowerCase().includes(query.toLowerCase()),
+    (r) =>
+      (filter === "all" ||
+        (filter === "body" && !r.cell) ||
+        (filter === "cells" && r.cell) ||
+        (filter === "changed" && edits.has(r.index))) &&
+      (!query || (edits.get(r.index) ?? r.text).toLowerCase().includes(query.toLowerCase())),
   );
-  const diff = difference(original, draft);
-  const invalid = /[\r\n\t]/.test(draft);
+  const label = (r: (typeof rows)[number]) =>
+    r.cell
+      ? t("表 {0} · 第 {1} 行第 {2} 列 · 段 {3}", r.cell.table, r.cell.row, r.cell.column, r.cell.part)
+      : t("段落 {0}", r.index + 1);
+  const comparing = filter === "changed" && row && edits.has(active);
+  const diff = difference(comparing ? row.text : original, draft);
+  const invalid = /[\r\t]/.test(draft) || draft.split("\n").length > 1001;
   function move(stack: Edits[], index: number) {
     if (!doc) return;
     try {
@@ -103,7 +132,7 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
             type="primary"
             onClick={async () => {
               try {
-                await saveResultBlob(doc.save(edits, filename), filename);
+                if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null) setSaved(edits);
                 setError(false);
               } catch {
                 setError(true);
@@ -114,7 +143,46 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
           </Button>
         </div>
       </div>
-      <small>{t("修改仅保存在当前页面。离开前请另存副本。")}</small>
+      <small>
+        {unsaved
+          ? t("修改仅保存在当前页面。离开前请另存副本。")
+          : t("按 Enter 分段。每次应用后可撤销，另存时写入原生 Word 段落。")}
+      </small>
+      <div className="ws-actions">
+        {(
+          [
+            ["all", t("全部")],
+            ["body", t("正文")],
+            ["cells", t("表格")],
+            ["changed", t("仅看修改")],
+          ] as const
+        ).map(([key, text]) => (
+          <Button
+            key={key}
+            size="small"
+            disabled={dirty}
+            aria-pressed={filter === key}
+            type={filter === key ? "primary" : "default"}
+            onClick={() => {
+              setFilter(key);
+              setLimit(50);
+              setQuery("");
+              const first = doc.rows.find(
+                (r) =>
+                  r.editable &&
+                  (key === "all" ||
+                    (key === "body" && !r.cell) ||
+                    (key === "cells" && r.cell) ||
+                    (key === "changed" && edits.has(r.index))),
+              );
+              setActive(first?.index ?? -1);
+              setDraft(first ? (edits.get(first.index) ?? first.text) : "");
+            }}
+          >
+            {text}
+          </Button>
+        ))}
+      </div>
       {error && <p role="alert">{t("保存失败，请重试。")}</p>}
       <div className="ws-paragraphs">
         <aside>
@@ -140,7 +208,7 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
             >
               <span>
                 <small>
-                  {t("段落 {0}", r.index + 1)} {!r.editable && t("含复杂格式，已锁定")}
+                  {label(r)} {!r.editable && t("含复杂格式，已锁定")}
                 </small>
                 <br />
                 {(edits.get(r.index) ?? r.text).slice(0, 70) || t("空段落")}
@@ -152,7 +220,7 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
         </aside>
         {row && (
           <div className="ws-edit-body">
-            <strong>{t("段落 {0}", active + 1)}</strong>
+            <strong>{label(row)}</strong>
             <Textarea
               rows={7}
               value={draft}
@@ -161,9 +229,9 @@ export function WordEditor({source, name, busy, onChange, onDirty}: Props) {
               maxLength={50000}
               onChange={(e) => setDraft(e.target.value)}
             />
-            {invalid && <small role="alert">{t("仅支持单段文字，请去掉换行和制表符。")}</small>}
-            {dirty && (
-              <div className="ws-diff">
+            {invalid && <small role="alert">{t("请去掉制表符，每次最多新增 1000 段。")}</small>}
+            {(dirty || comparing) && (
+              <div className="ws-diff" style={{whiteSpace: "pre-wrap"}}>
                 <small>{t("原文")}</small>
                 <p>
                   {diff.prefix}

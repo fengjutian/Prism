@@ -29,7 +29,31 @@ it("preserves untouched styling, images and table cells and locks complex paragr
   );
   files["word/media/image1.png"] = new Uint8Array([1, 2, 3]);
   const doc = openDocx(zipSync(files));
-  expect(doc.rows.map((r) => r.editable)).toEqual([true, false, false]);
+  expect(doc.rows.map((r) => r.editable)).toEqual([true, false, false, true]);
+  expect(doc.rows[3].cell).toMatchObject({table: 1, row: 1, column: 1});
+  const revised = openDocx(
+    await bytes(
+      doc.save(
+        new Map([
+          [0, "First\nSecond"],
+          [3, "Cell A\nCell B"],
+        ]),
+        "new.docx",
+      ),
+    ),
+  );
+  expect(revised.rows.map((r) => r.text)).toEqual(["First", "Second", "", "revision", "Cell A", "Cell B"]);
+  expect(revised.rows[5].cell?.part).toBe(2);
+  const merged = openDocx(
+    zipSync({
+      ...files,
+      [main]: strToU8(
+        strFromU8(files[main]).replace("<w:tc>", '<w:tc><w:tcPr><w:gridSpan w:val="2"/></w:tcPr>'),
+      ),
+    }),
+  );
+  expect(merged.rows[3].editable).toBe(false);
+  expect(() => merged.save(new Map([[3, "overwrite"]]), "bad.docx")).toThrow();
   expect(() => doc.save(new Map([[2, "bad"]]), "bad.docx")).toThrow();
   const output = await bytes(doc.save(new Map([[0, "First part end"]]), "edited.docx"));
   const bundle = unzipSync(output);
@@ -38,10 +62,13 @@ it("preserves untouched styling, images and table cells and locks complex paragr
   expect(bundle["word/media/image1.png"]).toEqual(files["word/media/image1.png"]);
   expect(openDocx(output).rows[0].text).toBe("First part end");
 });
-it("refuses tracked documents, malformed archives and line breaks", async () => {
+it("refuses tracked documents, malformed archives and tabs", async () => {
   const files = unzipSync(await bytes(blankWord("blank.docx")));
   expect(() => openDocx(new Uint8Array())).toThrow();
-  expect(() => openDocx(zipSync(files)).save(new Map([[0, "a\nb"]]), "bad.docx")).toThrow();
+  expect(() => openDocx(zipSync(files)).save(new Map([[0, "a\tb"]]), "bad.docx")).toThrow();
+  const draft = openDocx(zipSync(files));
+  const multi = await bytes(draft.save(new Map([[0, "介绍\n\n总结"]]), "multi.docx"));
+  expect(openDocx(multi).rows.map((r) => r.text)).toEqual(["介绍", "", "总结"]);
   files["word/settings.xml"] = strToU8(
     '<w:settings xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:trackRevisions/></w:settings>',
   );

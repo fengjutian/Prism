@@ -59,10 +59,34 @@ function parse(bytes: Uint8Array) {
   return doc;
 }
 
+type CellPosition = {table: number; row: number; column: number; part: number; merged: boolean};
+function direct(parent: Element, tag: string) {
+  return Array.from(parent.children).filter((el) => el.namespaceURI === W && el.localName === tag);
+}
+
 function paragraphs(doc: Document) {
   const body = doc.getElementsByTagNameNS(W, "body")[0];
   if (!body) throw new Error();
-  return Array.from(body.children).filter((p) => p.namespaceURI === W && p.localName === "p");
+  // Keep the original body indices stable for word.edit_paragraph.
+  const blocks: {p: Element; cell?: CellPosition}[] = direct(body, "p").map((p) => ({p}));
+  direct(body, "tbl").forEach((table, t) => {
+    direct(table, "tr").forEach((row, r) => {
+      let col = 1;
+      for (const cell of direct(row, "tc")) {
+        const span = Number(cell.getElementsByTagNameNS(W, "gridSpan")[0]?.getAttributeNS(W, "val") ?? 1);
+        const merged =
+          span !== 1 ||
+          ["vMerge", "hMerge", "tbl", "tcPrChange"].some(
+            (tag) => cell.getElementsByTagNameNS(W, tag).length > 0,
+          );
+        direct(cell, "p").forEach((p, i) => {
+          blocks.push({p, cell: {table: t + 1, row: r + 1, column: col, part: i + 1, merged}});
+        });
+        col += Number.isSafeInteger(span) && span > 0 ? span : 1;
+      }
+    });
+  });
+  return blocks;
 }
 
 function change(p: Element, original: string, text: string) {
@@ -91,6 +115,48 @@ function change(p: Element, original: string, text: string) {
       inserted = true;
     }
     offset = last;
+  }
+}
+
+export type WordFormat={
+  family?:string;
+  size?:number;
+  bold?:boolean;
+  italic?:boolean;
+  align?:"left"|"center"|"right"|"both";
+};
+export type ParagraphEdit={text:string;format:WordFormat};
+
+// Keep WordprocessingML properties in schema order, leaving unrelated nodes intact.
+const runOrder="rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath rPrChange".split(" ");
+const paraOrder="pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange".split(" ");
+function property(parent:Element,tag:string,order:string[]){
+  const existing=direct(parent,tag)[0];
+  if(existing)return existing;
+  const node=parent.ownerDocument.createElementNS(W,"w:"+tag);
+  const later=Array.from(parent.children).find(el=>order.indexOf(el.localName)>order.indexOf(tag));
+  parent.insertBefore(node,later??null);
+  return node;
+}
+function applyFormat(p:Element,style:WordFormat){
+  if(style.align)property(property(p,"pPr",["pPr","r"]),"jc",paraOrder).setAttributeNS(W,"w:val",style.align);
+  if(!style.family&&!style.size&&style.bold===undefined&&style.italic===undefined)return;
+  const runs=direct(p,"r");
+  if(!runs.length){
+    const run=p.ownerDocument.createElementNS(W,"w:r");
+    p.append(run);runs.push(run);
+  }
+  for(const run of runs){
+    const props=property(run,"rPr",["rPr","t"]);
+    if(style.family){
+      const fonts=property(props,"rFonts",runOrder);
+      for(const attr of ["asciiTheme","hAnsiTheme","eastAsiaTheme","cstheme"])fonts.removeAttributeNS(W,attr);
+      for(const name of ["ascii","hAnsi","eastAsia","cs"])fonts.setAttributeNS(W,"w:"+name,style.family);
+    }
+    for(const [name,val] of [["b",style.bold],["i",style.italic]] as const){
+      if(val!==undefined)for(const tag of [name,name+"Cs"])property(props,tag,runOrder).setAttributeNS(W,"w:val",val?"1":"0");
+    }
+    if(style.size)for(const tag of ["sz","szCs"])property(props,tag,runOrder).setAttributeNS(W,"w:val",String(Math.round(style.size*2)));
   }
 }
 
@@ -130,9 +196,11 @@ export function openDocx(bytes: Uint8Array) {
   )
     throw new Error();
   const xml = parse(files[MAIN]);
-  const rows = paragraphs(xml).map((p, index) => {
+  const rows = paragraphs(xml).map(({p, cell}, index) => {
     const runs = Array.from(p.children);
     const editable =
+      !cell?.merged &&
+      !p.getElementsByTagNameNS(W, "sectPr").length &&
       runs.every(
         (r) =>
           r.namespaceURI === W &&
@@ -145,16 +213,42 @@ export function openDocx(bytes: Uint8Array) {
       !p.getElementsByTagNameNS(W, "pPrChange").length &&
       !p.getElementsByTagNameNS(W, "rPrChange").length;
     const text = Array.from(p.getElementsByTagNameNS(W, "t"), (t) => t.textContent ?? "").join("");
-    return {index, text, editable};
+    return {index, text, editable, cell};
   });
   return {
     rows,
-    save(edits: ReadonlyMap<number, string>, name: string) {
+    save(edits: ReadonlyMap<number, string|ParagraphEdit>, name: string) {
       const copy = xml.cloneNode(true) as Document;
       const paras = paragraphs(copy);
-      for (const [index, value] of edits) {
-        if (!rows[index]?.editable || /[\r\n\t]/.test(value) || value.length > 50000) throw new Error();
-        if (value !== rows[index].text) change(paras[index], rows[index].text, value);
+      for (const [index, edit] of edits) {
+        const value=typeof edit==="string"?edit:edit.text;
+        const style=typeof edit==="string"?{}:edit.format;
+        if (!rows[index]?.editable || /[\r\t]/.test(value) || value.length > 50000) throw new Error();
+        if (value === rows[index].text && !Object.keys(style).length) continue;
+        const [first, ...extra] = value.split("\n");
+        if (extra.length > 1000) throw new Error();
+        const {p} = paras[index];
+        if(first!==rows[index].text) change(p, rows[index].text, first);
+        applyFormat(p,style);
+        let last = p;
+        for (const line of extra) {
+          const next = copy.createElementNS(W, "w:p");
+          const format = direct(p, "pPr")[0];
+          if (format) {
+            const props = format.cloneNode(true) as Element;
+            for (const tag of ["pageBreakBefore", "keepNext", "outlineLvl"])
+              for (const node of direct(props, tag)) node.remove();
+            for (const style of direct(props, "pStyle")) {
+              if (/^(Title|Heading\d|Subtitle|Caption)/i.test(style.getAttributeNS(W, "val") ?? ""))
+                style.remove();
+            }
+            next.append(props);
+          }
+          change(next, "", line);
+          applyFormat(next,style);
+          last.after(next);
+          last = next;
+        }
       }
       const content = strToU8(new XMLSerializer().serializeToString(copy));
       parse(content);
