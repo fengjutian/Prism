@@ -1,6 +1,7 @@
 """Word authoring operations on an already-authorized document."""
 
 import math
+import re
 from io import BytesIO
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -70,6 +71,18 @@ def edit(doc, args):
 
 
 def design(doc, accent):
+    in_chapter = False
+    for paragraph in doc.paragraphs:
+        style = paragraph.style.style_id
+        if style in {"Title", "Heading1"}:
+            in_chapter = style == "Heading1"
+        elif (
+            in_chapter
+            and style == "BodyText"
+            and not paragraph._p.xpath("./w:pPr/w:numPr")
+            and re.fullmatch(r"[一二三四五六七八九十]{1,3}、[\u4e00-\u9fffA-Za-z0-9（）与 ]{2,24}", paragraph.text)
+        ):
+            paragraph.style = "Heading 2"
     for name in ("Title", "Caption", "Quote"):
         if name not in doc.styles:
             continue
@@ -77,7 +90,7 @@ def design(doc, accent):
         s.font.color.rgb = accent
         if name == "Title":
             s.font.bold = True
-            s.font.size = Pt(24)
+            s.font.size = Pt(max(22, doc.styles["Heading 1"].font.size.pt + 3))
         elif name == "Quote":
             s.paragraph_format.left_indent = Mm(6)
             s.paragraph_format.space_before = Pt(8)

@@ -103,8 +103,33 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await click("下载 PDF");
     expect(downloadArtifact).toHaveBeenCalledWith("r1", "report.docx");
     expect(downloadWordPdf).toHaveBeenCalledWith("r1", "report.docx");
-    await act(async () => root.render(<WordPreview key="studio" id="r1" filename="report.docx" studio />));
+    let finishDownload!: (blob: Blob) => void;
+    let finishPaint!: () => void;
+    const paint = new Promise<void>((resolve) => {
+      finishPaint = resolve;
+    });
+    vi.mocked(fetchArtifactBlob).mockReturnValueOnce(
+      new Promise<Blob>((resolve) => {
+        finishDownload = resolve;
+      }),
+    );
+    pdf.getPage.mockClear().mockResolvedValueOnce({
+      getViewport: () => ({width: 600, height: 800}),
+      render: () => ({promise: paint, cancel: vi.fn()}),
+      cleanup: vi.fn(),
+    });
+    await act(async () =>
+      root.render(<WordPreview key="studio" id="r1" filename="report.docx" studio excerpt="Draft excerpt" />),
+    );
+    expect(container.textContent).toContain("Draft excerpt");
+    await act(async () =>
+      finishDownload({type: "application/pdf", arrayBuffer: async () => new ArrayBuffer(1)} as Blob),
+    );
     await act(async () => vi.dynamicImportSettled());
+    expect(pdf.getPage.mock.calls).toEqual([[1]]);
+    await act(async () => finishPaint());
+    expect(pdf.getPage).toHaveBeenCalledWith(2);
+    expect(container.textContent).not.toContain("Draft excerpt");
     const toggle = container.querySelector<HTMLButtonElement>(".ws-tools [aria-expanded]");
     expect(container.querySelector(".ws-pages [aria-current]")).toBeTruthy();
     await act(async () => toggle?.click());

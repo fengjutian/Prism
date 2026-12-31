@@ -1,6 +1,7 @@
 import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui";
 import {
   ArrowLeft,
+  Eye,
   Maximize,
   Minimize,
   PenLine,
@@ -626,7 +627,12 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           <strong title={name}>{name}</strong>
           {item && (
             <>
-              <Button type="primary" disabled={dirty || busy} onClick={() => setEditing((v) => !v)}>
+              <Button
+                type="primary"
+                icon={editing ? <Eye size={16} aria-hidden /> : <PenLine size={16} aria-hidden />}
+                disabled={dirty || busy}
+                onClick={() => setEditing((v) => !v)}
+              >
                 {editing ? t("原稿预览") : t("编辑文档")}
               </Button>
               {!editing && <div ref={setToolbar} />}

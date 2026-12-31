@@ -6,6 +6,7 @@ import {
   ChevronDown,
   FileText,
   BookOpen,
+  GalleryVertical,
   History,
   ChevronRight,
   Download,
@@ -580,6 +581,13 @@ export function WordPreview({
                 {pager}
                 <Button
                   aria-pressed={continuous}
+                  icon={
+                    continuous ? (
+                      <FileText size={15} aria-hidden />
+                    ) : (
+                      <GalleryVertical size={15} aria-hidden />
+                    )
+                  }
                   onClick={() => {
                     anchor.current = page;
                     setContinuous(!continuous);

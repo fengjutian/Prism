@@ -18,6 +18,8 @@ _ACCENTS = {"default": "263647", "blue": "174A80", "green": "14604D", "warm": "9
 
 def apply_theme(doc, args):
     accent = RGBColor.from_string(_ACCENTS[args["theme"]])
+    # Theme presets target reading copy. Use word.style for miniature type.
+    points = args["points"] if args["points"] >= 9 else 11
     for name, level in (("Normal", 0), ("Body Text", 0), ("Heading 1", 1), ("Heading 2", 2), ("Heading 3", 3)):
         style = doc.styles[name] if name in doc.styles else doc.styles.add_style(name, WD_STYLE_TYPE.PARAGRAPH)
         style.font.name = args["family"]
@@ -25,7 +27,7 @@ def apply_theme(doc, args):
         for key in ("asciiTheme", "hAnsiTheme", "eastAsiaTheme"):
             fonts.attrib.pop(qn("w:" + key), None)
         fonts.set(qn("w:eastAsia"), args["family"])
-        style.font.size = Pt(args["points"] + (0, 8, 4, 2)[level])
+        style.font.size = Pt(points + (0, 6, 3, 1)[level])
         fmt = style.paragraph_format
         fmt.widow_control = True
         fmt.space_after = Pt(6)
@@ -36,8 +38,13 @@ def apply_theme(doc, args):
             fmt.keep_with_next = True
             fmt.keep_together = True
             fmt.space_before = Pt(14 if level == 1 else 10)
-    margin = Mm(args["margin"])
     for section in doc.sections:
+        margin = Mm(args["margin"])
+        # Keep narrow margins on small custom paper, e.g. labels.
+        if margin < Mm(10) and all(
+            size and size >= Mm(180) for size in (section.page_width, section.page_height)
+        ):
+            margin = Mm(20)
         if any(size and size <= 2 * margin for size in (section.page_width, section.page_height)):
             raise ValueError
         section.left_margin = section.right_margin = section.top_margin = section.bottom_margin = margin
