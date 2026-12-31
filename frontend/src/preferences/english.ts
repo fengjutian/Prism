@@ -5746,6 +5746,16 @@ export const english = new Map<string, string>([
   ["Word", "Word"],
   ["Word 工作台", "Word Studio"],
   ["段落编辑", "Edit paragraphs"],
+  ["提纲", "Outline"],
+  ["已写入 {0}/{1} 章", "{0} of {1} chapters written"],
+  [
+    "这是章节提纲，正文尚未写入。当前页数仅代表提纲。",
+    "This is an outline. Its page count does not include the unwritten chapters.",
+  ],
+  [
+    "正文尚未写完，当前页数仅代表此版本。",
+    "Writing is incomplete. The page count applies to this version only.",
+  ],
   [
     "Word 已完成分页。PDF 按页保存为图片，文字不可选。",
     "Word pagination complete. PDF pages are images with no selectable text.",

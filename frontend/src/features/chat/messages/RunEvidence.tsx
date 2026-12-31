@@ -212,10 +212,16 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   };
   return (
     <div className="run-attachments">
-      {files.map(({id, filename, role, hidden}) => {
+      {files.map(({id, filename, role, hidden, outline, progress}) => {
         if (!expanded && hidden) return null;
         const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
         const Icon = fileIcons.get(extension) ?? File;
+        const note = outline
+          ? t("这是章节提纲，正文尚未写入。当前页数仅代表提纲。")
+          : progress && progress.done < progress.total
+            ? t("正文尚未写完，当前页数仅代表此版本。")
+            : "";
+        const status = progress ? t("已写入 {0}/{1} 章", progress.done, progress.total) : "";
         return (
           <div key={id} className="run-attachment" data-delivery={role} role="group" aria-label={filename}>
             <span className="run-attachment-icon" data-format={extension} aria-hidden="true">
@@ -223,13 +229,13 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             </span>
             {role !== "file" && (
               <Tag color={role === "final" ? "success" : role === "draft" ? "warning" : "default"}>
-                {labels[role]}
+                {outline ? t("提纲") : labels[role]}
               </Tag>
             )}
             <span className="run-attachment-name" title={filename}>
               {filename}
             </span>
-            {extension === "docx" && <WordStudioButton id={id} />}
+            {extension === "docx" && <WordStudioButton id={id} compact />}
             {["svg", "pdf", "png", "pptx", "docx"].includes(extension) && (
               <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
                 <Eye size={16} aria-hidden="true" />
@@ -246,8 +252,12 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             >
               <Download size={16} aria-hidden="true" />
             </Button>
+            {(note || status) && (
+              <small className="run-word-progress">{[status, note].filter(Boolean).join(" · ")}</small>
+            )}
             {preview === id && extension === "docx" ? (
               <Modal open title={filename} width={860} footer={null} onCancel={() => setPreview(undefined)}>
+                {note && <p role="status">{[status, note].filter(Boolean).join(" · ")}</p>}
                 <WordPreview id={id} filename={filename} />
               </Modal>
             ) : (

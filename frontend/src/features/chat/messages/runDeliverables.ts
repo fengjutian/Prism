@@ -1,7 +1,16 @@
 import type {ToolResultEntry} from "../../../types";
 
 type Role = "final" | "draft" | "test" | "preview" | "previous" | "file";
-type Attachment = {id: string; filename: string; role: Role; hidden: boolean; family: string; order: number};
+type Attachment = {
+  id: string;
+  filename: string;
+  role: Role;
+  hidden: boolean;
+  family: string;
+  order: number;
+  outline?: boolean;
+  progress?: {done: number; total: number};
+};
 const office = /\.(pptx|docx|xlsx|vsdx)$/i;
 
 function accepted(value: unknown) {
@@ -41,7 +50,25 @@ export function runDeliverables(results: readonly ToolResultEntry[]) {
     const role: Role = preview ? "preview" : ext ? (test ? "test" : "draft") : "file";
     const family = ext + ":" + stem.replace(/_(正式版|草稿|测试稿)$/, "").toLowerCase();
     if (typeof source === "string" && source !== id && ext) parents.set(id, source);
-    files.set(id, {id, filename, role, hidden: false, family, order});
+    const attachment: Attachment = {id, filename, role, hidden: false, family, order};
+    if (ext === "docx") {
+      const validation = data.validation as Record<string, unknown> | undefined;
+      const total = validation?.chapter_count;
+      const pending = validation?.pending;
+      if (tool === "word.create_report" || /^word-create_report\.docx$/i.test(filename))
+        attachment.outline = true;
+      if (
+        typeof total === "number" &&
+        Number.isInteger(total) &&
+        total > 0 &&
+        Array.isArray(pending) &&
+        pending.length <= total
+      ) {
+        attachment.progress = {done: total - pending.length, total};
+        attachment.outline = pending.length === total;
+      }
+    }
+    files.set(id, attachment);
   }
   const list = Array.from(files.values());
   const docs = list.filter((f) => f.role === "draft" || f.role === "test");

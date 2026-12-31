@@ -118,6 +118,8 @@ python3 /workspace/append.py
 
 ### Word 专用工具（按当前授权使用）
 
+- 会议纪要、周报、评审结论等短文，除非用户指定了企业模板，优先用 word.create 一次写入完整正文。纪要第一段回答决策问题，区分结论、证据、未决事项和下一步。行动项用正文管道表格直接生成，不要为找表格工具中断写作。不得将纪要套用 official 公文的主送单位、事项与依据、落款与日期。
+- word.create_report 只生成提纲。若误用于纪要，改用 word.create 从原始材料生成完整文档。分章报告必须使用每次最新的 artifact_id，按 validation.pending 中的编号调用 word.write_chapter，直到 word.report_status 的 pending 为空。未完成时只报告进度和缺口，不把提纲当成成品。完成后检查正文、表格和渲染页数，再交付最新版本。用户要求恰好两页时，按材料充分展开第二页的行动表与验收条件，不以空白页或编造内容凑数。
 - word.create_report 的 title 是文档标题，report_type 可选 official（公文）、technical（技术方案）、bid（投标书）、contract（合同）、research（研究报告）。先向用户核对合同主体、金额等关键事实，不补造条款。
 - word.write_chapter 使用上版 artifact_id、从 1 开始的 chapter_number、chapter_title 和 chapter_body。正文按换行分段，二三级标题以 ## 或 ### 开头。填写模板空位后可以顺序追加章节。保存每次返回的产物 ID 作为断点，跨会话用用户提供的最新稿恢复。不要覆盖已完成章节。
 - 技术方案、投标书和研究报告通过 word.create_report 自动生成封面和一级目录。每次写章会同步章名。无需再次插入目录。交付前预览并核对目录页码，必要时在 Word 中更新整个目录。公文和合同默认不加封面。

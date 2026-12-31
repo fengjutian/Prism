@@ -32,6 +32,30 @@ _SLOT = re.compile(r"\{\{chapter_(\d+)\}\}")
 _METRIC = re.compile(r"^([^:：\n]{1,40})[:：]\s*([-+]?\d[\d,.]*\s*(?:%|万元|元|人|件|天|台|次)?)$")
 
 
+_PENDING_STYLE = "PrismPendingChapter"
+
+
+def _pending(paragraph, index):
+    return paragraph.text == f"{{{{chapter_{index}}}}}" or (
+        paragraph.text == "待填写" and paragraph.style and paragraph.style.name == _PENDING_STYLE
+    )
+
+
+def _progress(chapters):
+    pending = [
+        i
+        for i, (_, lines) in enumerate(chapters, 1)
+        if not lines or any(_pending(p, i) or _SLOT.fullmatch(p.text) for p in lines)
+    ]
+    return {
+        "chapter_count": len(chapters),
+        "pending": pending,
+        "next_number": pending[0] if pending else (len(chapters) + 1 if len(chapters) < 500 else None),
+        "delivery_status": "incomplete" if pending else "review",
+        "next_tool": "word.write_chapter" if pending else "word.report_status",
+    }
+
+
 def _create(args):
     theme, font, size, headings = TEMPLATES[args["report_type"]]
     doc = Document()
@@ -40,9 +64,12 @@ def _create(args):
     word_quality.apply_theme(doc, {"theme": theme, "family": font, "points": size, "margin": 25})
     title = doc.add_heading(args["title"], level=0)
     word_front.report_cover(doc, title, args["report_type"])
-    for index, heading in enumerate(headings, 1):
+    marker = doc.styles.add_style(_PENDING_STYLE, WD_STYLE_TYPE.PARAGRAPH)
+    marker.base_style = doc.styles["Normal"]
+    marker.font.italic = True
+    for heading in headings:
         doc.add_heading(heading, level=1)
-        doc.add_paragraph(f"{{{{chapter_{index}}}}}")
+        doc.add_paragraph("待填写", style=marker)
     field = OxmlElement("w:fldSimple")
     field.set(qn("w:instr"), "PAGE")
     section.footer.paragraphs[0]._p.append(field)
@@ -72,7 +99,7 @@ def _write(doc, args):
         raise ValueError
     if index <= len(chapters):
         heading, contents = chapters[index - 1]
-        if len(contents) != 1 or contents[0].text != f"{{{{chapter_{index}}}}}":
+        if len(contents) != 1 or not _pending(contents[0], index):
             raise ValueError
         heading.text = title
         anchor = contents[0]
@@ -87,9 +114,7 @@ def _write(doc, args):
 def _status(doc):
     chapters = _chapters(doc)
     names = [p.text.strip() for p, _ in chapters]
-    pending = [
-        i for i, (_, lines) in enumerate(chapters, 1) if not lines or any(_SLOT.fullmatch(p.text) for p in lines)
-    ]
+    pending = _progress(chapters)["pending"]
     metrics = defaultdict(dict)
     for i, (_, lines) in enumerate(chapters, 1):
         for p in lines:
@@ -307,6 +332,7 @@ def _finalize(doc, original):
             "delivered": scan,
             "quality_before": word_review.quality_score(review, before),
             "quality_delivered": word_review.quality_score(review, scan),
+            **_progress(_chapters(doc)),
             "content_review": review,
         },
     )
@@ -314,7 +340,8 @@ def _finalize(doc, original):
 
 def process(op, args, data):
     if op == "create_report":
-        return local_office._save(_create(args), "docx")
+        template = _create(args)
+        return (*local_office._save(template, "docx"), _progress(_chapters(template)))
     doc = Document(local_office._source(data[0]))
     if op == "report_status":
         return _status(doc)
@@ -326,4 +353,4 @@ def process(op, args, data):
     if op != "write_chapter":
         raise ValueError
     _write(doc, args)
-    return (*local_office._save(doc, "docx"), {"chapter": args["chapter_number"]})
+    return (*local_office._save(doc, "docx"), {"chapter": args["chapter_number"], **_progress(_chapters(doc))})

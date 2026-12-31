@@ -404,6 +404,7 @@
 }
 .run-attachment {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   min-width: 0;
   gap: 4px;
@@ -455,7 +456,7 @@
   --file-tone: #dc5146;
 }
 .run-attachment-name {
-  flex: 1;
+  flex: 1 1 64px;
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -463,6 +464,13 @@
   font-size: 13px;
   font-weight: 500;
   color: var(--ink);
+}
+.run-word-progress {
+  flex-basis: 100%;
+  padding-top: 4px;
+  color: var(--muted);
+  line-height: 1.5;
+  white-space: normal;
 }
 .run-attachment .ui-button {
   flex: none;

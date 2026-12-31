@@ -20,6 +20,26 @@ def dump(doc):
     return buffer.getvalue()
 
 
+def test_report_outline_progress_and_legacy_resume():
+    _, body, progress = pro_documents.word("create_report", {"title": "Review", "report_type": "official"}, [])
+    assert progress["pending"] == [1, 2, 3, 4]
+    doc = Document(BytesIO(body))
+    assert not any("{{chapter_" in p.text for p in doc.paragraphs)
+    marker = next(p for p in doc.paragraphs if p.text == "待填写")
+    marker.style = "Normal"
+    marker.text = "{{chapter_1}}"
+    body = dump(doc)
+    for number in range(1, 5):
+        _, body, progress = pro_documents.word(
+            "write_chapter",
+            {"chapter_number": number, "chapter_title": str(number), "chapter_body": "Body"},
+            [body],
+        )
+        assert progress["pending"] == list(range(number + 1, 5))
+    assert progress["delivery_status"] == "review"
+    assert pro_documents.word("report_status", {}, [body])["pending"] == []
+
+
 def create(kind="research"):
     return local_files.process("word.create_report", {"report_type": kind, "title": "Quarterly review"}, None)[1]
 

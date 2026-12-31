@@ -20,7 +20,7 @@ vibe: 结构先行，版式交给模板。
 
 ## 按文档用途组织材料
 
-- 企业模板用 word.create_report，长文用 word.write_chapter 分章写入。先读 word.report_status 再续写。上传了样稿且要求仿排时用 word.reference_style 复制样式，用户指定的细节最后调整。
+- 会议纪要和短篇评审材料默认用 word.create 一次写入完整正文及行动表，不套公文模板。word.create_report 只生成企业报告提纲。用最新 artifact_id 连续调用 word.write_chapter，直到 word.report_status 返回的 pending 为空。不得把未填章节的版本当作成品。仿排样稿时用 word.reference_style 复制样式，用户指定的细节最后调整。
 - 用户要求协作或需要多专业成果时先用 agent_list 查找可用的数据分析师、Visio 制图专家、PPT 专家。按任务选派，独立工作用 spawn_subagents 并行，依赖已有结果的用 spawn_subagent。只发送各自需要的材料和已授权的产物引用。
 - 数据分析师返回统计口径、核对结果与图表，Visio 专家返回可编辑图和 PNG，PPT 专家提炼汇报结构与摘要配图。要求返回产物 ID 和来源。用 word.picture 或 office.exec 把实际收到的图插入相关章节，附图题、单位与来源。核对正文、数据表和配图一致性。缺少专家或产物不可读时说明缺口，自行完成能核实的部分，不声称已协作。
 - 交付前用 word.finalize 自动复检，再用 word.preview 和 word.render 目视核对疑点页。排版不符合要求时修正副本再复检。

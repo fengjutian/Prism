@@ -1,6 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {renderToStaticMarkup} from "react-dom/server";
+import {MemoryRouter} from "react-router-dom";
 import {afterEach, expect, it, vi} from "vitest";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import type {RunEvent} from "../../../types";
@@ -10,6 +11,46 @@ import {collectTimings, RunFiles, RunNotice} from "./RunEvidence";
 vi.mock("../composer/WorkspaceFileEditor", () => ({
   default: ({value}: {value: string}) => <pre>{value}</pre>,
 }));
+
+it("distinguishes a Word outline from the latest chapter draft", () => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const draft = {
+    tool: "word.create_report",
+    status: "succeeded",
+    renderer: "",
+    completedAt: 1,
+    errorCode: "",
+    errorMessage: "",
+    result: {artifact_id: "outline", filename: "word-create_report.docx"},
+  };
+  const chapter = {
+    ...draft,
+    tool: "word.write_chapter",
+    result: {
+      artifact_id: "new",
+      filename: "word-write_chapter.docx",
+      validation: {chapter_count: 4, pending: [2, 3, 4]},
+    },
+  };
+  const render = (results: (typeof draft)[]) =>
+    renderToStaticMarkup(
+      <MemoryRouter>
+        <PreferencesProvider>
+          <RunFiles results={results} />
+        </PreferencesProvider>
+      </MemoryRouter>,
+    );
+  const outline = render([draft]);
+  expect(outline).toContain("正文尚未写入");
+  expect(outline).toContain('aria-label="打开工作台"');
+  const written = render([draft, chapter]);
+  expect(written).toContain("已写入 1/4 章");
+  expect(written).not.toContain("word-create_report.docx");
+});
 
 it.each([
   ["svg", "download", ".run-svg-preview img"],
