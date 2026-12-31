@@ -1,4 +1,5 @@
 import {act} from "react";
+import {unzipSync, zipSync, strFromU8} from "fflate";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {blankWord, openDocx} from "./docxEditing";
@@ -22,6 +23,48 @@ function read(file: File): Promise<ArrayBuffer> {
     reader.readAsArrayBuffer(file);
   });
 }
+
+it("turns a whole table row onto the next sheet and edits the first cell", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    const file = blankWord("grid.docx");
+    const files = unzipSync(new Uint8Array(await read(file)));
+    const main = "word/document.xml";
+    const table =
+      '<w:tbl><w:tblGrid><w:gridCol w:w="1200"/><w:gridCol w:w="1800"/></w:tblGrid><w:tr>' +
+      ["Left", "Right"].map((s) => "<w:tc><w:p><w:r><w:t>" + s + "</w:t></w:r></w:p></w:tc>").join("") +
+      "</w:tr></w:tbl>";
+    const xml = strFromU8(files[main])
+      .replace("<w:t/>", '<w:t>Intro</w:t><w:br w:type="page"/>')
+      .replace("<w:sectPr>", table + "<w:sectPr>");
+    files[main] = new Uint8Array(new TextEncoder().encode(xml));
+    Object.defineProperty(file, "arrayBuffer", {value: async () => zipSync(files).buffer});
+    await act(async () =>
+      root.render(
+        <WordEditor source={file} name={file.name} onChange={vi.fn()} onDirty={vi.fn()} busy={false} />,
+      ),
+    );
+    const click = async (label: string) =>
+      act(async () => {
+        const btn = Array.from(host.querySelectorAll("button")).find((b) => b.textContent === label);
+        expect(btn).toBeTruthy();
+        btn?.click();
+      });
+    await click("模拟纸张编辑");
+    expect(host.querySelector("aside")?.textContent).not.toContain("Right");
+    await click("下一页");
+    expect(host.querySelector<HTMLTextAreaElement>("aside textarea")?.value).toBe("Left");
+    expect(host.querySelector("aside")?.textContent).toContain("Right");
+    await click("Right");
+    expect(host.querySelector<HTMLTextAreaElement>("aside textarea")?.value).toBe("Right");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
 
 it("previews changes, applies to a copy, undoes, redoes and exports", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

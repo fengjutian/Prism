@@ -172,7 +172,7 @@ export function WordEditor({
       if (!pic.position) continue;
       const index = pic.position.paragraph;
       if (!images.has(index)) images.set(index, []);
-      images.get(index)!.push(pic);
+      images.get(index)?.push(pic);
     }
   type Group = {cells: (typeof rows)[]; widths: number[]};
   const groups = new Map<number, Group>();
@@ -206,7 +206,8 @@ export function WordEditor({
         const cells = widths.map(() => [] as typeof rows);
         while (rows[i]?.cell?.table === cell.table && rows[i].cell?.row === cell.row) i++;
         for (let n = start; n < i; n++) {
-          cells[rows[n].cell!.column - 1].push(rows[n]);
+          const position = rows[n].cell;
+          if (position) cells[position.column - 1].push(rows[n]);
           if (n !== start) followers.add(rows[n].index);
         }
         groups.set(r.index, {cells, widths});
@@ -241,7 +242,7 @@ export function WordEditor({
       return (
         <span style={previewStyle(doc.styles[r.index])}>
           {pics.map((pic, i) => {
-            const offset = pic.position!.offset;
+            const offset = pic.position?.offset ?? cursor;
             const prefix = text.slice(cursor, offset);
             cursor = offset;
             return (

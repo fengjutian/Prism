@@ -65,6 +65,12 @@ it("fits images without changing the source and rejects shared images", async ()
   expect(unzipSync(doc.pack(new Map()))[path][0]).toBe(1);
   expect(() => doc.pack(new Map(), {...action, file: new Uint8Array([255, 216, 255])})).toThrow();
   files[main] = (await fixture(picture + picture))[main];
+  const mixed = await fixture(
+    picture
+      .replace("<w:drawing>", "<w:t>前文</w:t><w:drawing>")
+      .replace("</w:drawing>", "</w:drawing><w:t>后文</w:t>"),
+  );
+  expect(openDocx(zipSync({...files, [main]: mixed[main]})).objects.pictures[0].position?.offset).toBe(2);
   const shared = openDocx(zipSync(files)).objects.pictures;
   expect(shared[0].blob).toBe(shared[1].blob);
   expect(shared.map((p) => p.position?.paragraph)).toEqual([1, 2]);
