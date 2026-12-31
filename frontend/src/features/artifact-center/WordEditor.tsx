@@ -12,7 +12,7 @@ import {
   type WordRange,
 } from "./docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
-import {WordObjects} from "./WordObjectPanel";
+import {WordObjects, Preview} from "./WordObjectPanel";
 import {WordHistory, WordRewrite} from "./WordHistory";
 import type {ObjectAction} from "./wordObjects";
 
@@ -166,20 +166,64 @@ export function WordEditor({
   const pages: (typeof rows)[] = [[]];
   let lines = 0;
   let newPage = false;
+  const images = new Map<number, typeof doc.objects.pictures>();
   if (paper)
-    for (const r of rows) {
-      const size = edits.get(r.index)?.format.size ?? doc.styles[r.index].size ?? 12;
+    for (const pic of doc.objects.pictures) {
+      if (!pic.position) continue;
+      const index = pic.position.paragraph;
+      if (!images.has(index)) images.set(index, []);
+      images.get(index)!.push(pic);
+    }
+  type Group = {cells: (typeof rows)[]; widths: number[]};
+  const groups = new Map<number, Group>();
+  const followers = new Set<number>();
+  if (paper)
+    for (let i = 0; i < rows.length; ) {
+      const r = rows[i];
       const sheet = doc.papers[r.index];
-      const columns = Math.max(1, Math.floor((sheet.width - sheet.left - sheet.right) / (20 * size)));
+      const usable = sheet.width - sheet.left - sheet.right;
       const capacity = (sheet.height - sheet.top - sheet.bottom) / (20 * 18);
-      const height = (edits.get(r.index)?.text ?? r.text)
-        .split("\n")
-        .reduce((n, s) => n + (Math.max(1, Math.ceil(s.length / columns)) * size) / 12, 1);
+      const measure = (item: typeof r, width: number) => {
+        const size = edits.get(item.index)?.format.size ?? doc.styles[item.index].size ?? 12;
+        const columns = Math.max(1, Math.floor(width / (20 * size)));
+        const graphic = (images.get(item.index) ?? []).reduce(
+          (sum, pic) => sum + (pic.height * Math.min(1, width / pic.width)) / 360,
+          0,
+        );
+        return (
+          graphic +
+          (edits.get(item.index)?.text ?? item.text)
+            .split("\n")
+            .reduce((n, s) => n + (Math.max(1, Math.ceil(s.length / columns)) * size) / 12, 1)
+        );
+      };
+      let height = measure(r, usable);
+      const start = i++;
+      const cell = r.cell;
+      if (cell && !query && filter !== "changed" && !doc.objects.tables[cell.table - 1].locked) {
+        const widths = doc.objects.widths[cell.table - 1].map((n) => (n > 0 && n <= 31680 ? n : 1));
+        const total = widths.reduce((a, b) => a + b, 0);
+        const cells = widths.map(() => [] as typeof rows);
+        while (rows[i]?.cell?.table === cell.table && rows[i].cell?.row === cell.row) i++;
+        for (let n = start; n < i; n++) {
+          cells[rows[n].cell!.column - 1].push(rows[n]);
+          if (n !== start) followers.add(rows[n].index);
+        }
+        groups.set(r.index, {cells, widths});
+        height = cells.reduce(
+          (max, list, j) =>
+            Math.max(
+              max,
+              list.reduce((sum, item) => sum + measure(item, (usable * widths[j]) / total), 0),
+            ),
+          0,
+        );
+      }
       if (lines && (newPage || doc.startsPage.has(r.index) || lines + height > capacity)) {
         pages.push([]);
         lines = 0;
       }
-      pages[pages.length - 1].push(r);
+      for (let n = start; n < i; n++) pages[pages.length - 1].push(rows[n]);
       lines += height;
       newPage = doc.endsPage.has(r.index);
     }
@@ -189,6 +233,32 @@ export function WordEditor({
   const paperText = (r: (typeof rows)[number]) => {
     const edit = r.index === active ? {text: draft, format, ranges} : edits.get(r.index);
     const text = edit?.text ?? r.text;
+    const pics = images.get(r.index);
+    if (pics?.length) {
+      const area = doc.papers[r.index];
+      const available = area.width - area.left - area.right;
+      let cursor = 0;
+      return (
+        <span style={previewStyle(doc.styles[r.index])}>
+          {pics.map((pic, i) => {
+            const offset = pic.position!.offset;
+            const prefix = text.slice(cursor, offset);
+            cursor = offset;
+            return (
+              <span key={pic.path + i}>
+                {prefix}
+                <Preview
+                  blob={pic.blob}
+                  description={pic.description}
+                  width={Math.min(100, (100 * pic.width) / available)}
+                />
+              </span>
+            );
+          })}
+          {text.slice(cursor)}
+        </span>
+      );
+    }
     if (!text) return t("空段落");
     const source = doc.spans[r.index];
     const original = text === r.text ? source : shiftRanges(source, r.text, text);
@@ -265,6 +335,47 @@ export function WordEditor({
       }}
     />
   );
+  const renderRow = (r: (typeof rows)[number], grouped = false) =>
+    inline && active === r.index ? (
+      <div key={r.index}>{textEditor}</div>
+    ) : (
+      <Button
+        key={r.index}
+        type={active === r.index ? "default" : "text"}
+        aria-pressed={active === r.index}
+        aria-label={grouped ? label(r) : undefined}
+        disabled={!r.editable || dirty || busy}
+        onClick={() => {
+          setActive(r.index);
+          setDraft(edits.get(r.index)?.text ?? r.text);
+          resetFormatting();
+        }}
+      >
+        <span
+          style={
+            paper
+              ? {
+                  ...previewStyle({align: doc.styles[r.index].align, ...edits.get(r.index)?.format}),
+                  display: "block",
+                  whiteSpace: "pre-wrap",
+                  overflowWrap: "anywhere",
+                  width: "100%",
+                }
+              : undefined
+          }
+        >
+          {(!paper || (r.cell && !grouped)) && (
+            <>
+              <small>
+                {label(r)} {!r.editable && t("含复杂格式，已锁定")}
+              </small>
+              <br />
+            </>
+          )}
+          {paper ? paperText(r) : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
+        </span>
+      </Button>
+    );
   function move(stack: Frame[], index: number) {
     if (!doc || !originalDoc) return;
     try {
@@ -469,47 +580,30 @@ export function WordEditor({
               setLimit(50);
             }}
           />
-          {(paper ? pages[current] : rows.slice(0, limit)).map((r) =>
-            inline && active === r.index ? (
-              <div key={r.index}>{textEditor}</div>
-            ) : (
-              <Button
+          {(paper ? pages[current] : rows.slice(0, limit)).map((r) => {
+            if (followers.has(r.index)) return null;
+            const group = groups.get(r.index);
+            if (!group) return renderRow(r);
+            return (
+              <div
                 key={r.index}
-                type={active === r.index ? "default" : "text"}
-                aria-pressed={active === r.index}
-                disabled={!r.editable || dirty || busy}
-                onClick={() => {
-                  setActive(r.index);
-                  setDraft(edits.get(r.index)?.text ?? r.text);
-                  resetFormatting();
+                style={{
+                  display: "grid",
+                  gridTemplateColumns: group.widths.map((n) => "minmax(0," + n + "fr)").join(" "),
+                  minWidth: 0,
                 }}
               >
-                <span
-                  style={
-                    paper
-                      ? {
-                          ...previewStyle({align: doc.styles[r.index].align, ...edits.get(r.index)?.format}),
-                          display: "block",
-                          whiteSpace: "pre-wrap",
-                          overflowWrap: "anywhere",
-                          width: "100%",
-                        }
-                      : undefined
-                  }
-                >
-                  {(!paper || r.cell) && (
-                    <>
-                      <small>
-                        {label(r)} {!r.editable && t("含复杂格式，已锁定")}
-                      </small>
-                      <br />
-                    </>
-                  )}
-                  {paper ? paperText(r) : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
-                </span>
-              </Button>
-            ),
-          )}
+                {group.cells.map((cell, i) => (
+                  <div
+                    key={i}
+                    style={{border: "1px solid var(--border)", minWidth: 0, overflowWrap: "anywhere"}}
+                  >
+                    {cell.map((p) => renderRow(p, true))}
+                  </div>
+                ))}
+              </div>
+            );
+          })}
           {!rows.length && t("未找到正文段落")}
           {!paper && rows.length > limit && (
             <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>

@@ -20,6 +20,7 @@ const table =
   "</w:tr></w:tbl>";
 it("round trips row and column changes with text edits", async () => {
   const doc = openDocx(zipSync(await fixture(table)));
+  expect(doc.objects.widths).toEqual([[1200, 1800]]);
   const col = {kind: "column", table: 0, at: 0, remove: false} as const;
   const row = {...col, kind: "row"} as const;
   const added = openDocx(doc.pack(new Map([[doc.rows.findIndex((r) => r.text === "Left"), "Changed"]]), col));
@@ -54,11 +55,18 @@ it("fits images without changing the source and rejects shared images", async ()
     height: 100,
     file: new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 9]),
   } as const;
-  const out = unzipSync(doc.pack(new Map(), action));
+  const packed = doc.pack(new Map(), action);
+  const out = unzipSync(packed);
+  expect(doc.objects.pictures[0].position).toEqual({paragraph: 1, offset: 0});
+  const updated = openDocx(packed);
+  expect(updated.objects.pictures[0].width).toBe(updated.objects.pictures[0].height);
   expect(strFromU8(out[main])).toContain('cx="200"');
   expect(Array.from(out[path])).toEqual(Array.from(action.file));
   expect(unzipSync(doc.pack(new Map()))[path][0]).toBe(1);
   expect(() => doc.pack(new Map(), {...action, file: new Uint8Array([255, 216, 255])})).toThrow();
   files[main] = (await fixture(picture + picture))[main];
+  const shared = openDocx(zipSync(files)).objects.pictures;
+  expect(shared[0].blob).toBe(shared[1].blob);
+  expect(shared.map((p) => p.position?.paragraph)).toEqual([1, 2]);
   expect(() => openDocx(zipSync(files)).pack(new Map(), action)).toThrow();
 });

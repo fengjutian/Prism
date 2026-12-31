@@ -3,7 +3,15 @@ import {useEffect, useState, useRef} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {inspectObjects, ObjectAction, TableAction} from "./wordObjects";
 
-function Preview({blob}: {blob: Blob}) {
+export function Preview({
+  blob,
+  width,
+  description,
+}: {
+  blob: Blob;
+  width?: number;
+  description?: string | null;
+}) {
   const [url, setUrl] = useState("");
   const {t} = usePreferences();
   useEffect(() => {
@@ -11,7 +19,17 @@ function Preview({blob}: {blob: Blob}) {
     setUrl(src);
     return () => URL.revokeObjectURL(src);
   }, [blob]);
-  return url ? <img src={url} alt={t("原图")} style={{width: 90, height: 64, objectFit: "contain"}} /> : null;
+  return url ? (
+    <img
+      src={url}
+      alt={description || t("原图")}
+      style={
+        width === undefined
+          ? {width: 90, height: 64, objectFit: "contain"}
+          : {width: width + "%", height: "auto", verticalAlign: "middle"}
+      }
+    />
+  ) : null;
 }
 
 export function WordObjects({

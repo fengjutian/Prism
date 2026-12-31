@@ -50,8 +50,8 @@ from app.services.git import (
     stage_paths,
     unstage_paths,
 )
-from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
 from app.services.git.inspect_refs import inspect
+from app.services.skills_catalog.builtin_skills import ensure_builtin_skills
 from app.services.tooling.builtin.git import ensure_git_tools
 
 _ERRORS: ResponsesSpec = {

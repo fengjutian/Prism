@@ -504,7 +504,7 @@ export function openDocx(bytes: Uint8Array) {
   return {
     rows,
     pack,
-    objects: inspectObjects(xml, files),
+    objects: inspectObjects(xml, files, indices),
     displayRows: order.map((index) => rows[index]),
     startsPage,
     endsPage,

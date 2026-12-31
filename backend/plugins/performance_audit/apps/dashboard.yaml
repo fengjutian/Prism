@@ -1,0 +1,8 @@
+id: dashboard
+name: Repository performance
+labels:
+  zh: 仓库性能分析
+  en: Repository performance
+entry: ui/dashboard.js
+permission: read
+order: 20

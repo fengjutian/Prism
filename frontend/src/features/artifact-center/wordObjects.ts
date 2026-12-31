@@ -77,6 +77,11 @@ function pictures(doc: Document, files: Record<string, Uint8Array>) {
     }
   }
   const images = Array.from(doc.getElementsByTagNameNS(A, "blip"));
+  const uses = new Map<string, number>();
+  for (const image of images) {
+    const path = links.get(image.getAttributeNS(R, "embed") ?? "");
+    if (path) uses.set(path, (uses.get(path) ?? 0) + 1);
+  }
   return images.flatMap((blip) => {
     const path = links.get(blip.getAttributeNS(R, "embed") ?? "");
     if (!path || !files[path]) return [];
@@ -87,7 +92,7 @@ function pictures(doc: Document, files: Record<string, Uint8Array>) {
     const locked =
       !size ||
       !!frame.getElementsByTagNameNS(A, "srcRect").length ||
-      images.filter((other) => links.get(other.getAttributeNS(R, "embed") ?? "") === path).length > 1 ||
+      (uses.get(path) ?? 0) > 1 ||
       Object.keys(files).some(
         (k) =>
           k.startsWith("word/") &&
@@ -99,19 +104,50 @@ function pictures(doc: Document, files: Record<string, Uint8Array>) {
   });
 }
 
-export function inspectObjects(doc: Document, files: Record<string, Uint8Array>) {
+export function inspectObjects(
+  doc: Document,
+  files: Record<string, Uint8Array>,
+  indices: Map<Element, number>,
+) {
+  const blobs = new Map<string, Blob>();
+  const frames = new Map<Element, {paragraph: number; offset: number}>();
+  for (const [p, paragraph] of indices) {
+    if (!p.getElementsByTagNameNS(WP, "inline").length) continue;
+    let offset = 0;
+    for (const node of Array.from(p.getElementsByTagName("*"))) {
+      if (node.namespaceURI === W && node.localName === "t") offset += node.textContent?.length ?? 0;
+      if (node.namespaceURI === WP && node.localName === "inline") frames.set(node, {paragraph, offset});
+    }
+  }
+  const widths = tables(doc).map((table) => {
+    const layout = children(table, "tblGrid")[0];
+    return layout ? children(layout, "gridCol").map((c) => Number(c.getAttributeNS(W, "w"))) : [];
+  });
   return {
+    widths,
     tables: tables(doc).map((t) => {
       const g = grid(t);
       return {rows: g.rows.length, columns: g.columns, locked: g.locked};
     }),
-    pictures: pictures(doc, files).map(({path, locked}) => ({
-      path,
-      locked,
-      blob: new Blob([new Uint8Array(files[path])], {
-        type: /\.png$/i.test(path) ? "image/png" : "image/jpeg",
-      }),
-    })),
+    pictures: pictures(doc, files).map(({path, locked, frame, size}) => {
+      const blob =
+        blobs.get(path) ??
+        new Blob([new Uint8Array(files[path])], {
+          type: /\.png$/i.test(path) ? "image/png" : "image/jpeg",
+        });
+      blobs.set(path, blob);
+      const width = Number(size?.getAttribute("cx")) / 635;
+      const height = Number(size?.getAttribute("cy")) / 635;
+      const description = frame.getElementsByTagNameNS(WP, "docPr")[0]?.getAttribute("descr");
+      const position =
+        width > 0 &&
+        height > 0 &&
+        Number.isFinite(width * height) &&
+        !frame.getElementsByTagNameNS(A, "srcRect").length
+          ? frames.get(frame)
+          : undefined;
+      return {path, locked, blob, width, height, description, position};
+    }),
   };
 }
 
