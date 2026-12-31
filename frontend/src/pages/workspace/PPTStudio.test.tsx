@@ -9,6 +9,51 @@ import {useWorkspace} from "../../stores/workspace";
 import type {Agent} from "../../types";
 import PPTStudio from "./PPTStudio";
 
+it("opens the template gallery from recent presentations and edits slide order", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  const list = vi.spyOn(api, "artifacts").mockResolvedValue({items: [], total: 0, limit: 50, offset: 0});
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const click = async (label: string) =>
+    act(async () => {
+      const button = Array.from(host.querySelectorAll("button")).find(
+        (b) => b.getAttribute("aria-label") === label || b.textContent?.startsWith(label),
+      );
+      expect(button).toBeTruthy();
+      button?.click();
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <PreferencesProvider>
+            <PPTStudio />
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    expect(list).toHaveBeenCalledWith(expect.objectContaining({filename: ".pptx"}));
+    expect(host.querySelector(".ws-home")).toBeTruthy();
+    expect(host.querySelector("textarea")).toBeNull();
+    await click("经营汇报");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
+    await click("复制幻灯片");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(5);
+    await click("下移");
+    expect(host.querySelectorAll(".ppt-slides li")[1].textContent).toContain("核心指标");
+    await click("删除幻灯片");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
+    await click("最近的 PPT");
+    await click("继续编辑草稿");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
+  } finally {
+    await act(async () => root.unmount());
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
 it("previews nonempty slides and hands the task to the deck expert for confirmation", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));

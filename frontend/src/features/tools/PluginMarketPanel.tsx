@@ -143,7 +143,7 @@ export function PluginMarketPanel({
         )}
       </Inline>
       <List
-        className="plugin-grid"
+        className="plugin-grid plugin-market-grid"
         size="small"
         loading={marketLoading}
         dataSource={pagedMarket}

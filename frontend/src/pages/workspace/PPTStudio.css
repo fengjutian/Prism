@@ -1,43 +1,172 @@
-.workspace-page.ppt-studio {
-  overflow: auto;
+.ppt-canvas span {
+  font-size: clamp(13px, 2.1cqi, 26px);
+  line-height: 1.5;
+}
+.ppt-studio .ws-recent .ws-item {
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+}
+.ppt-start {
   display: grid;
-  align-content: start;
+  gap: 18px;
+  padding: 18px 0;
+}
+.ppt-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
   gap: 16px;
 }
-.ppt-columns {
+.ppt-gallery button {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
-  gap: 16px;
-}
-.ppt-actions {
-  display: flex;
-  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
-  margin: 12px 0;
+  text-align: left;
+  color: inherit;
+}
+.ppt-gallery button span,
+.ppt-canvas {
+  background: var(--deck);
+  color: white;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  border-radius: 10px;
+  position: relative;
+  padding: 7%;
+  box-sizing: border-box;
+}
+.ppt-gallery button span {
+  isolation: isolate;
+  overflow: hidden;
+  font-size: clamp(16px, 1.5cqi, 24px);
+  font-weight: 700;
+  transition: transform 0.16s;
+}
+.ppt-gallery button:hover span {
+  transform: translateY(-3px);
+}
+.ppt-gallery button span:before,
+.ppt-canvas:before {
+  content: "";
+  position: absolute;
+  top: 11%;
+  left: 7%;
+  width: 9%;
+  height: 4px;
+  background: var(--stripe);
+}
+.ppt-gallery button span:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  width: 48%;
+  aspect-ratio: 1;
+  border: 22px solid var(--stripe);
+  border-radius: 50%;
+  right: -22%;
+  bottom: -54%;
+  opacity: 0.45;
+}
+.ppt-gallery button:nth-child(2) span:after {
+  border-radius: 10%;
+  transform: rotate(45deg);
+}
+.ppt-gallery button:nth-child(3) span:after {
+  border-radius: 0;
+  transform: skew(-30deg);
+  bottom: -18%;
+}
+.ppt-gallery button:nth-child(4) span:after {
+  box-shadow:
+    0 0 0 12px var(--deck),
+    0 0 0 14px var(--stripe);
+}
+.ppt-studio .word-studio-row > .ppt-tools {
+  max-width: 100%;
+}
+.ppt-editor {
+  display: grid;
+  grid-template-columns: clamp(170px, 18cqi, 260px) minmax(0, 1fr) clamp(245px, 23cqi, 360px);
+  gap: 14px;
+  align-items: start;
+}
+.ppt-fields,
+.ppt-rail,
+.ppt-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ppt-stage {
+  container-type: inline-size;
+  background: var(--surface);
+}
+.ppt-canvas {
+  overflow: auto;
+  justify-content: safe center;
+  gap: 1em;
+  border-radius: 4px;
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  box-shadow: 0 3px 14px #12355318;
+}
+.ppt-canvas[data-cover="false"] {
+  background: #f3f6fa;
+  color: var(--deck);
+}
+.ppt-canvas strong {
+  font-size: clamp(17px, 3.6cqi, 44px);
+  line-height: 1.22;
 }
 .ppt-slides {
-  display: grid;
-  gap: 12px;
-  max-height: 460px;
-  overflow: auto;
   padding: 0;
   margin: 0;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
-}
-.ppt-slides li {
   display: grid;
-  align-content: center;
-  gap: 10px;
-  min-height: 140px;
-  padding: 18px;
-  overflow-wrap: anywhere;
-  border-radius: 10px;
-  background: color-mix(in srgb, currentColor 5%, transparent);
-  border-left: 4px solid #168b84;
+  gap: 8px;
+  max-height: 60vh;
+  overflow: auto;
+  list-style: none;
 }
-.ppt-slides li:first-child {
-  background: #133854;
-  color: white;
+.ppt-slides button {
+  display: flex;
+  gap: 8px;
+  text-align: left;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  width: 100%;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.ppt-slides strong {
+  color: var(--accent);
+}
+.ppt-slides button[aria-pressed="true"],
+.ppt-slides button:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+@container (max-width: 980px) {
+  .ppt-editor {
+    grid-template-columns: 180px minmax(0, 1fr);
+  }
+  .ppt-fields {
+    grid-column: 2;
+  }
+}
+@container (max-width: 680px) {
+  .ppt-editor {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .ppt-slides {
+    max-height: 145px;
+  }
+  .ppt-studio .ws-recent .ws-item {
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+  .ppt-studio .ws-item > svg {
+    display: none;
+  }
 }
