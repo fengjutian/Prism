@@ -1,10 +1,10 @@
 import {OfficeExport} from "../../../desktop/OfficeExport";
-import {Button, FilePicker, Textarea} from "@prism/ui";
+import {Button, FilePicker, Textarea, Modal, Input, UnstyledButton} from "@prism/ui";
 import {FileSpreadsheet, Upload, Send} from "lucide-react";
 import {useState, useEffect, useRef, useMemo} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {api, fetchArtifactBlob, downloadArtifact} from "../../../api";
+import {api, saveResultBlob, fetchArtifactBlob, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
@@ -12,9 +12,25 @@ import {useChat} from "../../../stores/chat";
 import type {Artifact} from "../../../types";
 import {excelTaskPrompts} from "./excelTaskPrompts";
 import {workbookPreview} from "./workbookPreview";
+import {editWorkbook, type CellChange} from "./workbookEdit";
 import "./excelStudio.css";
 
-function Preview({file}: {file: File}) {
+type Revision = {changes: CellChange[]; copy: File};
+
+function Preview({
+  file,
+  revision,
+  onRevise,
+  busy,
+}: {
+  file: File;
+  revision?: Revision;
+  onRevise: (next?: Revision) => void;
+  busy: boolean;
+}) {
+  const [editing, setEditing] = useState<CellChange>();
+  const [invalid, setInvalid] = useState(false);
+  const bytes = useRef<Uint8Array | null>(null);
   const {t} = usePreferences();
   const [sheets, setSheets] = useState<ReturnType<typeof workbookPreview>>();
   const [failed, setFailed] = useState(false);
@@ -31,7 +47,10 @@ function Preview({file}: {file: File}) {
     void file
       .arrayBuffer()
       .then((data) => {
-        if (live) setSheets(workbookPreview(new Uint8Array(data)));
+        if (live) {
+          bytes.current = new Uint8Array(data);
+          setSheets(workbookPreview(bytes.current));
+        }
       })
       .catch(() => {
         if (live) setFailed(true);
@@ -50,6 +69,35 @@ function Preview({file}: {file: File}) {
   if (failed) return <p>{t("文件过大或格式不支持预览，请确认工作簿可正常打开。")}</p>;
   if (!sheets) return <p>{t("加载中…")}</p>;
   if (!grid) return <p>{t("无法预览工作表")}</p>;
+  const path = sheets[index].path;
+  const changes = revision?.changes ?? [];
+  const current = new Map(
+    changes.filter((change) => change.path === path).map((change) => [change.address, change]),
+  );
+  function apply() {
+    if (!editing || !bytes.current) return;
+    const next = changes.filter(
+      (change) => change.path !== editing.path || change.address !== editing.address,
+    );
+    const original = grid?.values.find((row) => row.number === editing.address.slice(1));
+    const col = editing.address.charCodeAt(0) - 65;
+    if (
+      (original?.cells[col] ?? "") !== editing.value ||
+      (editing.value !== "" && editing.numeric !== (original?.formats[col] === "number"))
+    )
+      next.push(editing);
+    try {
+      const copy = next.length
+        ? new File([editWorkbook(bytes.current, next)], file.name.replace(/\.xlsx$/i, "-edited.xlsx"), {
+            type: file.type,
+          })
+        : undefined;
+      onRevise(copy ? {changes: next, copy} : undefined);
+      setEditing(undefined);
+    } catch {
+      setInvalid(true);
+    }
+  }
   const cols = Array.from({length: grid.width}, (_, i) => String.fromCharCode(65 + i));
   return (
     <>
@@ -67,6 +115,43 @@ function Preview({file}: {file: File}) {
         ))}
       </div>
       <small>{t("预览前 30 行及 A–P 列，显示原始值或公式，不重算。")}</small>
+      <small>
+        {grid.locked
+          ? t("包含保护、合并单元格或数组公式的工作表仅供预览。")
+          : t("点击单元格修改副本，公式只读。请在 Excel 中打开副本重算。")}
+      </small>
+      {editing && (
+        <Modal
+          open
+          title={t("编辑单元格 {0}", editing.address)}
+          okText={t("应用到副本")}
+          cancelText={t("取消")}
+          onCancel={() => setEditing(undefined)}
+          onOk={apply}
+        >
+          <div className="xs-actions">
+            {[false, true].map((numeric) => (
+              <Button
+                key={String(numeric)}
+                type={numeric === editing.numeric ? "primary" : "default"}
+                aria-pressed={numeric === editing.numeric}
+                onClick={() => setEditing({...editing, numeric})}
+              >
+                {numeric ? t("数值") : t("文本")}
+              </Button>
+            ))}
+          </div>
+          <Input
+            aria-label={t("单元格内容")}
+            value={editing.value}
+            onChange={(e) => {
+              setInvalid(false);
+              setEditing({...editing, value: e.target.value});
+            }}
+          />
+          {invalid && <p role="alert">{t("无法修改，请检查数据类型、内容或工作簿大小。")}</p>}
+        </Modal>
+      )}
       <div className="xs-scroll">
         <div
           className="xs-grid"
@@ -79,11 +164,38 @@ function Preview({file}: {file: File}) {
           {grid.values.map((row) => (
             <div key={row.number} style={{display: "contents"}}>
               <strong>{row.number}</strong>
-              {cols.map((c, i) => (
-                <span key={c} title={row.cells[i]}>
-                  {row.cells[i]}
-                </span>
-              ))}
+              {cols.map((c, i) => {
+                const address = c + row.number;
+                const change = current.get(address);
+                const value = change?.value ?? row.cells[i] ?? "";
+                if (row.locked || row.formats[i] === "locked")
+                  return (
+                    <span key={c} title={value}>
+                      {value}
+                    </span>
+                  );
+                return (
+                  <UnstyledButton
+                    key={c}
+                    disabled={busy}
+                    className="xs-cell"
+                    data-edited={!!change}
+                    title={value}
+                    aria-label={t("编辑单元格 {0}，当前值为 {1}", address, value)}
+                    onClick={() => {
+                      setInvalid(false);
+                      setEditing({
+                        path,
+                        address,
+                        value,
+                        numeric: change?.numeric ?? row.formats[i] === "number",
+                      });
+                    }}
+                  >
+                    {value}
+                  </UnstyledButton>
+                );
+              })}
             </div>
           ))}
         </div>
@@ -99,6 +211,26 @@ export default function ExcelStudio() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState<string>(state?.excelPrompt ?? "");
   const [file, setFile] = useState<File>();
+  const [revision, setRevision] = useState<Revision>();
+  const [discard, setDiscard] = useState<"restore" | "remove">();
+  const [saved, setSaved] = useState<File>();
+  const dirty = revision && revision.copy !== saved;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = true;
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  const attachment = revision?.copy ?? file;
+  function removeFile() {
+    setDiscard(undefined);
+    setRevision(undefined);
+    setFile(undefined);
+    navigate("/office/excel", {state: {excelPrompt: draft}});
+  }
   const [books, setBooks] = useState<Artifact[]>([]);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
@@ -109,6 +241,7 @@ export default function ExcelStudio() {
   const handle = useUi((s) => s.handle);
   useEffect(() => {
     mounted.current = true;
+    setRevision(undefined);
     let live = true;
     setFile(undefined);
     setError(false);
@@ -169,7 +302,7 @@ export default function ExcelStudio() {
         return;
       }
       chat.setInput(file ? [t("请先阅读附件，再按以下要求处理。保留原件。"), draft].join("\n\n") : draft);
-      const sent = chat.send(file ? [file] : []);
+      const sent = chat.send(attachment ? [attachment] : []);
       navigate("/chat");
       if (!(await sent) && !useUi.getState().error && !useChat.getState().interruptedReply)
         useUi.getState().setError(t("未能启动任务，请重试。"));
@@ -188,7 +321,7 @@ export default function ExcelStudio() {
           {t("Excel 工作台")}
         </h2>
         <div className="xs-actions">
-          {!workbookId && (
+          {!workbookId && !file && (
             <FilePicker
               accept=".xlsx"
               onFiles={(files) => {
@@ -209,8 +342,8 @@ export default function ExcelStudio() {
             <Button
               disabled={busy}
               onClick={() => {
-                setFile(undefined);
-                navigate("/office/excel", {state: {excelPrompt: draft}});
+                if (dirty) setDiscard("remove");
+                else removeFile();
               }}
             >
               {t("移除工作簿")}
@@ -219,7 +352,7 @@ export default function ExcelStudio() {
           {file && <OfficeExport file={file} name={file.name} />}
           {workbookId && file && (
             <Button onClick={() => void downloadArtifact(workbookId, file.name).catch(handle)}>
-              {t("下载")}
+              {t("下载原稿")}
             </Button>
           )}
         </div>
@@ -230,7 +363,48 @@ export default function ExcelStudio() {
         ) : file ? (
           <>
             <h3>{file.name}</h3>
-            <Preview file={file} />
+            {revision && (
+              <div className="xs-actions">
+                <strong>{t("已修改 {0} 个单元格，发送时使用副本。", revision.changes.length)}</strong>
+                <Button
+                  type="primary"
+                  onClick={() =>
+                    void saveResultBlob(revision.copy, revision.copy.name)
+                      .then((result) => {
+                        if (result !== null) setSaved(revision.copy);
+                      })
+                      .catch(handle)
+                  }
+                >
+                  {t("另存 Excel 副本")}
+                </Button>
+                <Button
+                  disabled={busy}
+                  onClick={() => (dirty ? setDiscard("restore") : setRevision(undefined))}
+                >
+                  {t("恢复原稿")}
+                </Button>
+              </div>
+            )}
+            {discard && (
+              <Modal
+                open
+                title={t("放弃未保存的修改？")}
+                okText={t("放弃修改")}
+                cancelText={t("取消")}
+                onCancel={() => setDiscard(undefined)}
+                onOk={() => {
+                  if (discard === "remove") removeFile();
+                  else {
+                    setDiscard(undefined);
+                    setRevision(undefined);
+                  }
+                }}
+              >
+                {t("当前修改尚未另存。继续后将丢失本页的修改。")}
+              </Modal>
+            )}
+            <Preview file={file} revision={revision} onRevise={setRevision} busy={busy} />
           </>
         ) : (
           <>

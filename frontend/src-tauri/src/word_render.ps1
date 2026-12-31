@@ -22,14 +22,13 @@ if ($mode -eq 'detect') {
 }
 $parts = @{docx='word/document.xml'; xlsx='xl/workbook.xml'; pptx='ppt/presentation.xml'; vsdx='visio/document.xml'}
 $extension = 'docx'
-if ($parts.ContainsKey($mode)) {
+if ($mode -in 'xlsx','pptx','vsdx') {
     $extension = $mode
     $source = Join-Path $root ('draft.' + $extension)
-    $ids = @{docx='Word.Application'; xlsx='Excel.Application'; pptx='PowerPoint.Application'; vsdx='Visio.InvisibleApp'}
+    $ids = @{xlsx='Excel.Application'; pptx='PowerPoint.Application'; vsdx='Visio.InvisibleApp'}
     $native = [type]::GetTypeFromProgID($ids[$extension])
     if (!$native) {
-        if ($extension -eq 'docx' -and $wps) { $mode = 'wps' }
-        elseif ($lo) { $mode = 'libre' }
+        if ($lo) { $mode = 'libre' }
         else { throw 'NO_ENGINE' }
     }
 } elseif ($mode -notin 'word','wps','libre') { throw 'INVALID_ENGINE' }
@@ -65,8 +64,8 @@ if ($mode -in 'xlsx','pptx','vsdx') {
         if ($app.$collection.Count -or $app.Visible) { throw 'IN_USE' }
         $owned = $true
         if ($mode -eq 'vsdx') {
-            # Read only, macros disabled, silent and hidden.
-            $doc = $app.Documents.OpenEx($source, 2 + 8 + 64 + 128)
+            # Read only, hidden, no macros, no workspace or data refresh.
+            $doc = $app.Documents.OpenEx($source, 2 + 8 + 64 + 128 + 256 + 1024)
             $doc.ExportAsFixedFormat(1,$target,1,0)
         } else {
             $app.AutomationSecurity = 3
@@ -94,7 +93,7 @@ if ($mode -in 'xlsx','pptx','vsdx') {
     }
     exit 0
 }
-$com = if ($mode -in 'word','docx') { $word } else { $wps }
+$com = if ($mode -eq 'word') { $word } else { $wps }
 if (!$com) { throw 'NO_COM' }
 $app = [Activator]::CreateInstance($com)
 $owned = $false

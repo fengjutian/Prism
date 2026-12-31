@@ -194,6 +194,13 @@ fn read_local_knowledge_file(
     grant: tauri::State<'_, KnowledgeGrant>,
     request: ReadLocalKnowledgeFileRequest,
 ) -> Result<Vec<u8>, String> {
+    read_granted_file(&grant, request)
+}
+
+fn read_granted_file(
+    grant: &KnowledgeGrant,
+    request: ReadLocalKnowledgeFileRequest,
+) -> Result<Vec<u8>, String> {
     let root = std::path::PathBuf::from(request.root)
         .canonicalize()
         .map_err(|error| error.to_string())?;
@@ -218,7 +225,15 @@ fn read_local_knowledge_file(
     if size > KNOWLEDGE_FILE_MAX_BYTES {
         return Err("File exceeds the 5 MB limit".into());
     }
-    std::fs::read(file).map_err(|error| error.to_string())
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::fs::File::open(file)
+        .and_then(|f| f.take(KNOWLEDGE_FILE_MAX_BYTES + 1).read_to_end(&mut bytes))
+        .map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > KNOWLEDGE_FILE_MAX_BYTES {
+        return Err("File exceeds the 5 MB limit".into());
+    }
+    Ok(bytes)
 }
 
 /// Small, dependency-free command used by the settings page to show native
@@ -846,4 +861,25 @@ pub fn run() {
             service::shutdown(app_handle);
         }
     });
+}
+
+#[test]
+fn knowledge_requires_a_granted_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().canonicalize().unwrap();
+    let path = root.join("notes.txt");
+    std::fs::write(&path, b"ok").unwrap();
+    let request = || ReadLocalKnowledgeFileRequest {
+        root: root.to_string_lossy().into_owned(),
+        relative_path: "notes.txt".into(),
+    };
+    let grant = KnowledgeGrant::default();
+    assert!(read_granted_file(&grant, request()).is_err());
+    grant.0.lock().unwrap().insert(path.clone());
+    assert_eq!(read_granted_file(&grant, request()).unwrap(), b"ok");
+    std::fs::File::create(path)
+        .unwrap()
+        .set_len(KNOWLEDGE_FILE_MAX_BYTES + 1)
+        .unwrap();
+    assert!(read_granted_file(&grant, request()).is_err());
 }

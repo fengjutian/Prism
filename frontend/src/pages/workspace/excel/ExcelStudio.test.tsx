@@ -11,7 +11,8 @@ import {useWorkspace} from "../../../stores/workspace";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import ExcelStudio from "./ExcelStudio";
 
-import {zipSync, strToU8} from "fflate";
+import {zipSync, strToU8, unzipSync} from "fflate";
+import {editWorkbook} from "./workbookEdit";
 import {workbookPreview} from "./workbookPreview";
 const encode = (value: string) => new Uint8Array(strToU8(value));
 const data = zipSync({
@@ -35,7 +36,28 @@ it("previews sparse cells and formulas without evaluating them", () => {
   expect(grid.values[0].cells[2]).toBe("=SUM(A1:B1)");
   expect(() => workbookPreview(new Uint8Array())).toThrow();
 });
-it("sends a workbook and the task draft in a new Excel conversation", async () => {
+it("edits sparse data without turning text into a formula or mutating the input", () => {
+  const path = "xl/worksheets/sheet1.xml";
+  const cell = {path, address: "B2", numeric: true, value: "15.25"};
+  const output = editWorkbook(data, [cell, {...cell, address: "A2", numeric: false, value: "=2+2"}]);
+  const row = workbookPreview(output)[0].read().values[0];
+  expect(row.cells).toEqual(["=2+2", "15.25", "=SUM(A1:B1)"]);
+  expect(row.formats).toEqual(["text", "number", "locked"]);
+  expect(workbookPreview(data)[0].read().values[0].cells[0]).toBe("Total");
+  expect(() => editWorkbook(data, [{...cell, address: "C2"}])).toThrow();
+  expect(() => editWorkbook(data, [{...cell, value: "abc"}])).toThrow();
+});
+it.each(["sheetProtection", "mergeCells"])("keeps %s sheets read-only", (tag) => {
+  const path = "xl/worksheets/sheet1.xml";
+  const archive = unzipSync(data);
+  archive[path] = encode(
+    `<worksheet><sheetData><row r="1"><c r="A1"><v>2</v></c></row></sheetData><${tag}/></worksheet>`,
+  );
+  const locked = zipSync(archive);
+  expect(workbookPreview(locked)[0].read().locked).toBe(true);
+  expect(() => editWorkbook(locked, [{path, address: "A1", numeric: true, value: "3"}])).toThrow();
+});
+it.each([false, true])("sends the chosen workbook with the task draft (edited=%s)", async (edited) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.stubGlobal(
@@ -78,7 +100,9 @@ it("sends a workbook and the task draft in a new Excel conversation", async () =
   const root = createRoot(host);
   const click = async (text: string) =>
     act(async () => {
-      const button = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === text);
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (b) => b.textContent?.trim() === text,
+      );
       expect(button).toBeTruthy();
       button?.click();
     });
@@ -97,8 +121,30 @@ it("sends a workbook and the task draft in a new Excel conversation", async () =
     );
     vi.spyOn(api, "createConversation").mockResolvedValue(conversation);
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
+    if (edited) {
+      const save = vi.spyOn(client, "saveResultBlob").mockResolvedValue(undefined);
+      await click("Total");
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="单元格内容"]');
+      expect(input).toBeTruthy();
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(input, "007");
+        input?.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      await click("应用到副本");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      await click("另存 Excel 副本");
+      expect(save.mock.calls[0][1]).toBe("Report-edited.xlsx");
+    }
     await click("发送给 Excel 专家");
-    expect(send.mock.calls[0][0]?.[0].name).toBe("Report.XLSX");
+    expect(send.mock.calls[0][0]?.[0].name).toBe(edited ? "Report-edited.xlsx" : "Report.XLSX");
+    if (edited) {
+      const copy = send.mock.calls[0][0]?.[0];
+      expect(copy).toBeTruthy();
+      if (copy)
+        expect(workbookPreview(new Uint8Array(await copy.arrayBuffer()))[0].read().values[0].cells[0]).toBe(
+          "007",
+        );
+    }
     expect(useChat.getState().input).toContain("测试草稿");
     expect(host.textContent).toContain("Chat");
   } finally {

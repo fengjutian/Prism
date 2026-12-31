@@ -1,3 +1,4 @@
+import {editableCell} from "./workbookEdit";
 import {strFromU8, unzipSync} from "fflate";
 
 export function workbookPreview(bytes: Uint8Array) {
@@ -40,18 +41,31 @@ export function workbookPreview(bytes: Uint8Array) {
     if (!files[path]) return [];
     return [
       {
+        path,
         name: sheet.getAttribute("name") ?? path,
         read() {
-          const rows = Array.from(xml(path).querySelectorAll("sheetData > row")).slice(0, 30);
+          const doc = xml(path);
+          const locked = Boolean(
+            doc.querySelector("sheetProtection,mergeCells,f[t='array'],f[t='dataTable']"),
+          );
+          const rows = Array.from(doc.querySelectorAll("sheetData > row")).slice(0, 30);
           let width = 1;
           const values = rows.map((row, index) => {
             const cells: string[] = [];
+            const formats: ("number" | "text" | "locked")[] = [];
+            const number = row.getAttribute("r");
             for (const cell of row.querySelectorAll("c")) {
               const ref = cell.getAttribute("r")?.match(/^[A-Z]+/)?.[0];
               const col = ref?.length === 1 ? ref.charCodeAt(0) - 65 : ref ? 16 : cells.length;
               if (col >= 16) continue;
               width = Math.max(width, col + 1);
               const type = cell.getAttribute("t");
+              formats[col] =
+                !editableCell(cell) || cell.getAttribute("r") !== String.fromCharCode(65 + col) + number
+                  ? "locked"
+                  : !type || type === "n"
+                    ? "number"
+                    : "text";
               const value = cell.querySelector("v")?.textContent ?? "";
               const formula = cell.querySelector("f")?.textContent;
               cells[col] = formula
@@ -62,9 +76,9 @@ export function workbookPreview(bytes: Uint8Array) {
                     ? (cell.querySelector("is")?.textContent ?? "")
                     : value;
             }
-            return {number: row.getAttribute("r") ?? String(index + 1), cells};
+            return {number: number ?? String(index + 1), cells, formats, locked: locked || !number};
           });
-          return {values, width};
+          return {values, width, locked};
         },
       },
     ];

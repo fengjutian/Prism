@@ -46,7 +46,7 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.xs-grid :is(span, strong) {
+.xs-grid :is(span, strong, .xs-cell) {
   border: 1px solid var(--border);
   padding: 7px;
   white-space: nowrap;
@@ -62,4 +62,20 @@
     grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }
+}
+
+.xs-grid .xs-cell {
+  text-align: start;
+  min-width: 0;
+  cursor: cell;
+}
+.xs-grid .xs-cell:hover,
+.xs-grid .xs-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.xs-grid .xs-cell[data-edited="true"] {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  color: var(--accent);
+  font-weight: 600;
 }

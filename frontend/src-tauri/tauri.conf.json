@@ -26,7 +26,16 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": {
+        "script-src": "'self' blob: 'wasm-unsafe-eval'",
+        "worker-src": "'self' blob:",
+        "object-src": "'none'",
+        "base-uri": "'none'"
+      },
+      "devCsp": {
+        "object-src": "'none'",
+        "base-uri": "'none'"
+      }
     }
   },
   "bundle": {

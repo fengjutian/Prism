@@ -20,11 +20,27 @@ export function OfficeExport({file, artifactId, name}: {file?: File; artifactId?
         useUi.getState().setError(t("本地导出仅支持不超过 16 MB 的文件。"));
         return;
       }
-      const {invoke} = await import("@tauri-apps/api/core");
-      const pdf = await invoke<ArrayBuffer>("export_office_pdf", await blob.arrayBuffer(), {
-        headers: {"x-prism-format": format},
-      });
-      await saveResultBlob(new Blob([pdf], {type: "application/pdf"}), name.replace(/\.[^.]+$/, ".pdf"));
+      let output: Blob;
+      if (format === "docx") {
+        const {detectEngines, resolveRender} = await import("../features/artifact-center/wordRendering");
+        const [engine] = await detectEngines();
+        if (!engine) throw new Error("NO_ENGINE");
+        const result = await resolveRender(
+          new File([blob], name),
+          engine,
+          new AbortController().signal,
+          () => {},
+        );
+        if (!result.blob) throw new Error("NO_PDF");
+        output = result.blob;
+      } else {
+        const {invoke} = await import("@tauri-apps/api/core");
+        const pdf = await invoke<ArrayBuffer>("export_office_pdf", await blob.arrayBuffer(), {
+          headers: {"x-prism-format": format},
+        });
+        output = new Blob([pdf], {type: "application/pdf"});
+      }
+      await saveResultBlob(output, name.replace(/\.[^.]+$/, ".pdf"));
     } catch (error) {
       useUi
         .getState()

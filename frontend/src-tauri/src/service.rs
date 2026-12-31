@@ -215,3 +215,31 @@ fn rotates_only_large_logs() {
     rotate(&path).unwrap();
     assert!(path.with_extension("log.1").exists());
 }
+
+#[cfg(windows)]
+#[test]
+fn shutdown_reaps_managed_child() {
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    let child = Command::new("powershell.exe")
+        .args([
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            "[Console]::ReadLine()",
+        ])
+        .creation_flags(0x08000000)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::null())
+        .spawn()
+        .unwrap();
+    let mut p = Process {
+        enabled: true,
+        child: Some(child),
+        ..Process::default()
+    };
+    p.stop().unwrap();
+    assert!(p.child.is_none() && !p.enabled);
+    assert_eq!(p.status, "stopped");
+    p.stop().unwrap();
+}
