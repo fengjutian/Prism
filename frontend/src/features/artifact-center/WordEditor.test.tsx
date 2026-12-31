@@ -47,6 +47,15 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(dirty).toHaveBeenLastCalledWith(true);
     expect(update).not.toHaveBeenCalled();
     await click("应用到副本");
+    const bold = host.querySelector<HTMLButtonElement>('button[aria-label="加粗"]')!;
+    await act(async () => bold.click());
+    expect(bold.getAttribute("aria-pressed")).toBe("true");
+    await click("应用到副本");
+    await click("撤销");
+    expect(bold.getAttribute("aria-pressed")).toBe("mixed");
+    await click("重做");
+    expect(bold.getAttribute("aria-pressed")).toBe("true");
+    await click("撤销");
     const warning = new Event("beforeunload", {cancelable: true});
     window.dispatchEvent(warning);
     expect(warning.defaultPrevented).toBe(true);

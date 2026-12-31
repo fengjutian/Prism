@@ -118,45 +118,62 @@ function change(p: Element, original: string, text: string) {
   }
 }
 
-export type WordFormat={
-  family?:string;
-  size?:number;
-  bold?:boolean;
-  italic?:boolean;
-  align?:"left"|"center"|"right"|"both";
+export type WordFormat = {
+  family?: string;
+  size?: number;
+  bold?: boolean;
+  italic?: boolean;
+  align?: "left" | "center" | "right" | "both";
 };
-export type ParagraphEdit={text:string;format:WordFormat};
+export type ParagraphEdit = {text: string; format: WordFormat};
 
 // Keep WordprocessingML properties in schema order, leaving unrelated nodes intact.
-const runOrder="rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath rPrChange".split(" ");
-const paraOrder="pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange".split(" ");
-function property(parent:Element,tag:string,order:string[]){
-  const existing=direct(parent,tag)[0];
-  if(existing)return existing;
-  const node=parent.ownerDocument.createElementNS(W,"w:"+tag);
-  const later=Array.from(parent.children).find(el=>order.indexOf(el.localName)>order.indexOf(tag));
-  parent.insertBefore(node,later??null);
+const runOrder =
+  "rStyle rFonts b bCs i iCs caps smallCaps strike dstrike outline shadow emboss imprint noProof snapToGrid vanish webHidden color spacing w kern position sz szCs highlight u effect bdr shd fitText vertAlign rtl cs em lang eastAsianLayout specVanish oMath rPrChange".split(
+    " ",
+  );
+const paraOrder =
+  "pStyle keepNext keepLines pageBreakBefore framePr widowControl numPr suppressLineNumbers pBdr shd tabs suppressAutoHyphens kinsoku wordWrap overflowPunct topLinePunct autoSpaceDE autoSpaceDN bidi adjustRightInd snapToGrid spacing ind contextualSpacing mirrorIndents suppressOverlap jc textDirection textAlignment textboxTightWrap outlineLvl divId cnfStyle rPr sectPr pPrChange".split(
+    " ",
+  );
+function property(parent: Element, tag: string, order: string[]) {
+  const existing = direct(parent, tag)[0];
+  if (existing) return existing;
+  const node = parent.ownerDocument.createElementNS(W, "w:" + tag);
+  const later = Array.from(parent.children).find((el) => order.indexOf(el.localName) > order.indexOf(tag));
+  parent.insertBefore(node, later ?? null);
   return node;
 }
-function applyFormat(p:Element,style:WordFormat){
-  if(style.align)property(property(p,"pPr",["pPr","r"]),"jc",paraOrder).setAttributeNS(W,"w:val",style.align);
-  if(!style.family&&!style.size&&style.bold===undefined&&style.italic===undefined)return;
-  const runs=direct(p,"r");
-  if(!runs.length){
-    const run=p.ownerDocument.createElementNS(W,"w:r");
-    p.append(run);runs.push(run);
+function applyFormat(p: Element, style: WordFormat) {
+  if (style.align)
+    property(property(p, "pPr", ["pPr", "r"]), "jc", paraOrder).setAttributeNS(W, "w:val", style.align);
+  if (!style.family && !style.size && style.bold === undefined && style.italic === undefined) return;
+  const runs = direct(p, "r");
+  if (!runs.length) {
+    const run = p.ownerDocument.createElementNS(W, "w:r");
+    p.append(run);
+    runs.push(run);
   }
-  for(const run of runs){
-    const props=property(run,"rPr",["rPr","t"]);
-    if(style.family){
-      const fonts=property(props,"rFonts",runOrder);
-      for(const attr of ["asciiTheme","hAnsiTheme","eastAsiaTheme","cstheme"])fonts.removeAttributeNS(W,attr);
-      for(const name of ["ascii","hAnsi","eastAsia","cs"])fonts.setAttributeNS(W,"w:"+name,style.family);
+  for (const run of runs) {
+    const props = property(run, "rPr", ["rPr", "t"]);
+    if (style.family) {
+      const fonts = property(props, "rFonts", runOrder);
+      for (const attr of ["asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"])
+        fonts.removeAttributeNS(W, attr);
+      for (const name of ["ascii", "hAnsi", "eastAsia", "cs"])
+        fonts.setAttributeNS(W, "w:" + name, style.family);
     }
-    for(const [name,val] of [["b",style.bold],["i",style.italic]] as const){
-      if(val!==undefined)for(const tag of [name,name+"Cs"])property(props,tag,runOrder).setAttributeNS(W,"w:val",val?"1":"0");
+    for (const [name, val] of [
+      ["b", style.bold],
+      ["i", style.italic],
+    ] as const) {
+      if (val !== undefined)
+        for (const tag of [name, name + "Cs"])
+          property(props, tag, runOrder).setAttributeNS(W, "w:val", val ? "1" : "0");
     }
-    if(style.size)for(const tag of ["sz","szCs"])property(props,tag,runOrder).setAttributeNS(W,"w:val",String(Math.round(style.size*2)));
+    if (style.size)
+      for (const tag of ["sz", "szCs"])
+        property(props, tag, runOrder).setAttributeNS(W, "w:val", String(Math.round(style.size * 2)));
   }
 }
 
@@ -217,19 +234,19 @@ export function openDocx(bytes: Uint8Array) {
   });
   return {
     rows,
-    save(edits: ReadonlyMap<number, string|ParagraphEdit>, name: string) {
+    save(edits: ReadonlyMap<number, string | ParagraphEdit>, name: string) {
       const copy = xml.cloneNode(true) as Document;
       const paras = paragraphs(copy);
       for (const [index, edit] of edits) {
-        const value=typeof edit==="string"?edit:edit.text;
-        const style=typeof edit==="string"?{}:edit.format;
+        const value = typeof edit === "string" ? edit : edit.text;
+        const style = typeof edit === "string" ? {} : edit.format;
         if (!rows[index]?.editable || /[\r\t]/.test(value) || value.length > 50000) throw new Error();
         if (value === rows[index].text && !Object.keys(style).length) continue;
         const [first, ...extra] = value.split("\n");
         if (extra.length > 1000) throw new Error();
         const {p} = paras[index];
-        if(first!==rows[index].text) change(p, rows[index].text, first);
-        applyFormat(p,style);
+        if (first !== rows[index].text) change(p, rows[index].text, first);
+        applyFormat(p, style);
         let last = p;
         for (const line of extra) {
           const next = copy.createElementNS(W, "w:p");
@@ -245,7 +262,7 @@ export function openDocx(bytes: Uint8Array) {
             next.append(props);
           }
           change(next, "", line);
-          applyFormat(next,style);
+          applyFormat(next, style);
           last.after(next);
           last = next;
         }

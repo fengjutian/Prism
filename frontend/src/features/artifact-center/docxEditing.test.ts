@@ -11,6 +11,34 @@ function bytes(file: File): Promise<Uint8Array> {
     reader.readAsArrayBuffer(file);
   });
 }
+it("writes native formatting for each new paragraph and keeps the original unchanged", async () => {
+  const source = openDocx(await bytes(blankWord("blank.docx")));
+  const copy = source.save(
+    new Map([
+      [
+        0,
+        {
+          text: "第一段\n第二段",
+          format: {family: "宋体", size: 10.5, bold: true, italic: false, align: "center" as const},
+        },
+      ],
+    ]),
+    "copy.docx",
+  );
+  const xml = strFromU8(unzipSync(await bytes(copy))["word/document.xml"]);
+  const result = new DOMParser().parseFromString(xml, "application/xml");
+  for (const [tag, attr, expected] of [
+    ["jc", "val", "center"],
+    ["rFonts", "eastAsia", "宋体"],
+    ["sz", "val", "21"],
+    ["b", "val", "1"],
+    ["i", "val", "0"],
+  ]) {
+    const nodes = Array.from(result.getElementsByTagName("w:" + tag));
+    expect(nodes.map((n) => n.getAttribute("w:" + attr))).toEqual([expected, expected]);
+  }
+  expect(source.rows[0].text).toBe("");
+});
 it("creates, edits and reopens a local blank document", async () => {
   const doc = openDocx(await bytes(blankWord("blank.docx")));
   expect(doc.rows).toEqual([{index: 0, text: "", editable: true}]);

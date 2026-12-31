@@ -2,9 +2,19 @@ import {Button, Input, Textarea} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {fetchArtifactBlob, saveResultBlob} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {difference, openDocx} from "./docxEditing";
+import {difference, openDocx, type ParagraphEdit, type WordFormat} from "./docxEditing";
+import {WordFormatBar} from "./WordFormatBar";
 
-type Edits = Map<number, string>;
+type Edits = Map<number, ParagraphEdit>;
+function sameFormat(a: WordFormat, b: WordFormat) {
+  return (
+    a.bold === b.bold &&
+    a.italic === b.italic &&
+    a.align === b.align &&
+    a.family === b.family &&
+    a.size === b.size
+  );
+}
 type Props = {
   source: string | File;
   name: string;
@@ -24,6 +34,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   const [limit, setLimit] = useState(50);
   const [active, setActive] = useState(-1);
   const [draft, setDraft] = useState("");
+  const [pendingFormat, setPendingFormat] = useState<WordFormat>();
   const [history, setHistory] = useState<Edits[]>([new Map()]);
   const [position, setPosition] = useState(0);
   const [saved, setSaved] = useState<Edits>(history[0]);
@@ -52,8 +63,10 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
     };
   }, [source]);
   const row = doc?.rows[active];
-  const original = edits.get(active) ?? row?.text ?? "";
-  const dirty = original !== draft;
+  const original = edits.get(active)?.text ?? row?.text ?? "";
+  const appliedFormat = edits.get(active)?.format ?? {};
+  const format = pendingFormat ?? appliedFormat;
+  const dirty = original !== draft || !sameFormat(format, appliedFormat);
   const unsaved =
     dirty ||
     edits.size !== saved.size ||
@@ -83,7 +96,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
         (filter === "body" && !r.cell) ||
         (filter === "cells" && r.cell) ||
         (filter === "changed" && edits.has(r.index))) &&
-      (!query || (edits.get(r.index) ?? r.text).toLowerCase().includes(query.toLowerCase())),
+      (!query || (edits.get(r.index)?.text ?? r.text).toLowerCase().includes(query.toLowerCase())),
   );
   const label = (r: (typeof rows)[number]) =>
     r.cell
@@ -99,7 +112,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
       onChange(next.size ? doc.save(next, filename) : undefined);
       setHistory(stack);
       setPosition(index);
-      setDraft(next.get(active) ?? row?.text ?? "");
+      setDraft(next.get(active)?.text ?? row?.text ?? "");
+      setPendingFormat(undefined);
       setError(false);
     } catch {
       setError(true);
@@ -108,8 +122,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   function apply() {
     if (!row || invalid || !dirty) return;
     const next = new Map(edits);
-    if (draft === row.text) next.delete(active);
-    else next.set(active, draft);
+    if (draft === row.text && sameFormat(format, {})) next.delete(active);
+    else next.set(active, {text: draft, format});
     const stack = [...history.slice(0, position + 1), next].slice(-51);
     move(stack, stack.length - 1);
   }
@@ -176,7 +190,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                     (key === "changed" && edits.has(r.index))),
               );
               setActive(first?.index ?? -1);
-              setDraft(first ? (edits.get(first.index) ?? first.text) : "");
+              setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
+              setPendingFormat(undefined);
             }}
           >
             {text}
@@ -203,7 +218,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
               disabled={!r.editable || dirty || busy}
               onClick={() => {
                 setActive(r.index);
-                setDraft(edits.get(r.index) ?? r.text);
+                setDraft(edits.get(r.index)?.text ?? r.text);
+                setPendingFormat(undefined);
               }}
             >
               <span>
@@ -211,7 +227,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                   {label(r)} {!r.editable && t("含复杂格式，已锁定")}
                 </small>
                 <br />
-                {(edits.get(r.index) ?? r.text).slice(0, 70) || t("空段落")}
+                {(edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
               </span>
             </Button>
           ))}
@@ -221,6 +237,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
         {row && (
           <div className="ws-edit-body">
             <strong>{label(row)}</strong>
+            <WordFormatBar format={format} disabled={busy} onChange={setPendingFormat} />
             <Textarea
               rows={7}
               value={draft}
@@ -239,7 +256,15 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                   {diff.suffix}
                 </p>
                 <small>{t("修改后")}</small>
-                <p>
+                <p
+                  style={{
+                    fontFamily: format.family,
+                    fontSize: format.size ? `${format.size}pt` : undefined,
+                    fontWeight: format.bold === undefined ? undefined : format.bold ? "bold" : "normal",
+                    fontStyle: format.italic === undefined ? undefined : format.italic ? "italic" : "normal",
+                    textAlign: format.align === "both" ? "justify" : format.align,
+                  }}
+                >
                   {diff.prefix}
                   <ins>{diff.added}</ins>
                   {diff.suffix}
@@ -247,7 +272,13 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
               </div>
             )}
             <div className="ws-actions">
-              <Button disabled={busy || !dirty} onClick={() => setDraft(original)}>
+              <Button
+                disabled={busy || !dirty}
+                onClick={() => {
+                  setDraft(original);
+                  setPendingFormat(undefined);
+                }}
+              >
                 {t("放弃修改")}
               </Button>
               <Button type="primary" disabled={busy || !dirty || invalid} onClick={apply}>
