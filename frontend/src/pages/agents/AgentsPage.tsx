@@ -24,8 +24,8 @@ import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import {AgentEditor} from "../../features/agents/AgentEditor";
 import {AgentShareModal} from "../../features/agents/AgentShareModal";
-import {AgentTemplatePicker} from "../../features/agents/AgentTemplatePicker";
-import {PersonaPicker} from "../../features/agents/PersonaPicker";
+import {AgentTemplatePicker} from "../../features/agents/templates/AgentTemplatePicker";
+import {PersonaPicker} from "../../features/agents/templates/PersonaPicker";
 import type {Agent, BridgeAgentGroup} from "../../types";
 import {api} from "../../api";
 

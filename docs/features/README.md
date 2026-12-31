@@ -225,10 +225,10 @@
 | 数据图表 | JSON 规格 → matplotlib → PNG/SVG（镜像内 `render_chart.py`，`--build-arg CHARTS=on`）；出图后经 `png_id` 挂载进文档/幻灯片 | `docker/executor-office/charts/render_chart.py`、`services/tooling/office/shared/charts.py`、`app/builtin_skills/chart-authoring/` |
 | 调研证据表 | `evidence.json` → xlsx（固定列名 / 状态枚举 / 超链接 / 冻结表头 / 状态着色；缺来源直接拒绝） | `docker/executor-office/evidence/render_evidence.py`、`services/tooling/office/shared/evidence.py`、`app/builtin_skills/market-research/` |
 | 版面核对信号 | 回灌图片时把**张数**告诉模型；模型不支持图像时明说"没送到"，并要求交付时标注未核版面 | `services/agents/runtime/agent_runtime.py`（`_attach_workspace_images`）、[binary-guard.md](execution/binary-guard.md) |
-| Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/catalog/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/AgentTemplatePicker.tsx` |
+| Agent 模板 | 内置角色库（297 个角色，含 4 个企业任务专家）+ 目录浏览 + 按模板一键创建 Agent + 专家包捆绑技能/子代理 | `services/agents/catalog/agent_templates.py`、`api/v1/agents/agent_template.py`、`app/agent_templates/`（`experts.json`）、`frontend/src/features/agents/templates/AgentTemplatePicker.tsx` |
 | 技能管理工具 | `skill.*` 五件套（查/看/装/列/删）+ 来源获取与安全解包（SSRF 与解包防护） | `services/tooling/builtin/skills.py`、`services/skills_catalog/skill_source.py`、`app/builtin_skills/skill-manager/` |
 | 产物预览 | 产物 → Markdown 在线预览（docx），转换器注册表可扩展 | `services/artifacts/doc_edit.py`、`api/tool_routes.py`、`frontend/src/features/artifact-center/ArtifactPanel.tsx` |
-| Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/PersonaPicker.tsx` |
+| Agent 人设 | 16 型 MBTI 档案 + 人设渲染 + 按人设创建 Agent + 28 题测评 | `services/persona/`、`api/v1/agents/persona.py`、`frontend/src/features/agents/templates/PersonaPicker.tsx` |
 | 代码仓库 | 状态 / 差异 / 提交记录 + 暂存与提交；范围由 `GIT_REPOSITORY_ROOTS` 划定，留空即不开放 | `services/git/`、`services/tooling/builtin/git.py`、`api/v1/execution/git.py`、`frontend/src/features/git/GitPanel.tsx` |
 | 索引队列 | 文件上传排队索引、任务持久化续跑、失败可见可重试、OCR 钩子 | `services/knowledge_base/index_jobs.py`、`index_worker.py`、`ocr.py`、`api/v1/knowledge/knowledge.py` |
 | 聊天附件 | 随消息内联上传（base64）→ 解析成文本 → 注入上下文 | `services/conversations/chat_attachments.py`、`api/routes.py` |

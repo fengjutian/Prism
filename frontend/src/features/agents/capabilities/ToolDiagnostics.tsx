@@ -1,8 +1,8 @@
 import {useState} from "react";
 import {Button, Input, Select, Inline, FormItem, Text, Popconfirm, downloadText} from "@prism/ui";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import type {Agent, AgentTool} from "../../types";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import type {Agent, AgentTool} from "../../../types";
 import type {CapabilityPatch} from "./AgentCapabilities";
 import {diagnose, getPlan, type PlanInput, type ToolPlan} from "./toolPlan";
 

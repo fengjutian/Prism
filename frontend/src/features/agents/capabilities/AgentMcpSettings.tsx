@@ -1,7 +1,7 @@
 import {useEffect, useState} from "react";
-import {request} from "../../api";
-import {getApiBase} from "../../client/config";
-import {usePreferences} from "../../preferences/Preferences";
+import {request} from "../../../api";
+import {getApiBase} from "../../../client/config";
+import {usePreferences} from "../../../preferences/Preferences";
 import {Button, Card, Checkbox, FormItem, Input, Spin} from "@prism/ui";
 
 type Publication = {enabled: boolean};

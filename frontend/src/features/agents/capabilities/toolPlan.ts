@@ -1,5 +1,5 @@
-import {request} from "../../api";
-import type {Agent, AgentTool} from "../../types";
+import {request} from "../../../api";
+import type {Agent, AgentTool} from "../../../types";
 
 export interface PlanInput {
   packages?: string[];

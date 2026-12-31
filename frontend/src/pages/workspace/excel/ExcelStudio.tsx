@@ -10,7 +10,7 @@ import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
 import {useChat} from "../../../stores/chat";
 import type {Artifact} from "../../../types";
-import {AssistantTools,TemplateCenter,bounds,type Selection} from "./ExcelTools";
+import {AssistantTools, TemplateCenter, bounds, type Selection} from "./ExcelTools";
 import {workbookPreview} from "./workbookPreview";
 import {editWorkbook, type CellChange} from "./workbookEdit";
 import "./excelStudio.css";
@@ -20,15 +20,22 @@ type Revision = {changes: CellChange[]; copy: File};
 function Preview({
   file,
   revision,
-  onRevise, selection,select,
+  onRevise,
+  selection,
+  select,
+  editing,
+  setEditing,
   busy,
 }: {
   file: File;
   revision?: Revision;
-  onRevise: (next?: Revision) => void; selection?:Selection; select:(value?:Selection)=>void;
+  editing?: CellChange;
+  setEditing: (value?: CellChange) => void;
+  onRevise: (next?: Revision) => void;
+  selection?: Selection;
+  select: (value?: Selection) => void;
   busy: boolean;
 }) {
-  const [editing, setEditing] = useState<CellChange>();
   const [invalid, setInvalid] = useState(false);
   const bytes = useRef<Uint8Array | null>(null);
   const {t} = usePreferences();
@@ -98,15 +105,15 @@ function Preview({
       setInvalid(true);
     }
   }
-  const area=selection&&bounds(selection);
-  const active=selection?.end;
-  const selectedRow=grid.values.find(row=>row.number===active?.slice(1));
-  const column=active?active.charCodeAt(0)-65:0;
-  const selectedValue=active?current.get(active)?.value??selectedRow?.cells[column]??"":"";
-  const editable=active&&selectedRow&&!selectedRow.locked&&selectedRow.formats[column]!=="locked";
-  function startEdit(address:string,value:string,numeric:boolean){
+  const area = selection && bounds(selection);
+  const active = selection?.end;
+  const selectedRow = grid.values.find((row) => row.number === active?.slice(1));
+  const column = active ? active.charCodeAt(0) - 65 : 0;
+  const selectedValue = active ? (current.get(active)?.value ?? selectedRow?.cells[column] ?? "") : "";
+  const editable = active && selectedRow && !selectedRow.locked && selectedRow.formats[column] !== "locked";
+  function startEdit(address: string, value: string, numeric: boolean) {
     setInvalid(false);
-    setEditing({path,address,value,numeric});
+    setEditing({path, address, value, numeric});
   }
   const cols = Array.from({length: grid.width}, (_, i) => String.fromCharCode(65 + i));
   return (
@@ -118,7 +125,11 @@ function Preview({
             size="small"
             aria-pressed={i === index}
             type={i === index ? "primary" : "default"}
-            disabled={!!editing} onClick={() => {select();setIndex(i)}}
+            disabled={!!editing}
+            onClick={() => {
+              select();
+              setIndex(i);
+            }}
           >
             {sheet.name}
           </Button>
@@ -131,17 +142,51 @@ function Preview({
           : t("单击选中，按住 Shift 再单击可扩选。双击编辑，公式只读。")}
       </small>
       <div className="xs-formula">
-        <code>{area?.range??"—"}</code><i>fx</i>
-        {!editing&&<><Input readOnly aria-label={t("单元格值或公式")} value={selectedValue}/>
-        <Button size="small" disabled={!editable||busy} onClick={()=>{if(active&&editable)startEdit(active,selectedValue,current.get(active)?.numeric??selectedRow?.formats[column]==="number")}}>{t("编辑选中单元格")}</Button></>}
-        {editing&&<>
-          <Input autoFocus aria-label={t("单元格内容")} value={editing.value}
-          onKeyDown={event=>{if(event.nativeEvent.isComposing)return;if(event.key==="Enter")apply();if(event.key==="Escape")setEditing(undefined)}}
-          onChange={e=>{setInvalid(false);setEditing({...editing,value:e.target.value})}}/>
-          <Button type="primary" size="small" onClick={apply}>{t("应用到副本")}</Button>
-        </>}
+        <code>{area?.range ?? "—"}</code>
+        <i>fx</i>
+        {!editing && (
+          <>
+            <Input readOnly aria-label={t("单元格值或公式")} value={selectedValue} />
+            <Button
+              size="small"
+              disabled={!editable || busy}
+              onClick={() => {
+                if (active && editable)
+                  startEdit(
+                    active,
+                    selectedValue,
+                    current.get(active)?.numeric ?? selectedRow?.formats[column] === "number",
+                  );
+              }}
+            >
+              {t("编辑选中单元格")}
+            </Button>
+          </>
+        )}
+        {editing && (
+          <>
+            <Input
+              autoFocus
+              aria-label={t("单元格内容")}
+              value={editing.value}
+              onKeyDown={(event) => {
+                if (event.nativeEvent.isComposing) return;
+                if (event.key === "Enter") apply();
+                if (event.key === "Escape") setEditing(undefined);
+              }}
+              onChange={(e) => {
+                setInvalid(false);
+                setEditing({...editing, value: e.target.value});
+              }}
+            />
+            <Button type="primary" size="small" onClick={apply}>
+              {t("应用到副本")}
+            </Button>
+          </>
+        )}
       </div>
-      {editing&&<>
+      {editing && (
+        <>
           <div className="xs-actions">
             {[false, true].map((numeric) => (
               <Button
@@ -154,7 +199,9 @@ function Preview({
               </Button>
             ))}
           </div>
-          <Button size="small" onClick={()=>setEditing(undefined)}>{t("取消")}</Button>
+          <Button size="small" onClick={() => setEditing(undefined)}>
+            {t("取消")}
+          </Button>
           {invalid && <p role="alert">{t("无法修改，请检查数据类型、内容或工作簿大小。")}</p>}
         </>
       )}
@@ -174,25 +221,70 @@ function Preview({
                 const address = c + row.number;
                 const change = current.get(address);
                 const value = change?.value ?? row.cells[i] ?? "";
-                const locked=row.locked||row.formats[i]==="locked";
-                const highlighted=area&&Number(row.number)>=area.top&&Number(row.number)<=area.bottom&&c.charCodeAt(0)>=area.left&&c.charCodeAt(0)<=area.right;
-                const choose=(extend:boolean)=>select({sheet:sheets[index].name,anchor:extend&&selection?selection.anchor:address,end:address});
+                const locked = row.locked || row.formats[i] === "locked";
+                const highlighted =
+                  area &&
+                  Number(row.number) >= area.top &&
+                  Number(row.number) <= area.bottom &&
+                  c.charCodeAt(0) >= area.left &&
+                  c.charCodeAt(0) <= area.right;
+                const choose = (extend: boolean) =>
+                  select({
+                    sheet: sheets[index].name,
+                    anchor: extend && selection ? selection.anchor : address,
+                    end: address,
+                  });
                 return (
-                  <UnstyledButton key={c} disabled={busy||!!editing} className="xs-cell"
-                    data-edited={!!change} data-selected={!!highlighted} data-active={address===active}
-                    aria-pressed={!!highlighted} title={value}
-                    aria-label={t("选中 {0}，当前值为 {1}",address,value)}
-                    onClick={event=>choose(event.shiftKey)}
-                    onDoubleClick={()=>{choose(false);if(!locked)startEdit(address,value,change?.numeric??row.formats[i]==="number")}}
-                    onKeyDown={event=>{
-                      if(event.key==="F2"&&!locked){event.preventDefault();choose(false);startEdit(address,value,change?.numeric??row.formats[i]==="number");return}
-                      const step=event.key==="ArrowRight"?1:event.key==="ArrowLeft"?-1:event.key==="ArrowUp"?-cols.length:event.key==="ArrowDown"?cols.length:0;
-                      if(!step)return;
+                  <UnstyledButton
+                    key={c}
+                    disabled={!!editing || busy}
+                    className="xs-cell"
+                    data-edited={!!change}
+                    data-selected={!!highlighted}
+                    data-active={address === active}
+                    aria-pressed={!!highlighted}
+                    title={value}
+                    aria-label={t("选中 {0}，当前值为 {1}", address, value)}
+                    onClick={(event) => choose(event.shiftKey)}
+                    onDoubleClick={() => {
+                      choose(false);
+                      if (!locked) startEdit(address, value, change?.numeric ?? row.formats[i] === "number");
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === "F2" && !locked) {
+                        event.preventDefault();
+                        choose(false);
+                        startEdit(address, value, change?.numeric ?? row.formats[i] === "number");
+                        return;
+                      }
+                      const step =
+                        event.key === "ArrowRight"
+                          ? 1
+                          : event.key === "ArrowLeft"
+                            ? -1
+                            : event.key === "ArrowUp"
+                              ? -cols.length
+                              : event.key === "ArrowDown"
+                                ? cols.length
+                                : 0;
+                      if (!step) return;
                       event.preventDefault();
-                      if((event.key==="ArrowRight"&&i===cols.length-1)||(event.key==="ArrowLeft"&&i===0))return;
-                      const buttons=Array.from(event.currentTarget.closest(".xs-grid")?.querySelectorAll<HTMLElement>(".xs-cell")??[]);
-                      const next=buttons[buttons.indexOf(event.currentTarget)+step];
-                      if(next){next.focus();next.dispatchEvent(new MouseEvent("click",{bubbles:true,shiftKey:event.shiftKey}))}
+                      if (
+                        (event.key === "ArrowRight" && i === cols.length - 1) ||
+                        (event.key === "ArrowLeft" && i === 0)
+                      )
+                        return;
+                      const buttons = Array.from(
+                        event.currentTarget.closest(".xs-grid")?.querySelectorAll<HTMLElement>(".xs-cell") ??
+                          [],
+                      );
+                      const next = buttons[buttons.indexOf(event.currentTarget) + step];
+                      if (next) {
+                        next.focus();
+                        next.dispatchEvent(
+                          new MouseEvent("click", {bubbles: true, shiftKey: event.shiftKey}),
+                        );
+                      }
                     }}
                   >
                     {value}
@@ -214,12 +306,15 @@ export default function ExcelStudio() {
   const navigate = useNavigate();
   const [draft, setDraft] = useState<string>(state?.excelPrompt ?? "");
   const [file, setFile] = useState<File>();
-  const [selection,select]=useState<Selection>();
+  const [editing, setEditing] = useState<CellChange>();
+  const [selection, select] = useState<Selection>();
   const [revision, setRevision] = useState<Revision>();
-  const [undo,setUndo]=useState<(Revision|undefined)[]>([]);
-  const [redo,setRedo]=useState<(Revision|undefined)[]>([]);
-  function revise(next?:Revision){
-    setUndo([...undo.slice(-4),revision]);setRedo([]);setRevision(next);
+  const [undo, setUndo] = useState<(Revision | undefined)[]>([]);
+  const [redo, setRedo] = useState<(Revision | undefined)[]>([]);
+  function revise(next?: Revision) {
+    setUndo([...undo.slice(-4), revision]);
+    setRedo([]);
+    setRevision(next);
   }
 
   const [discard, setDiscard] = useState<"restore" | "remove">();
@@ -238,7 +333,10 @@ export default function ExcelStudio() {
   function removeFile() {
     setDiscard(undefined);
     setRevision(undefined);
-    select(undefined);setUndo([]);setRedo([]);
+    setEditing(undefined);
+    select(undefined);
+    setUndo([]);
+    setRedo([]);
     setFile(undefined);
     navigate("/office/excel", {state: {excelPrompt: draft}});
   }
@@ -254,7 +352,10 @@ export default function ExcelStudio() {
     mounted.current = true;
     setRevision(undefined);
     let live = true;
-    select(undefined);setUndo([]);setRedo([]);
+    setEditing(undefined);
+    select(undefined);
+    setUndo([]);
+    setRedo([]);
     setFile(undefined);
     setError(false);
     setReading(Boolean(workbookId));
@@ -313,8 +414,14 @@ export default function ExcelStudio() {
         useUi.getState().setError(t("当前对话已变更，请重新发起任务。"));
         return;
       }
-      const focus=selection?t("优先处理工作表「{0}」中的 {1} 区域。",selection.sheet,bounds(selection).range):"";
-      chat.setInput(file ? [t("请先阅读附件，再按以下要求处理。保留原件。"),focus,draft].filter(Boolean).join("\n\n") : draft);
+      const focus = selection
+        ? t("优先处理工作表「{0}」中的 {1} 区域。", selection.sheet, bounds(selection).range)
+        : "";
+      chat.setInput(
+        file
+          ? [t("请先阅读附件，再按以下要求处理。保留原件。"), focus, draft].filter(Boolean).join("\n\n")
+          : draft,
+      );
       const sent = chat.send(attachment ? [attachment] : []);
       navigate("/chat");
       if (!(await sent) && !useUi.getState().error && !useChat.getState().interruptedReply)
@@ -353,7 +460,7 @@ export default function ExcelStudio() {
           )}
           {(workbookId || file) && (
             <Button
-              disabled={busy}
+              disabled={busy || !!editing}
               onClick={() => {
                 if (dirty) setDiscard("remove");
                 else removeFile();
@@ -392,7 +499,7 @@ export default function ExcelStudio() {
                   {t("另存 Excel 副本")}
                 </Button>
                 <Button
-                  disabled={busy}
+                  disabled={busy || !!editing}
                   onClick={() => (dirty ? setDiscard("restore") : revise(undefined))}
                 >
                   {t("恢复原稿")}
@@ -417,11 +524,42 @@ export default function ExcelStudio() {
                 {t("当前修改尚未另存。继续后将丢失本页的修改。")}
               </Modal>
             )}
-            {(undo.length>0||redo.length>0)&&<div className="xs-actions">
-            <Button size="small" disabled={busy||!undo.length} onClick={()=>{setRedo([...redo,revision]);setRevision(undo.at(-1));setUndo(undo.slice(0,-1))}}>{t("撤销修改")}</Button>
-            <Button size="small" disabled={busy||!redo.length} onClick={()=>{setUndo([...undo,revision]);setRevision(redo.at(-1));setRedo(redo.slice(0,-1))}}>{t("重做修改")}</Button>
-            </div>}
-            <Preview file={file} revision={revision} onRevise={revise} busy={busy} selection={selection} select={select} />
+            {(undo.length > 0 || redo.length > 0) && (
+              <div className="xs-actions">
+                <Button
+                  size="small"
+                  disabled={!!editing || busy || !undo.length}
+                  onClick={() => {
+                    setRedo([...redo, revision]);
+                    setRevision(undo.at(-1));
+                    setUndo(undo.slice(0, -1));
+                  }}
+                >
+                  {t("撤销修改")}
+                </Button>
+                <Button
+                  size="small"
+                  disabled={!!editing || busy || !redo.length}
+                  onClick={() => {
+                    setUndo([...undo, revision]);
+                    setRevision(redo.at(-1));
+                    setRedo(redo.slice(0, -1));
+                  }}
+                >
+                  {t("重做修改")}
+                </Button>
+              </div>
+            )}
+            <Preview
+              file={file}
+              revision={revision}
+              onRevise={revise}
+              busy={busy}
+              selection={selection}
+              select={select}
+              editing={editing}
+              setEditing={setEditing}
+            />
           </>
         ) : (
           <>
@@ -445,8 +583,16 @@ export default function ExcelStudio() {
       </section>
       <section>
         <h3>{t("Excel 专家")}</h3>
-        {file&&<AssistantTools selection={selection} clear={()=>select(undefined)} append={value=>setDraft(existing=>[existing.trim(),value].filter(Boolean).join("\n\n"))}/>}
-        <TemplateCenter choose={setDraft}/>
+        {file && (
+          <AssistantTools
+            selection={selection}
+            clear={() => {
+              if (!editing) select(undefined);
+            }}
+            append={(value) => setDraft((existing) => [existing.trim(), value].filter(Boolean).join("\n\n"))}
+          />
+        )}
+        <TemplateCenter choose={setDraft} />
         <Textarea
           rows={10}
           aria-label={t("制表要求")}
@@ -457,7 +603,7 @@ export default function ExcelStudio() {
         <small>{t("发送后将新建对话，并附上所选工作簿。")}</small>
         <Button
           type="primary"
-          disabled={loading || busy || reading || error || !draft.trim()}
+          disabled={!!editing || loading || busy || reading || error || !draft.trim()}
           onClick={() => void submit()}
         >
           <Send size={16} />

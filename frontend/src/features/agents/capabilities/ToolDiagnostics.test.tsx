@@ -6,7 +6,7 @@ import {expect, it, vi} from "vitest";
 import type {CapabilityPatch} from "./AgentCapabilities";
 import {ToolDiagnostics} from "./ToolDiagnostics";
 
-vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
+vi.mock("../../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
 
 it("stages a reviewed version only after confirmation and can discard it", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

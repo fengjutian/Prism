@@ -1,10 +1,10 @@
 import {useState} from "react";
 import {Alert, Button, FormItem, Inline, Select, Text} from "@prism/ui";
-import {api} from "../../api";
-import {ApiError} from "../../client/transport";
-import {tr} from "../../preferences/translator";
-import {usePreferences} from "../../preferences/Preferences";
-import type {Agent, AgentTemplateDetail, AgentTool} from "../../types";
+import {api} from "../../../api";
+import {ApiError} from "../../../client/transport";
+import {tr} from "../../../preferences/translator";
+import {usePreferences} from "../../../preferences/Preferences";
+import type {Agent, AgentTemplateDetail, AgentTool} from "../../../types";
 
 import {ToolDiagnostics} from "./ToolDiagnostics";
 import {getPlan, type PlanInput, type SyncRequest, type ToolPlan} from "./toolPlan";

@@ -390,7 +390,7 @@ export const api = {
     data: {
       tool_names?: string[];
       tool_scope?: Agent["tool_scope"];
-      tool_sync?: import("./features/agents/toolPlan").SyncRequest;
+      tool_sync?: import("./features/agents/capabilities/toolPlan").SyncRequest;
       template_sync?: {slug: string; locale: string; version: string};
       name?: string;
       description?: string | null;

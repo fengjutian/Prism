@@ -1,4 +1,4 @@
-import type {AgentTool} from "../../types";
+import type {AgentTool} from "../../../types";
 
 type ToolState = Pick<AgentTool, "name" | "enabled" | "allowed" | "policy_blocked" | "missing_dependencies">;
 

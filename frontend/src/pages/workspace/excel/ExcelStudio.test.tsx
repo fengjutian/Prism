@@ -10,6 +10,7 @@ import type {Agent, Conversation} from "../../../types";
 import {useWorkspace} from "../../../stores/workspace";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import ExcelStudio from "./ExcelStudio";
+import {TemplateCenter, bounds} from "./ExcelTools";
 
 import {zipSync, strToU8, unzipSync} from "fflate";
 import {editWorkbook} from "./workbookEdit";
@@ -124,6 +125,8 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     if (edited) {
       const save = vi.spyOn(client, "saveResultBlob").mockResolvedValue(undefined);
       await click("Total");
+      expect(host.querySelector<HTMLInputElement>('input[aria-label="单元格值或公式"]')?.value).toBe("Total");
+      await click("编辑选中单元格");
       const input = document.querySelector<HTMLInputElement>('input[aria-label="单元格内容"]');
       expect(input).toBeTruthy();
       await act(async () => {
@@ -132,10 +135,33 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
       });
       await click("应用到副本");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      await click("撤销修改");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("Total");
+      await click("重做修改");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
       await click("另存 Excel 副本");
       expect(save.mock.calls[0][1]).toBe("Report-edited.xlsx");
     }
+    if (!edited) {
+      await click("=SUM(A1:B1)");
+      expect(host.querySelector<HTMLInputElement>('input[aria-label="单元格值或公式"]')?.value).toBe(
+        "=SUM(A1:B1)",
+      );
+      await act(async () => {
+        host
+          .querySelector(".xs-cell")
+          ?.dispatchEvent(new MouseEvent("click", {shiftKey: true, bubbles: true}));
+      });
+      expect(host.textContent).toContain("Q1!A2:C2");
+      await click("解释公式");
+      expect(host.querySelector("textarea")?.value).toContain("引用范围");
+    }
     await click("发送给 Excel 专家");
+    if (!edited) {
+      expect(useChat.getState().input).toContain("A2:C2");
+      expect(useChat.getState().input).toContain("Q1");
+      expect(useChat.getState().input).toContain("引用范围");
+    }
     expect(send.mock.calls[0][0]?.[0].name).toBe(edited ? "Report-edited.xlsx" : "Report.XLSX");
     if (edited) {
       const copy = send.mock.calls[0][0]?.[0];
@@ -154,6 +180,44 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     useChat.setState(chat);
     useUi.setState(ui);
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
+
+it("normalizes reverse selections and preserves one-cell addresses", () => {
+  expect(bounds({sheet: "Q1", anchor: "P3", end: "B21"}).range).toBe("B3:P21");
+  expect(bounds({sheet: "Q1", anchor: "A2", end: "A2"}).range).toBe("A2");
+});
+it("offers distinct workbook briefs in each business category", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  const choose = vi.fn();
+  try {
+    await act(async () =>
+      root.render(
+        <PreferencesProvider>
+          <TemplateCenter choose={choose} />
+        </PreferencesProvider>,
+      ),
+    );
+    const buttons = () => Array.from(host.querySelectorAll("button"));
+    for (const category of ["财务", "销售", "项目", "人事", "采购", "分析"]) {
+      await act(async () =>
+        buttons()
+          .find((el) => el.textContent === category)
+          ?.click(),
+      );
+      for (const button of buttons().slice(-2)) {
+        await act(async () => button.click());
+        expect(choose).toHaveBeenLastCalledWith(expect.stringContaining(button.textContent ?? ""));
+        expect(choose).toHaveBeenLastCalledWith(expect.stringContaining(".xlsx"));
+      }
+    }
+    expect(new Set(choose.mock.calls.map(([prompt]) => prompt)).size).toBe(12);
+  } finally {
+    act(() => root.unmount());
     vi.unstubAllGlobals();
   }
 });

@@ -1,5 +1,5 @@
 import {expect, it} from "vitest";
-import type {Agent, AgentTool} from "../../types";
+import type {Agent, AgentTool} from "../../../types";
 import {diagnose} from "./toolPlan";
 
 const agent = {tool_scope: "allowlist", tool_names: ["ok", "gone", "blocked"]} as Agent;

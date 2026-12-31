@@ -2,9 +2,9 @@ import {UnstyledButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {Check, Compass} from "lucide-react";
 import {Tooltip, App, Button, Empty, Input, Modal, Inline, Tag, Text} from "@prism/ui";
-import {api} from "../../api";
-import type {Agent, Persona} from "../../types";
-import {usePreferences} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import type {Agent, Persona} from "../../../types";
+import {usePreferences} from "../../../preferences/Preferences";
 import "./PersonaPicker.css";
 
 /**

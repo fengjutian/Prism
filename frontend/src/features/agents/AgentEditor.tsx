@@ -20,9 +20,9 @@ import {
 } from "@prism/ui";
 import {api} from "../../api";
 import {SkillPicker} from "../skills/SkillPicker";
-import {AgentCapabilities, type CapabilityPatch} from "./AgentCapabilities";
-import {AgentMcpSettings} from "./AgentMcpSettings";
-import {PptCapabilityPanel} from "./PptCapabilityPanel";
+import {AgentCapabilities, type CapabilityPatch} from "./capabilities/AgentCapabilities";
+import {AgentMcpSettings} from "./capabilities/AgentMcpSettings";
+import {PptCapabilityPanel} from "./ppt/PptCapabilityPanel";
 import type {
   Agent,
   AgentCapabilityReadiness,

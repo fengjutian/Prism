@@ -25,9 +25,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {App, Button, Empty, Input, List, Modal, Select, Inline, Tag, Text} from "@prism/ui";
-import {api} from "../../api";
-import type {Agent, AgentTemplate, AgentTemplateDivision} from "../../types";
-import {usePreferences} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import type {Agent, AgentTemplate, AgentTemplateDivision} from "../../../types";
+import {usePreferences} from "../../../preferences/Preferences";
 
 const divisionIcons: Record<string, LucideIcon> = {
   academic: GraduationCap,

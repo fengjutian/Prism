@@ -1,7 +1,7 @@
 import {useState} from "react";
 import {Alert, Button, Inline, Text} from "@prism/ui";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
 import {planPptUpgrade} from "./pptUpgrade";
 
 interface Props {
