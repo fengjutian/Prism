@@ -5746,6 +5746,26 @@ export const english = new Map<string, string>([
   ["Word", "Word"],
   ["Word 工作台", "Word Studio"],
   ["段落编辑", "Edit paragraphs"],
+  ["自动选择渲染引擎", "Automatic renderer"],
+  ["本机 LibreOffice", "Local LibreOffice"],
+  ["Prism 服务端 LibreOffice", "Prism server LibreOffice"],
+  ["浏览器本地预览", "Local browser preview"],
+  ["Word 渲染引擎", "Word renderer"],
+  ["重新检测引擎", "Detect renderers again"],
+  [
+    "优先本机 Word、WPS、LibreOffice。不可用时会将副本发送至 Prism 服务，最后尝试浏览器预览。",
+    "Try local Word, WPS and LibreOffice, then send the copy to Prism if unavailable. Fall back to browser preview.",
+  ],
+  ["仅在本机处理当前副本，不发送至服务端。", "Process this copy on this device only. No server upload."],
+  ["渲染引擎 · {0}", "Renderer · {0}"],
+  [
+    "此引擎无法预览该文档，请返回编辑并切换引擎。",
+    "This renderer could not preview the document. Return to editing and select another renderer.",
+  ],
+  [
+    "浏览器版仅供阅读，分页和浮动对象可能有差异。导出 PDF 请选用 Office 引擎。",
+    "Browser preview is read-only. Pagination and floating objects may vary. Choose an Office renderer to export PDF.",
+  ],
   ["返回文档编辑", "Back to editing"],
   ["按实际排版预览", "Preview rendered pages"],
   [

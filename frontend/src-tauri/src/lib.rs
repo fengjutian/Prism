@@ -3,6 +3,7 @@ use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+mod word_render;
 
 #[cfg(not(debug_assertions))]
 use std::process::{Child, Command, Stdio};
@@ -802,6 +803,8 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             client_info,
             save_word_document,
+            word_render::word_renderers,
+            word_render::render_word_local,
             save_result_file,
             show_approval_notification,
             get_artifact_directory,

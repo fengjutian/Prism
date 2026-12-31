@@ -12,7 +12,8 @@ import {
   type WordRange,
 } from "./docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
-import {WordPreview} from "./WordPreview";
+import {WordRenderer, EnginePicker} from "./WordRenderer";
+import type {Engine} from "./wordRendering";
 import {WordObjects, Preview} from "./WordObjectPanel";
 import {WordHistory, WordRewrite} from "./WordHistory";
 import type {ObjectAction} from "./wordObjects";
@@ -55,6 +56,7 @@ export function WordEditor({
 }: Props) {
   const [paper, setPaper] = useState(false);
   const [proof, setProof] = useState<File>();
+  const [engine, setEngine] = useState<Engine>("auto");
   const [oversize, setOversize] = useState(false);
   const [page, setPage] = useState(0);
   const {t} = usePreferences();
@@ -460,15 +462,11 @@ export function WordEditor({
         >
           {proof ? t("返回文档编辑") : t("按实际排版预览")}
         </Button>
-        <small>
-          {proof
-            ? t("当前副本的 LibreOffice 渲染结果。下载 PDF 将保存此版本。")
-            : t("点击后将当前副本（含未应用的修改）发送至 Prism 服务渲染，限 16 MB。")}
-        </small>
+        {!proof && <EnginePicker engine={engine} change={setEngine} />}
       </div>
       {oversize && <small role="alert">{t("副本超过 16 MB，无法在线渲染。")}</small>}
       {proof ? (
-        <WordPreview studio draft={proof} filename={proof.name} />
+        <WordRenderer draft={proof} engine={engine} />
       ) : (
         <>
           {recovery && position === 0 && (

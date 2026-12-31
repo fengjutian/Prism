@@ -3,7 +3,7 @@ id: performance_audit
 name:
   zh: 仓库性能分析
   en: Repository performance
-version: 1.0.1
+version: 1.0.2
 description: 只读分析 Git 提交中的性能线索，比较版本并导出审计报告。导入技能后可供 Agent 使用。
 group: development
 runtime:

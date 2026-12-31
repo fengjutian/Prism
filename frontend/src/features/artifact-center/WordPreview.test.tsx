@@ -3,6 +3,8 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {downloadArtifact, downloadWordPdf, request, renderWordDraft, saveResultBlob} from "../../api";
 import {WordPreview} from "./WordPreview";
+import {fetchArtifactBlob} from "../../api";
+import {blankWord} from "./docxEditing";
 
 const pdf = vi.hoisted(() => ({
   getPage: vi.fn(async (_page: number) => ({
@@ -25,7 +27,10 @@ vi.mock("../../api", () => ({
     arrayBuffer: async () => new ArrayBuffer(1),
   })),
   saveResultBlob: vi.fn(),
-  fetchArtifactBlob: async () => ({type: "application/pdf", arrayBuffer: async () => new ArrayBuffer(1)}),
+  fetchArtifactBlob: vi.fn(async () => ({
+    type: "application/pdf",
+    arrayBuffer: async () => new ArrayBuffer(1),
+  })),
   request: vi.fn(async () => ({
     total: 2,
     changes: [
@@ -74,6 +79,24 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
       "copy.pdf",
     );
     expect(renderWordDraft).toHaveBeenCalledTimes(1);
+    const file = blankWord("offline.docx");
+    const buf = await new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result as ArrayBuffer);
+      reader.onerror = reject;
+      reader.readAsArrayBuffer(file);
+    });
+    Object.defineProperty(file, "arrayBuffer", {value: async () => buf});
+    vi.mocked(fetchArtifactBlob).mockRejectedValueOnce(new Error()).mockResolvedValueOnce(file);
+    await act(async () => root.render(<WordPreview key="offline" id="offline" filename="offline.docx" />));
+    await act(async () => vi.dynamicImportSettled());
+    await vi.waitFor(async () => {
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      });
+      expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
+    });
+    expect(container.textContent).toContain("浏览器版仅供阅读");
   } finally {
     act(() => root.unmount());
     vi.restoreAllMocks();

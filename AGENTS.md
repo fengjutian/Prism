@@ -64,6 +64,12 @@ This project is indexed by GitNexus as **open-agent-os** (50983 symbols, 94630 r
 - Native elements may be used inside `frontend/packages/ui` to implement the design-system primitives. Semantic non-interactive layout/content elements such as `<main>`, `<section>`, `<div>`, `<span>`, headings, paragraphs, and lists remain allowed where appropriate.
 - When modifying an existing application component, do not copy nearby raw controls. Replace any raw interactive control touched by the change with the corresponding `@prism/ui` component.
 
+## TypeScript-only plugin UI
+
+- Write all new or modified plugin UI source in strict TypeScript (`.ts` or `.tsx`), including bundled and marketplace plugins. Migrate legacy JavaScript sources when touching them. Do not author JavaScript files or use `@ts-nocheck` to bypass type checking.
+- Keep browser-ready JavaScript exclusively as generated output under the plugin's `ui/dist/`. Never edit generated files by hand. Point the plugin descriptor at the compiled single-file ESM entry and include it in releases. The Prism blob loader cannot resolve runtime imports.
+- After editing plugin UI source, run its TypeScript build and verify the plugin entry loads. For `performance_audit`, run `frontend/node_modules/.bin/tsc -p backend/plugins/performance_audit/ui/tsconfig.json` from the repository root (use `tsc.cmd` on Windows). Keep the generated entry synchronized with the source.
+
 ## Pre-commit gates
 
 - **MUST run `python scripts/check_all.py --fast` from the repository root before every commit** and fix everything it reports. The gate is red or green locally; CI is not the place to find out.

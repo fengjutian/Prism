@@ -1,3 +1,51 @@
+import type * as ReactTypes from "react";
+
+interface DashboardHost {
+	React: typeof ReactTypes;
+	request<T>(path: string): Promise<T>;
+}
+
+interface Repository {
+	id: string;
+	name: string;
+	path: string;
+	is_repo: boolean;
+}
+
+interface Commit {
+	hash: string;
+	short: string;
+	subject: string;
+}
+
+type Category = keyof typeof categories;
+type Rule = keyof typeof rules;
+type Option = [value: string, label: string];
+
+interface Finding {
+	rule: Rule;
+	category: Category;
+	priority: "P1" | "P2" | "P3";
+	path: string;
+	line: number;
+}
+
+interface Audit {
+	revision: string;
+	stack: string[];
+	scanned: number;
+	skipped: number;
+	tree_truncated: boolean;
+	counts: Partial<Record<Category, number>>;
+	findings: Finding[];
+	evidence: "static";
+}
+
+interface Comparison {
+	current: Audit;
+	baseline: Audit | null;
+}
+
 // Self-contained ESM for the Prism v3 app host. No external scripts or repository code.
 const categories = {
 	queries: ["重复查询", "Repeated queries"],
@@ -9,7 +57,11 @@ const categories = {
 	payload: ["接口载荷", "API payload"],
 	lazy: ["按需加载", "Lazy loading"],
 	resources: ["系统资源", "Resources"],
-};
+} as const;
+const categoryEntries = Object.entries(categories) as [
+	Category,
+	readonly [string, string],
+][];
 const rules = {
 	query_loop: [
 		"循环内调用数据库。记录 SQL 次数，确认后考虑批量读取。",
@@ -51,7 +103,7 @@ const rules = {
 		"循环内构造 HTTP 客户端。检查连接复用和凭据隔离。",
 		"HTTP client in loop. Check connection reuse and credential isolation.",
 	],
-};
+} as const;
 const css = `
 .pa-root{max-width:1150px;margin:auto;padding:4px 4px 32px;font:inherit;color:inherit;--pa-line:color-mix(in srgb,currentColor 17%,transparent);--pa-accent:var(--color-primary,#00867e)}
 .pa-root h2,.pa-root h3,.pa-root p{margin:0}.pa-root h2{font-size:21px}.pa-root h3{font-size:16px}
@@ -70,8 +122,8 @@ const css = `
 .pa-root .pa-tag{display:inline-block;border-radius:5px;padding:1px 7px;background:color-mix(in srgb,var(--pa-accent) 12%,transparent);margin-right:8px;font-size:13px}
 .pa-root .pa-error{color:#b55e17}.pa-root code{font-size:13px;overflow-wrap:anywhere}
 `;
-const total = (r) => Object.values(r.counts).reduce((a, b) => a + b, 0);
-function download(name, data) {
+const total = (r: Audit) => Object.values(r.counts).reduce((a, b) => a + b, 0);
+function download(name: string, data: string) {
 	const a = document.createElement("a");
 	a.href = URL.createObjectURL(
 		new Blob([data], { type: "text/markdown;charset=utf-8" }),
@@ -81,17 +133,18 @@ function download(name, data) {
 	setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-export default function Dashboard({ React, request }) {
+export default function Dashboard({ React, request }: DashboardHost) {
 	const { createElement: h, useState, useEffect } = React;
 	const en = document.documentElement.lang.startsWith("en");
-	const t = (zh, english) => (en ? english : zh);
-	const [repos, setRepos] = useState([]);
+	const t = (zh: string, english: string) => (en ? english : zh);
+	const localized = (label: readonly [string, string]) => label[en ? 1 : 0];
+	const [repos, setRepos] = useState<Repository[]>([]);
 	const [repo, setRepo] = useState("");
-	const [commits, setCommits] = useState([]);
+	const [commits, setCommits] = useState<Commit[]>([]);
 	const [rev, setRev] = useState("HEAD");
 	const [base, setBase] = useState("");
-	const [result, setResult] = useState(null);
-	const [category, setCategory] = useState("");
+	const [result, setResult] = useState<Comparison | null>(null);
+	const [category, setCategory] = useState<Category | "">("");
 	const [error, setError] = useState("");
 	const [busy, setBusy] = useState(true);
 	const [refresh, setRefresh] = useState(0);
@@ -113,7 +166,7 @@ export default function Dashboard({ React, request }) {
 		setResult(null);
 		setRev("HEAD");
 		setBase("");
-		request("/git/repositories")
+		request<{ repositories: Repository[] }>("/git/repositories")
 			.then((data) => {
 				if (!active) return;
 				const list = data.repositories.filter((r) => r.is_repo);
@@ -121,8 +174,15 @@ export default function Dashboard({ React, request }) {
 				setRepo(list[0]?.id || "");
 				if (!list.length) setError(empty);
 			})
-			.catch((e) => {
-				if (active) setError(e.status === 422 ? empty : e.message);
+			.catch((e: unknown) => {
+				if (!active) return;
+				setError(
+					e instanceof Error && "status" in e && e.status === 422
+						? empty
+						: e instanceof Error
+							? e.message
+							: String(e),
+				);
 			})
 			.finally(() => {
 				if (active) setBusy(false);
@@ -136,7 +196,9 @@ export default function Dashboard({ React, request }) {
 		setCommits([]);
 		setLogError(false);
 		if (target)
-			request("/git/log?repo=" + encodeURIComponent(target) + "&limit=30")
+			request<{ commits: Commit[] }>(
+				"/git/log?repo=" + encodeURIComponent(target) + "&limit=30",
+			)
 				.then((data) => {
 					if (active) setCommits(data.commits);
 				})
@@ -152,8 +214,8 @@ export default function Dashboard({ React, request }) {
 		setError("");
 		setCategory("");
 		setResult(null);
-		const scan = (revision) =>
-			request(
+		const scan = (revision: string) =>
+			request<Audit>(
 				"/git/performance-audit?" +
 					new URLSearchParams({ repo: target, revision }),
 			);
@@ -167,12 +229,14 @@ export default function Dashboard({ React, request }) {
 			setResult({ current, baseline });
 		} catch (e) {
 			setError(
-				e.status === 404
+				e instanceof Error && "status" in e && e.status === 404
 					? t(
 							"找不到仓库或分析接口。请刷新仓库列表，并确认后端已升级并重启。",
 							"Repository or audit endpoint not found. Refresh the list and check the server version.",
 						)
-					: e.message,
+					: e instanceof Error
+						? e.message
+						: String(e),
 			);
 		} finally {
 			setBusy(false);
@@ -180,9 +244,9 @@ export default function Dashboard({ React, request }) {
 	}
 	const current = result?.current,
 		previous = result?.baseline;
-	const count = (r, k) => r.counts[k] || 0;
-	function delta(k) {
-		if (!previous) return "";
+	const count = (r: Audit, k: Category) => r.counts[k] || 0;
+	function delta(k: Category) {
+		if (!current || !previous) return "";
 		const n = count(current, k) - count(previous, k);
 		return " (" + (n > 0 ? "+" : "") + n + ")";
 	}
@@ -190,7 +254,7 @@ export default function Dashboard({ React, request }) {
 		"仅检查已提交的 Python、JS/TS 和部分配置文件。候选数量不代表实测性能。",
 		"Checks committed Python, JS/TS and selected configuration files. Counts are not performance measurements.",
 	);
-	const coverage = (r) =>
+	const coverage = (r: Audit) =>
 		r.revision.slice(0, 10) +
 		" · " +
 		r.scanned +
@@ -203,7 +267,8 @@ export default function Dashboard({ React, request }) {
 		"每类最多展示 20 处。0 表示规则未命中。运行时指标、SQL 执行计划及实际包体积待测。",
 		"Up to 20 sites per category. Zero means no rule matched. Runtime metrics, SQL plans and bundle bytes remain unmeasured.",
 	);
-	function report(baseline) {
+	function report(baseline: boolean) {
+		if (!current) return;
 		const r = baseline ? previous || current : current;
 		const lines = [
 			"# " +
@@ -227,7 +292,7 @@ export default function Dashboard({ React, request }) {
 				t("对比基线 ", "Compared with ") + previous.revision,
 				coverage(previous),
 			);
-		for (const [k, label] of Object.entries(categories)) {
+		for (const [k, label] of categoryEntries) {
 			lines.push(
 				"## " + t(...label) + " · " + count(r, k) + (baseline ? "" : delta(k)),
 			);
@@ -241,7 +306,7 @@ export default function Dashboard({ React, request }) {
 							":" +
 							f.line +
 							" — " +
-							t(...rules[f.rule]),
+							localized(rules[f.rule]),
 					);
 				}
 		}
@@ -250,13 +315,23 @@ export default function Dashboard({ React, request }) {
 			lines.join("\n\n"),
 		);
 	}
-	const button = (title, click, opts = {}) =>
+	const button = (
+		title: ReactTypes.ReactNode,
+		click: () => void,
+		opts: ReactTypes.ButtonHTMLAttributes<HTMLButtonElement> &
+			ReactTypes.Attributes = {},
+	) =>
 		h(
 			"button",
 			{ type: "button", onClick: click, disabled: busy, ...opts },
 			title,
 		);
-	const select = (title, value, change, items) =>
+	const select = (
+		title: string,
+		value: string,
+		change: (value: string) => void,
+		items: Option[],
+	) =>
 		h(
 			"label",
 			null,
@@ -266,7 +341,7 @@ export default function Dashboard({ React, request }) {
 				{
 					value,
 					disabled: busy || !items.length,
-					onChange: (e) => {
+					onChange: (e: ReactTypes.ChangeEvent<HTMLSelectElement>) => {
 						change(e.target.value);
 						setResult(null);
 						setError("");
@@ -275,7 +350,7 @@ export default function Dashboard({ React, request }) {
 				items.map(([id, label]) => h("option", { key: id, value: id }, label)),
 			),
 		);
-	const versions = commits.map((c) => [
+	const versions = commits.map<Option>((c) => [
 		c.hash,
 		c.short + " · " + c.subject.slice(0, 45),
 	]);
@@ -373,7 +448,7 @@ export default function Dashboard({ React, request }) {
 				h(
 					"div",
 					{ className: "pa-grid" },
-					Object.entries(categories).map(([k, label]) =>
+					categoryEntries.map(([k, label]) =>
 						button(
 							[
 								t(...label),
@@ -392,7 +467,7 @@ export default function Dashboard({ React, request }) {
 						"h3",
 						null,
 						(category
-							? t(...categories[category])
+							? localized(categories[category])
 							: t("全部线索", "All candidates")) +
 							" · " +
 							rows.length +
@@ -408,10 +483,10 @@ export default function Dashboard({ React, request }) {
 						h(
 							"span",
 							{ className: "pa-tag" },
-							f.priority + " · " + t(...categories[f.category]),
+							f.priority + " · " + localized(categories[f.category]),
 						),
 						h("code", null, f.path + ":" + f.line),
-						h("p", null, t(...rules[f.rule])),
+						h("p", null, localized(rules[f.rule])),
 					),
 				),
 			),

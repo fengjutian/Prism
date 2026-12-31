@@ -11,18 +11,20 @@ import {
   saveResultBlob,
 } from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
+import {browserPaper} from "./wordRendering";
 
 type Changes = {
   total: number;
   changes: Array<{change: string; author?: string; date?: string; text: string}>;
 };
 type Props = {filename: string; studio?: boolean} & (
-  | {id: string; markdown?: string; draft?: never}
-  | {draft: File; id?: never; markdown?: never}
+  | {id: string; markdown?: string; draft?: never; rendered?: never}
+  | {draft: File; id?: never; markdown?: never; rendered?: Blob}
 );
 
-export function WordPreview({id = "", filename, markdown, studio, draft}: Props) {
+export function WordPreview({id = "", filename, markdown, studio, draft, rendered}: Props) {
   const [snapshot, setSnapshot] = useState<Blob>();
+  const [localPage, setLocalPage] = useState("");
   const {t} = usePreferences();
   const [mode, setMode] = useState<"text" | "pages" | "changes">(markdown === undefined ? "pages" : "text");
   const [text, setText] = useState(markdown);
@@ -62,6 +64,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
     let destroy: (() => void) | undefined;
     const controller = new AbortController();
     setSnapshot(undefined);
+    setLocalPage("");
     setFailed(false);
     async function load() {
       if (mode === "changes") {
@@ -76,7 +79,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
         }
       } else {
         const [blob, engine, worker] = await Promise.all([
-          draft ? renderWordDraft(draft, controller.signal) : fetchArtifactBlob(id, true),
+          rendered ?? (draft ? renderWordDraft(draft, controller.signal) : fetchArtifactBlob(id, true)),
           import("pdfjs-dist"),
           import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
         ]);
@@ -93,7 +96,21 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
         }
       }
     }
-    void load().catch(() => {
+    void load().catch(async () => {
+      if (!stopped && !draft && mode === "pages") {
+        try {
+          const original = await fetchArtifactBlob(id);
+          if (stopped) return;
+          if (original.size > 16 * 1024 * 1024) throw new Error();
+          const {openDocx} = await import("./docxEditing");
+          openDocx(new Uint8Array(await original.arrayBuffer()));
+          const html = await browserPaper(original);
+          if (!stopped) setLocalPage(html);
+          return;
+        } catch {
+          // Preserve the existing error state if the local reader cannot open the source.
+        }
+      }
       if (!stopped) setFailed(true);
     });
     return () => {
@@ -102,7 +119,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
       controller.abort();
       setPdf(undefined);
     };
-  }, [id, mode, markdown, draft]);
+  }, [id, mode, markdown, draft, rendered]);
 
   useEffect(() => {
     if (!pdf || mode !== "pages") return;
@@ -181,7 +198,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
           <Button disabled={saving} onClick={() => void save(false)}>
             {t("下载 Word")}
           </Button>
-          <Button disabled={saving || (!!draft && !snapshot)} onClick={() => void save(true)}>
+          <Button disabled={saving || !!localPage || (!!draft && !snapshot)} onClick={() => void save(true)}>
             {t("下载 PDF")}
           </Button>
         </div>
@@ -229,6 +246,17 @@ export function WordPreview({id = "", filename, markdown, studio, draft}: Props)
                 ))}
               </>
             )}
+          </div>
+        ) : localPage ? (
+          <div>
+            <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。导出 PDF 请选用 Office 引擎。")}</p>
+            <iframe
+              title={t("浏览器本地预览")}
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={localPage}
+              style={{width: "100%", height: "70vh", border: 0}}
+            />
           </div>
         ) : !pdf ? (
           t("加载中…")
