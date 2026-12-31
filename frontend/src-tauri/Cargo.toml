@@ -6,6 +6,9 @@ authors = ["Prism"]
 edition = "2021"
 rust-version = "1.77.2"
 
+[features]
+standalone = []
+
 [lib]
 name = "agent_platform_desktop_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]

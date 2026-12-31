@@ -1,6 +1,7 @@
 /** Thin, browser-safe wrappers around the Tauri runtime. */
 
 export interface NativeClientInfo {
+  standalone: boolean;
   name: string;
   version: string;
   tauriVersion: string;

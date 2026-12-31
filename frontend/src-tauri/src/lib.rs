@@ -14,6 +14,7 @@ use std::process::{Child, Command, Stdio};
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ClientInfo {
+    standalone: bool,
     name: &'static str,
     version: &'static str,
     tauri_version: &'static str,
@@ -242,6 +243,7 @@ fn read_granted_file(
 #[tauri::command]
 fn client_info() -> ClientInfo {
     ClientInfo {
+        standalone: cfg!(feature = "standalone"),
         name: "Prism Desktop",
         version: env!("CARGO_PKG_VERSION"),
         tauri_version: tauri::VERSION,
@@ -859,7 +861,7 @@ pub fn run() {
         .expect("error while building Prism Desktop");
 
     app.run(|app_handle, event| {
-        if let tauri::RunEvent::Exit = event {
+        if cfg!(feature = "standalone") && matches!(event, tauri::RunEvent::Exit) {
             service::shutdown(app_handle);
         }
     });

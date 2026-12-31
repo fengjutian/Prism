@@ -1,4 +1,5 @@
 import {columnLabel, coordinate} from "./sheetCoordinates";
+import {ChartColumn, Wallet, Boxes, Sheet} from "lucide-react";
 import {Button} from "@prism/ui";
 import {useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -84,7 +85,7 @@ export function TemplateCenter({choose}: {choose: (prompt: string) => void}) {
           .slice((category - 1) * 2, category * 2)
           .map(([label, prompt]) => [label, [label, prompt, delivery].join("\n\n")]);
   return (
-    <div className="xs-tools">
+    <div className="xs-tools xs-templates">
       <strong>{t("企业表格模板")}</strong>
       <div className="xs-actions">
         {categories.map((label, i) => (
@@ -99,12 +100,20 @@ export function TemplateCenter({choose}: {choose: (prompt: string) => void}) {
           </Button>
         ))}
       </div>
-      <div className="xs-actions">
-        {templates.map(([label, prompt]) => (
-          <Button key={label} size="small" onClick={() => choose(prompt)}>
-            {label}
-          </Button>
-        ))}
+      <div className="xs-actions xs-choices">
+        {templates.map(([label, prompt], index) => {
+          const Icon = category === 0 ? ([ChartColumn, Wallet, Boxes][index] ?? Sheet) : Sheet;
+          return (
+            <Button
+              key={label}
+              size="small"
+              icon={<Icon size={16} aria-hidden />}
+              onClick={() => choose(prompt)}
+            >
+              {label}
+            </Button>
+          );
+        })}
       </div>
     </div>
   );

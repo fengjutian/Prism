@@ -48,7 +48,6 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "externalBin": ["binaries/agent-platform-backend"],
     "shortDescription": "Prism desktop client",
     "longDescription": "A native Tauri desktop client for the Prism. Chat with agents, manage skills and knowledge, and inspect runs from one workspace.",
     "windows": {

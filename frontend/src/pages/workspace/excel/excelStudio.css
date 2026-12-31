@@ -3,7 +3,8 @@
 }
 .xs-studio {
   display: grid;
-  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 30%, 460px);
   gap: 20px;
   align-items: start;
   padding: 24px;
@@ -60,13 +61,6 @@
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
   text-align: center;
 }
-@media (max-width: 900px) {
-  .xs-studio {
-    grid-template-columns: minmax(0, 1fr);
-    padding: 12px;
-  }
-}
-
 .xs-grid .xs-cell {
   text-align: start;
   min-width: 0;
@@ -147,4 +141,113 @@
 .xs-grid .xs-cell[data-calculated="true"] {
   color: var(--accent);
   font-weight: 600;
+}
+
+.xs-studio.xs-home {
+  box-sizing: border-box;
+  max-width: 1300px;
+  width: 100%;
+  justify-self: center;
+  margin-inline: auto;
+  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
+  padding-top: clamp(24px, 5vh, 64px);
+  align-items: stretch;
+}
+.xs-studio > section {
+  align-content: start;
+  border-color: color-mix(in srgb, var(--muted) 18%, transparent);
+  box-shadow: 0 3px 12px rgb(16 55 55 / 4%);
+}
+.xs-heading {
+  justify-content: space-between;
+}
+.xs-heading h2 {
+  margin-inline-end: auto;
+  font-size: 19px;
+}
+.xs-expert > h3,
+.xs-recent {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 16px;
+}
+.xs-expert > h3 svg,
+.xs-recent svg,
+.xs-choices svg {
+  color: var(--accent);
+}
+.xs-home .xs-templates {
+  gap: 14px;
+  padding-block: 20px 6px;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+}
+.xs-templates .xs-actions {
+  gap: 6px;
+}
+.xs-home .xs-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
+  gap: 12px;
+}
+.xs-home .xs-choices button {
+  flex-direction: column;
+  height: auto;
+  min-height: 100px;
+  padding: 14px 6px;
+  gap: 10px;
+  white-space: normal;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+  border-color: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  font-size: 14px;
+}
+.xs-home .xs-choices button:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+}
+.xs-home .xs-choices svg {
+  width: 24px;
+  height: 24px;
+}
+.xs-recent {
+  padding-top: 18px;
+  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
+  font-size: 14px;
+}
+.xs-empty {
+  padding: 20px 12px;
+  background: color-mix(in srgb, var(--muted) 5%, var(--surface));
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.7;
+  border-radius: 8px;
+}
+.xs-expert > h3 {
+  min-height: 30px;
+  font-size: 18px;
+}
+.xs-home .xs-expert {
+  grid-template-rows: auto auto 1fr auto auto;
+}
+.xs-expert > strong {
+  font-size: 14px;
+  margin-bottom: -6px;
+}
+.xs-home .xs-expert textarea {
+  min-height: 190px;
+  line-height: 1.65;
+}
+.xs-expert > button:last-child {
+  min-height: 38px;
+}
+@media (max-width: 1000px) {
+  .xs-studio,
+  .xs-studio.xs-home {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+  .xs-studio > section {
+    padding: 16px;
+  }
 }

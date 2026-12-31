@@ -12,7 +12,7 @@ import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {loadClientInfo} from "../../desktop/runtime";
 import {FirstRunSetup} from "./FirstRunSetup";
-import {serverAddress} from "../../client/config";
+import {SERVER_STORAGE_KEY, serverAddress} from "../../client/config";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 
 /**
@@ -43,7 +43,11 @@ export function DesktopLoginPage() {
     let alive = true;
     void loadClientInfo()
       .then((info) => {
-        if (alive && info?.version) setClientVersion(info.version);
+        if (!alive || !info) return;
+        setClientVersion(info.version);
+        if (!info.standalone && !import.meta.env.VITE_API_BASE_URL && !localStorage.getItem(SERVER_STORAGE_KEY)) {
+          setServerOpen(true);
+        }
       })
       .catch(() => undefined);
     return () => {

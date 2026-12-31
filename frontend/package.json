@@ -22,6 +22,7 @@
     "ui:verify": "npm run build:ui && node packages/ui/scripts/verify-package.mjs && tsc -p packages/ui/demo/tsconfig.json",
     "desktop:dev": "tauri dev",
     "desktop:build": "tauri build",
+    "desktop:build:standalone": "tauri build --config src-tauri/tauri.standalone.conf.json",
     "desktop:check": "tauri build --debug --no-bundle",
     "build:ui": "vite build --config packages/ui/vite.config.ts && node packages/ui/scripts/build-css.mjs && tsc -p packages/ui/tsconfig.build.json"
   },

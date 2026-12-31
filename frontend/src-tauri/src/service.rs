@@ -76,7 +76,9 @@ impl Process {
     }
 }
 fn managed() -> bool {
-    !cfg!(debug_assertions) && std::env::var("OAOS_DESKTOP_EMBEDDED_BACKEND").as_deref() != Ok("0")
+    cfg!(feature = "standalone")
+        && !cfg!(debug_assertions)
+        && std::env::var("OAOS_DESKTOP_EMBEDDED_BACKEND").as_deref() != Ok("0")
 }
 fn healthy() -> bool {
     let timeout = Duration::from_millis(800);

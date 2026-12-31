@@ -3,7 +3,7 @@ import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
 import {Button, FilePicker, Textarea, Modal, Input, UnstyledButton} from "@prism/ui";
-import {FileSpreadsheet, Upload, Send} from "lucide-react";
+import {FileSpreadsheet, Send} from "lucide-react";
 import {useState, useEffect, useRef, useMemo, memo, useCallback} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
 import {artifactFilename} from "@shared/media/artifactMedia";
@@ -711,14 +711,15 @@ export default function ExcelStudio() {
     }
   }
 
+  const home = !workbookId && !file;
   return (
-    <div className="xs-studio">
+    <div className={home ? "xs-studio xs-home" : "xs-studio"}>
       <section>
-        <h2>
-          <FileSpreadsheet size={24} />
-          {t("Excel 工作台")}
-        </h2>
-        <div className="xs-actions">
+        <div className="xs-actions xs-heading">
+          <h2>
+            <FileSpreadsheet size={22} />
+            {t("Excel 工作台")}
+          </h2>
           {!workbookId && !file && (
             <FilePicker
               accept=".xlsx"
@@ -732,7 +733,6 @@ export default function ExcelStudio() {
                 setFile(next);
               }}
             >
-              <Upload size={16} />
               {t("选择工作簿")}
             </FilePicker>
           )}
@@ -837,7 +837,9 @@ export default function ExcelStudio() {
         ) : (
           <>
             <h3>{t("最近的工作簿")}</h3>
-            {!books.length && <p>{t("最近 100 个产物中没有工作簿。可选择本地文件或从模板开始。")}</p>}
+            {!books.length && (
+              <p className="xs-empty">{t("最近 100 个产物中没有工作簿。可选择本地文件或从模板开始。")}</p>
+            )}
             {books.map((book) => (
               <div key={book.id}>
                 <Button
@@ -865,9 +867,10 @@ export default function ExcelStudio() {
             append={(value) => setDraft((existing) => [existing.trim(), value].filter(Boolean).join("\n\n"))}
           />
         )}
-        <TemplateCenter choose={setDraft} />
+        {!home && <TemplateCenter choose={setDraft} />}
+        <strong>{t("制表要求")}</strong>
         <Textarea
-          rows={10}
+          rows={8}
           aria-label={t("制表要求")}
           placeholder={t("描述数据来源、计算规则和希望生成的报表。")}
           value={draft}
@@ -877,9 +880,9 @@ export default function ExcelStudio() {
         <Button
           type="primary"
           disabled={!!editing || loading || busy || reading || error || !draft.trim()}
+          icon={<Send size={16} />}
           onClick={() => void submit()}
         >
-          <Send size={16} />
           {t("发送给 Excel 专家")}
         </Button>
       </section>

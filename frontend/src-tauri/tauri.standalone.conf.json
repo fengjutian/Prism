@@ -1,0 +1,11 @@
+{
+  "productName": "Prism Standalone",
+  "identifier": "com.openagentos.desktop.standalone",
+  "build": {
+    "features": ["standalone"],
+    "beforeBuildCommand": "node scripts/build-sidecar.mjs && npm run build"
+  },
+  "bundle": {
+    "externalBin": ["binaries/agent-platform-backend"]
+  }
+}
