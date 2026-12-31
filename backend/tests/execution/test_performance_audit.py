@@ -4,9 +4,12 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from sqlalchemy import select
 
 from app.core.config import settings
 from app.core.errors import AppError
+from app.db.session import SessionLocal
+from app.models.entities import Skill
 from app.services.tooling.builtin.git import run_git_tool
 
 URL = "/api/v1/git/performance-audit"
@@ -85,3 +88,12 @@ def test_bundled_audit_app_and_skill(client, monkeypatch):
     response = client.post("/api/v1/tools/plugins/performance_audit/skills/import")
     assert response.status_code in (200, 201), response.text
     assert response.json()["imported"] == ["performance-audit"]
+    path = Path(settings.plugin_dir) / "performance_audit/skills/performance-audit/SKILL.md"
+    body = path.read_text(encoding="utf-8").split("\n---\n", 1)[1].strip()
+    with SessionLocal() as db:
+        instructions = db.scalar(select(Skill.instructions).where(Skill.name == "performance-audit"))
+    assert instructions == body
+    for number in "一二三四五六七":
+        assert f"# 第{number}部分" in body
+    assert "PERFORMANCE_AUDIT.md" in body and "PERFORMANCE_BASELINE.md" in body
+    assert "# 最终执行原则" in body
