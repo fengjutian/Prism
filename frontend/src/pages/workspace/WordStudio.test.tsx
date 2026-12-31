@@ -35,12 +35,20 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     sha256: "1",
     created_at: "2026-12-31T00:00:00Z",
   };
-  vi.spyOn(api, "artifacts").mockResolvedValue({
-    items: [file, {...file, id: "d2", path: "private.txt"}],
-    offset: 0,
-    limit: 100,
-    total: 2,
-  });
+  const list = vi
+    .spyOn(api, "artifacts")
+    .mockImplementation(async (params) => ({
+      items: params?.offset ? [{...file, id: "last", path: "Last.docx"}] : [file],
+      offset: params?.offset ?? 0,
+      limit: 10,
+      total: 11,
+    }))
+    .mockResolvedValueOnce({
+      items: [file, {...file, id: "d2", path: "private.txt"}],
+      offset: 0,
+      limit: 10,
+      total: 11,
+    });
   vi.spyOn(api, "artifact").mockResolvedValue(file);
   const create = vi.spyOn(api, "createConversation").mockRejectedValue(new Error("unexpected"));
   const previous = useWorkspace.getState();
@@ -83,6 +91,11 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     expect(host.textContent).toContain("Report.DOCX");
     expect(host.textContent).not.toContain("private.txt");
+    await click("2");
+    expect(list).toHaveBeenLastCalledWith(expect.objectContaining({offset: 10, limit: 10, docx_only: true}));
+    expect(host.textContent).toContain("Last.docx");
+    expect(host.textContent).not.toContain("Report.DOCX");
+    await click("1");
     await click("投标书");
     expect(host.querySelector("textarea")?.value).toContain("投标");
     await click("打开");

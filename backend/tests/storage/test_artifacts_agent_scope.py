@@ -57,6 +57,21 @@ def _artifact(
     return row
 
 
+def test_docx_filename_filter_before_paging(client, db_session):
+    _run(db_session, "docs", "writer")
+    paths = ["A[1].DOCX", "b-a[1].docx", "a[1].pdf", "a[1]/other.docx"]
+    for i, path in enumerate(paths):
+        _artifact(db_session, f"inv-{i}", "docs", path, at(10, i))
+    db_session.commit()
+    result = client.get(
+        "/api/v1/artifacts",
+        params={"docx_only": True, "filename": "a[1]", "limit": 1, "offset": 1},
+    )
+    assert result.status_code == 200, result.text
+    assert result.json()["total"] == 2
+    assert [item["path"] for item in result.json()["items"]] == ["A[1].DOCX"]
+
+
 def test_list_artifacts_filters_by_agent(client, db_session):
     _run(db_session, "run-a-1", "agent-a")
     _run(db_session, "run-a-2", "agent-a")

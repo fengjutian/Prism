@@ -48,6 +48,8 @@ export const workspaceApi = {
       /** 该 Agent 名下的全部产物（跨会话）。 */
       agent_id?: string;
       tool_name?: string;
+      docx_only?: boolean;
+      filename?: string;
       limit?: number;
       offset?: number;
     } = {},
@@ -58,6 +60,8 @@ export const workspaceApi = {
     if (params.agent_id) query.set("agent_id", params.agent_id);
     if (params.offset) query.set("offset", String(params.offset));
     if (params.tool_name) query.set("tool_name", params.tool_name);
+    if (params.docx_only) query.set("docx_only", "true");
+    if (params.filename) query.set("filename", params.filename);
     if (params.limit) query.set("limit", String(params.limit));
     const suffix = query.toString();
     return request<Page<Artifact>>(`/artifacts${suffix ? `?${suffix}` : ""}`);

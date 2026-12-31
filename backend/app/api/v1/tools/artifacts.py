@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote
@@ -20,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from prism_tools.engines.advanced.advanced_office import _office_pdf
 from prism_tools.engines.inspection import inspect_xml
 from prism_tools.engines.local import local_office
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.api.contracts import CONFLICT_ERRORS
@@ -149,6 +150,8 @@ def list_artifacts(
     conversation_id: str | None = Query(default=None),
     agent_id: str | None = Query(default=None),
     tool_name: str | None = Query(default=None),
+    docx_only: bool = Query(default=False),
+    filename: str | None = Query(default=None),
     page: PageParams = Depends(),
     _principal: Principal = Depends(require_permission(READ)),
     db: Session = Depends(get_db),
@@ -186,6 +189,14 @@ def list_artifacts(
         )
     if tool_name:
         conditions.append(ToolArtifact.tool_name == tool_name)
+    if docx_only:
+        conditions.append(ToolArtifact.path.ilike("%.docx"))
+    if filename and (term := filename.strip()):
+        if "/" in term or "\\" in term or "\x00" in term:
+            conditions.append(False)
+        else:
+            path = func.lower(func.replace(ToolArtifact.path, "\\", "/"))
+            conditions.append(path.regexp_match(re.escape(term.lower()) + r"[^/]*$"))
     return _artifact_page(db, _principal, page, conditions, (ToolArtifact.created_at.desc(), ToolArtifact.id))
 
 

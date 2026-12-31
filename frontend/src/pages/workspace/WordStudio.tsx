@@ -1,4 +1,4 @@
-import {Button, FilePicker, Input, Modal, Textarea} from "@prism/ui";
+import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui";
 import {
   ArrowLeft,
   Download,
@@ -83,8 +83,9 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       (a) => a.skill_names?.includes("document-authoring") && a.skill_names.includes("office-documents"),
     );
   const [items, setItems] = useState<Artifact[]>([]);
-  const [cursor, setCursor] = useState({offset: 0});
-  const [next, setNext] = useState<number>();
+  const [cursor, setCursor] = useState({offset: 0, limit: 10, filename: ""});
+  const [total, setTotal] = useState(0);
+  const recent = useRef<HTMLElement>(null);
   const [failed, setFailed] = useState(false);
   const [fetching, setFetching] = useState(true);
   const [query, setQuery] = useState("");
@@ -129,15 +130,15 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         if (!stale) setItems([artifact]);
         return;
       }
-      const {offset} = cursor;
-      const result = await api.artifacts({limit: 100, offset});
+      const {offset, limit} = cursor;
+      const result = await api.artifacts({...cursor, docx_only: true});
       if (stale) return;
-      const docs = result.items.filter((item) => isDoc(item.path));
-      setItems((prev) =>
-        Array.from(new Map([...(offset ? prev : []), ...docs].map((item) => [item.id, item])).values()),
-      );
-      const end = offset + result.items.length;
-      setNext(end < result.total && end > offset ? end : undefined);
+      if (offset && offset >= result.total) {
+        setCursor({...cursor, offset: Math.max(0, Math.ceil(result.total / limit) - 1) * limit});
+        return;
+      }
+      setTotal(result.total);
+      setItems(result.items.filter((item) => isDoc(item.path)));
     }
     void read()
       .catch(() => {
@@ -152,9 +153,12 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   }, [id, cursor]);
   const item = id ? items[0] : undefined;
   const name = item ? artifactFilename(item.path) : file?.name;
-  const matches = items.filter((a) =>
-    artifactFilename(a.path).toLowerCase().includes(query.trim().toLowerCase()),
-  );
+  useEffect(() => {
+    const filename = query.trim();
+    if (id || filename === cursor.filename) return;
+    const timer = setTimeout(() => setCursor((prev) => ({...prev, filename, offset: 0})), 250);
+    return () => clearTimeout(timer);
+  }, [id, query, cursor.filename]);
   function choose(text: string, key = "") {
     setDraft(text);
     setSelected(key);
@@ -461,7 +465,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           </div>
         </div>
       </div>
-      <section className="ws-box ws-recent">
+      <section className="ws-box ws-recent" ref={recent} aria-busy={fetching}>
         <div className="word-studio-row">
           <h3>{t("最近文档")}</h3>
           <Input
@@ -471,30 +475,41 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        {matches.map((a) => (
-          <div key={a.id} className="ws-item">
-            <FileText size={19} />
-            <strong>{artifactFilename(a.path)}</strong>
-            <small>{new Date(a.created_at).toLocaleString()}</small>
-            <Button onClick={() => guard(() => navigate(`/office/word/${encodeURIComponent(a.id)}`))}>
-              {t("打开")}
-            </Button>
-            <Button
-              icon={<Download size={15} />}
-              onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
-            >
-              {t("下载")}
-            </Button>
-          </div>
-        ))}
+        {!fetching &&
+          !failed &&
+          items.map((a) => (
+            <div key={a.id} className="ws-item">
+              <FileText size={19} />
+              <strong>{artifactFilename(a.path)}</strong>
+              <small>{new Date(a.created_at).toLocaleString()}</small>
+              <Button onClick={() => guard(() => navigate(`/office/word/${encodeURIComponent(a.id)}`))}>
+                {t("打开")}
+              </Button>
+              <Button
+                icon={<Download size={15} />}
+                onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
+              >
+                {t("下载")}
+              </Button>
+            </div>
+          ))}
         {retry}
         {fetching
           ? t("加载中…")
           : !failed &&
-            !matches.length &&
-            (items.length ? t("未找到匹配的文档") : t("最近产物中暂未找到 Word 文档。"))}
-        {next !== undefined && !fetching && !failed && (
-          <Button onClick={() => setCursor({offset: next})}>{t("加载更多")}</Button>
+            !items.length &&
+            (cursor.filename ? t("未找到匹配的文档") : t("最近产物中暂未找到 Word 文档。"))}
+        {total > 0 && !fetching && !failed && (
+          <Pagination
+            current={cursor.offset / cursor.limit + 1}
+            pageSize={cursor.limit}
+            total={total}
+            showTotal={(count) => t("共 {0} 条", count)}
+            onChange={(page, limit) => {
+              setCursor({...cursor, limit, offset: (page - 1) * limit});
+              recent.current?.scrollIntoView?.({block: "start"});
+            }}
+          />
         )}
       </section>
     </div>
