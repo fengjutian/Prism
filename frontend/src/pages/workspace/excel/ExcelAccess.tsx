@@ -40,17 +40,17 @@ export const excelGroups = [
 ];
 const excelNames = excelGroups.flat().filter((name) => name.startsWith("excel."));
 
-const requirements:Record<string,string[]>={
- sales:["excel.create","excel.chart"],
- budget:["excel.create","excel.conditional_format"],
- stock:["excel.create","excel.conditional_format"],
- pivot:["excel.create","excel.pivot"],
- chart:["excel.create","excel.chart"],
- clean:["excel.profile","excel.clean","excel.deduplicate"],
- join:["excel.join","excel.lookup"],
- audit:["excel.formulas","excel.formula_errors","excel.external_links"],
+const requirements: Record<string, string[]> = {
+  sales: ["excel.create", "excel.chart"],
+  budget: ["excel.create", "excel.conditional_format"],
+  stock: ["excel.create", "excel.conditional_format"],
+  pivot: ["excel.create", "excel.pivot"],
+  chart: ["excel.create", "excel.chart"],
+  clean: ["excel.profile", "excel.clean", "excel.deduplicate"],
+  join: ["excel.join", "excel.lookup"],
+  audit: ["excel.formulas", "excel.formula_errors", "excel.external_links"],
 };
-export function ExcelAccess({agent,task}: {agent: Agent;task?:string}) {
+export function ExcelAccess({agent, task}: {agent: Agent; task?: string}) {
   const {t} = usePreferences();
   const me = useAuth((s) => s.me);
   const manage = me?.permissions.includes("write:agents") && me.permissions.includes("write:policy");
@@ -106,11 +106,11 @@ export function ExcelAccess({agent,task}: {agent: Agent;task?:string}) {
       </Inline>
     );
   const {report} = result;
-  const directory=result.directory&&access==="edit";
+  const directory = result.directory && access === "edit";
   const available = new Set(report.available_tools);
-  const required=(task&&requirements[task])||["excel.create"];
-  const gaps=required.filter(name=>!available.has(name));
-  const ready=!gaps.length||available.has("office.exec");
+  const required = (task && requirements[task]) || ["excel.create"];
+  const gaps = required.filter((name) => !available.has(name));
+  const ready = !gaps.length || available.has("office.exec");
   const missing = (name: string) => !available.has(name) && !report.unavailable_tools.includes(name);
   const wanted = chosen.flatMap((i) => excelGroups[i]).filter(missing);
   const count = excelNames.filter((name) => available.has(name)).length;
@@ -163,9 +163,7 @@ export function ExcelAccess({agent,task}: {agent: Agent;task?:string}) {
   return (
     <div style={{display: "grid", gap: 8}}>
       {ready ? (
-        <Text type="secondary">
-          {t("可用工具：{0}", gaps.length?"office.exec":required.join(", "))}
-        </Text>
+        <Text type="secondary">{t("可用工具：{0}", gaps.length ? "office.exec" : required.join(", "))}</Text>
       ) : (
         <Alert
           type="warning"
@@ -178,7 +176,7 @@ export function ExcelAccess({agent,task}: {agent: Agent;task?:string}) {
           }
           description={t(
             "{0}。office.exec：{1}。",
-            gaps.map(name=>t("{0}（{1}）",name,reason(name))).join(" · "),
+            gaps.map((name) => t("{0}（{1}）", name, reason(name))).join(" · "),
             reason("office.exec"),
           )}
         />

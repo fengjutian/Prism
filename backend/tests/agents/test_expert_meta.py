@@ -15,11 +15,13 @@ import json
 import pytest
 from sqlalchemy import select
 
+from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Skill
 from app.services.agents.catalog import agent_templates, default_agent, expert_meta
 from app.services.agents.catalog.tool_packages import PACKAGES
 from app.services.skills_catalog.builtin_skills import discover_builtin_skills
+from app.services.tooling.office.local import local_catalog
 
 # ---------------------------------------------------------------------------
 # 元数据解析
@@ -474,3 +476,30 @@ def test_excel_expert_binds_excel_package_without_granting_directory(client, loc
     assert names == {*PACKAGES["office.excel"], "office.exec", "send_file_to_user"}
     assert {"excel.create", "excel.chart", "excel.stack", "excel.lookup", "excel.formula_errors"} <= names
     assert agent["local_directory_access"] == "deny"
+
+
+def test_existing_excel_expert_requires_directory_and_explicit_tool_access(client, tmp_path, monkeypatch):
+    with SessionLocal() as db:
+        local_catalog.register(db)
+        db.commit()
+    result = client.post("/api/v1/agent-templates/excel-expert/instantiate", json={"locale": "zh"})
+    agent_id = result.json()["agent"]["id"]
+    url = f"/api/v1/agents/{agent_id}"
+    old = ["excel.create", "excel.sheets"]
+    assert client.patch(url, json={"tool_names": old}).status_code == 200
+    readiness = f"{url}/capability-readiness"
+    assert "excel.create" not in client.get(readiness).json()["available_tools"]
+    config = tmp_path / "grant.json"
+    config.write_text(json.dumps({agent_id: str(tmp_path)}), encoding="utf-8")
+    monkeypatch.setattr(settings, "local_directory_config_file", str(config))
+    response = client.patch(url, json={"local_directory_access": "edit", "refresh_local_directory_grant": True})
+    assert response.status_code == 200, response.text
+    assert client.get(f"{url}/directory-grant").json() is True
+    assert "excel.create" not in client.get(readiness).json()["available_tools"]
+    selected = ["excel.create", "excel.chart"]
+    response = client.put(f"{url}/tool-access", json={"tools": selected, "effect": "allow"})
+    assert response.status_code == 200, response.text
+    assert set(client.get(url).json()["tool_names"]) == set(old + selected)
+    available = client.get(readiness).json()["available_tools"]
+    assert set(selected) <= set(available)
+    assert "excel.sheets" not in available

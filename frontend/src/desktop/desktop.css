@@ -807,13 +807,13 @@ body {
   padding: 32px 44px 26px;
   color: #fff;
   background:
-    radial-gradient(ellipse 62% 55% at 91% 12%, rgb(36 219 199 / 34%), transparent),
-    radial-gradient(ellipse 65% 48% at 8% 98%, rgb(76 190 147 / 22%), transparent),
+    radial-gradient(ellipse 52% 60% at 98% 8%, rgb(85 234 212 / 50%), transparent),
+    radial-gradient(ellipse 62% 42% at 38% 112%, rgb(46 190 163 / 36%), transparent),
     linear-gradient(
       150deg,
-      color-mix(in srgb, var(--accent) 34%, #000) 0%,
-      color-mix(in srgb, var(--accent) 50%, #000) 58%,
-      color-mix(in srgb, var(--accent) 64%, #000) 100%
+      color-mix(in srgb, var(--accent) 22%, #06171f),
+      color-mix(in srgb, var(--accent) 38%, #03151c) 58%,
+      color-mix(in srgb, var(--accent) 72%, #041c26)
     );
 }
 
@@ -828,12 +828,32 @@ body {
   pointer-events: none;
 }
 
+.login-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 68% 105% at 132% 78%,
+      transparent 76%,
+      rgb(118 255 230 / 12%) 96%,
+      rgb(192 255 241 / 26%) 99.8%,
+      transparent 100%
+    ),
+    radial-gradient(
+      ellipse 86% 78% at 108% 132%,
+      rgb(4 35 47 / 55%) 68%,
+      rgb(90 219 211 / 15%) 99.7%,
+      transparent 100%
+    );
+}
+
 .login-grid::after {
   content: "";
   position: absolute;
   inset: 0;
   background: url("./frost-grain.svg") repeat;
-  opacity: 0.09;
+  opacity: 0.055;
 }
 
 .login-visual > * {
@@ -896,9 +916,8 @@ body {
 }
 
 .login-hero > p {
-  max-width: 44ch;
   margin: 0;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgb(255 255 255 / 80%);
   font-size: 14px;
   line-height: 1.75;
 }
