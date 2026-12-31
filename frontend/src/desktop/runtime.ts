@@ -1,3 +1,5 @@
+import {SERVER_STORAGE_KEY} from "../client/config";
+
 /** Thin, browser-safe wrappers around the Tauri runtime. */
 
 export interface NativeClientInfo {
@@ -7,6 +9,15 @@ export interface NativeClientInfo {
   tauriVersion: string;
   platform: string;
   arch: string;
+}
+
+export function shouldPromptForServer(info: Pick<NativeClientInfo, "standalone">): boolean {
+  if (info.standalone || import.meta.env.VITE_API_BASE_URL?.trim()) return false;
+  try {
+    return !localStorage.getItem(SERVER_STORAGE_KEY)?.trim();
+  } catch {
+    return true;
+  }
 }
 
 export function isTauri(): boolean {

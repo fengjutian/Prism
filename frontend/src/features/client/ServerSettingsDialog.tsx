@@ -6,6 +6,7 @@ import {normalizeApiBase, serverAddress, setApiBase} from "../../client/config";
 import {request, tokenStore} from "../../api";
 
 interface Props {
+  firstConnection?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
@@ -25,7 +26,7 @@ const directoryLabels = {
 };
 
 /** Change the server the packaged desktop client talks to. */
-export function ServerSettingsDialog({open, onOpenChange}: Props) {
+export function ServerSettingsDialog({open, onOpenChange, firstConnection = false}: Props) {
   const {t} = usePreferences();
   const [address, setAddress] = useState("");
   const [busy, setBusy] = useState(false);
@@ -36,7 +37,7 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
 
   useEffect(() => {
     if (!open) return;
-    setAddress(serverAddress());
+    setAddress(firstConnection ? "" : serverAddress());
     setBusy(false);
     setError("");
     setProbe(null);
@@ -52,7 +53,7 @@ export function ServerSettingsDialog({open, onOpenChange}: Props) {
         if (!controller.signal.aborted) setDetailsError(true);
       });
     return () => controller.abort();
-  }, [open]);
+  }, [open, firstConnection]);
 
   function preview(): string {
     if (!address.trim()) return t("请输入服务器地址");

@@ -245,3 +245,14 @@ fn shutdown_reaps_managed_child() {
     assert_eq!(p.status, "stopped");
     p.stop().unwrap();
 }
+
+#[test]
+fn desktop_edition_matches_service_policy() {
+    assert_eq!(
+        super::client_info().standalone,
+        cfg!(feature = "standalone")
+    );
+    if !cfg!(feature = "standalone") {
+        assert!(!managed());
+    }
+}

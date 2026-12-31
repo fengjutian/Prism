@@ -10,9 +10,9 @@ import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
 import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
-import {loadClientInfo} from "../../desktop/runtime";
+import {loadClientInfo, shouldPromptForServer} from "../../desktop/runtime";
 import {FirstRunSetup} from "./FirstRunSetup";
-import {SERVER_STORAGE_KEY, serverAddress} from "../../client/config";
+import {serverAddress} from "../../client/config";
 import {ServerSettingsDialog} from "../../features/client/ServerSettingsDialog";
 
 /**
@@ -31,6 +31,7 @@ export function DesktopLoginPage() {
   const [busy, setBusy] = useState(false);
   const [ssoBusy, setSsoBusy] = useState(false);
   const [error, setError] = useState("");
+  const [firstConnection, setFirstConnection] = useState(false);
   const [serverOpen, setServerOpen] = useState(false);
   const [setupAddress, setSetupAddress] = useState("");
   const [setupNotice, setSetupNotice] = useState("");
@@ -45,7 +46,8 @@ export function DesktopLoginPage() {
       .then((info) => {
         if (!alive || !info) return;
         setClientVersion(info.version);
-        if (!info.standalone && !import.meta.env.VITE_API_BASE_URL && !localStorage.getItem(SERVER_STORAGE_KEY)) {
+        if (shouldPromptForServer(info)) {
+          setFirstConnection(true);
           setServerOpen(true);
         }
       })
@@ -284,7 +286,11 @@ export function DesktopLoginPage() {
           <p className="login-footnote">{t("API Key 仍保留给脚本与运维自动化使用，不再用于客户端登录。")}</p>
         </div>
       </section>
-      <ServerSettingsDialog open={serverOpen} onOpenChange={setServerOpen} />
+      <ServerSettingsDialog
+        firstConnection={firstConnection}
+        open={serverOpen}
+        onOpenChange={setServerOpen}
+      />
     </div>
   );
 }
