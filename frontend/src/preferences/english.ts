@@ -6187,8 +6187,8 @@ export const english = new Map<string, string>([
   ],
   ["清洗去重", "Clean and deduplicate"],
   [
-    "请先检查我提供的 Excel 工作表，统计空值、首尾空格和重复记录。确认去重主键后清洗副本，保留原表，核对处理前后行数并交付 .xlsx。未收到表格时先请我上传。",
-    "Inspect the supplied Excel sheet for blanks, surrounding whitespace and duplicate rows. Confirm the key before cleaning a copy. Keep the source, reconcile row counts and deliver an .xlsx. Ask for the workbook if missing.",
+    "请清洗 Excel 数据并去重。未提供文件时，请先提醒我上传。保留原表，在副本中按列统计空值和首尾空格，再去除文本首尾空格，保留编号前导零。若未指定去重列或保留规则，请先展示疑似重复样例并向我确认。去重列有空值的行保留并标记。交付 .xlsx，包含清洗结果和处理摘要，核对原始行数等于保留行数加删除行数。",
+    "Clean and deduplicate the Excel data. Ask me to upload the file if missing. Keep the original intact. In a copy, count blanks and cells with surrounding whitespace by column, then trim text while preserving leading zeros in IDs. If the key columns or retention rule are unspecified, show sample duplicates and ask me to confirm before removing rows. Keep and flag rows with any blank key field. Deliver an .xlsx with the cleaned data and a summary. Verify that retained plus removed rows equal the original row count.",
   ],
   ["跨表匹配", "Match sheets"],
   [
