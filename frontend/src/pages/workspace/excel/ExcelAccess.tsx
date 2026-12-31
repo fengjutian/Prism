@@ -37,6 +37,7 @@ export const excelGroups = [
     "excel.named_ranges",
     "excel.merged_ranges",
   ],
+  ["agent_list", "spawn_subagent", "spawn_subagents"],
 ];
 const excelNames = excelGroups.flat().filter((name) => name.startsWith("excel."));
 
@@ -71,6 +72,7 @@ export function ExcelAccess({agent, task}: {agent: Agent; task?: string}) {
     t("清洗与排序"),
     t("关联、拆分与导出"),
     t("公式与引用检查"),
+    t("多专家协作（可委派其他智能体）"),
   ];
   const retry = useCallback(() => {
     const ticket = ++serial.current;

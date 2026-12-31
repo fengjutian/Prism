@@ -138,32 +138,27 @@ export function DesktopLoginPage() {
             <Sparkles size={14} />
             {t("企业级智能体工作台")}
           </span>
-          <h1>
-            {t("把复杂任务")}
-            <br />
-            {t("交给 Agent 团队。")}
-          </h1>
-          <p>{t("对话、编排、知识库与运行审计，在一个原生桌面工作台里完成。")}</p>
+          <LoginHighlights />
           <ul className="login-features">
             <li>
               <Workflow size={17} />
               <span>
-                <strong>{t("工作流与多 Agent")}</strong>
-                <small>{t("从一次对话到可复用的自动化")}</small>
+                <strong>{t("多智能体协作")}</strong>
+                <small>{t("分工协同，共同完成复杂任务。")}</small>
               </span>
             </li>
             <li>
               <Database size={17} />
               <span>
-                <strong>{t("知识库与长期记忆")}</strong>
-                <small>{t("让团队经验成为 Agent 的上下文")}</small>
+                <strong>{t("知识与记忆")}</strong>
+                <small>{t("沉淀团队经验，让智能体越用越懂你。")}</small>
               </span>
             </li>
             <li>
               <ShieldCheck size={17} />
               <span>
-                <strong>{t("企业身份与审计")}</strong>
-                <small>{t("OIDC、审批、用量与运行追踪")}</small>
+                <strong>{t("安全与治理")}</strong>
+                <small>{t("权限可控，过程透明，操作可追溯。")}</small>
               </span>
             </li>
           </ul>
@@ -291,6 +286,33 @@ export function DesktopLoginPage() {
         open={serverOpen}
         onOpenChange={setServerOpen}
       />
+    </div>
+  );
+}
+
+function LoginHighlights() {
+  const {t} = usePreferences();
+  const [active, setActive] = useState(0);
+  const slides = [
+    [t("让智能协作，成为工作日常。"), t("在 Prism，连接知识、工具与智能体，让想法真正落地。")],
+    [t("一个工作台，无限可能。"), t("从灵感到执行，构建属于你的智能工作空间。")],
+    [t("连接企业知识，释放智能生产力。"), t("统一管理智能体、工作流与企业知识，让 AI 融入业务。")],
+  ];
+  const count = slides.length;
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setActive((index) => (index + 1) % count), 8000);
+    return () => window.clearInterval(timer);
+  }, [count]);
+
+  return (
+    <div className="login-highlights">
+      {slides.map(([title, description], index) => (
+        <div key={index} aria-hidden={index !== active}>
+          <h1>{title}</h1>
+          <p>{description}</p>
+        </div>
+      ))}
     </div>
   );
 }

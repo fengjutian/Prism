@@ -1,3 +1,4 @@
+import {commandPreview} from "./gridCommands";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
 import {queryLocal, readPdf} from "./gridImport";
@@ -51,6 +52,8 @@ export default function GridStudio({
   const [against, setAgainst] = useState("");
   const [aggregate, setAggregate] = useState("sum");
   const [result, show] = useState<Matrix>();
+  const [command, setCommand] = useState("");
+  const [changes, compare] = useState<Matrix>();
   const [prompt, ask] = useState("");
   const [schedule, setSchedule] = useState("0 9 * * 1");
   const [working, setWorking] = useState(false);
@@ -141,11 +144,12 @@ export default function GridStudio({
   }
   function reset() {
     show(undefined);
+    compare(undefined);
     preview(false);
     visualize(false);
     notify("");
   }
-  function inspect() {
+  function inspect(local = false) {
     reset();
     const book = current();
     const selected = book.getActiveRange();
@@ -154,6 +158,12 @@ export default function GridStudio({
         ? book.getActiveSheet().getDataRange()
         : selected;
     const rows = read(range);
+    if (local) {
+      const {output, diff} = commandPreview(command, rows, Number(key) - 1, Number(value) - 1);
+      show(output);
+      compare(diff);
+      return;
+    }
     const second = mode === "diff" || mode === "reconcile" ? book.getSheetByName(against) : null;
     if ((mode === "diff" || mode === "reconcile") && !second) throw Error();
     if (mode === "trace") {
@@ -264,6 +274,28 @@ export default function GridStudio({
         {panel && ready && (
           <aside>
             <strong>{t("分析与自动化")}</strong>
+            <Input
+              value={command}
+              placeholder={t("例如：按第 1 列去重、脱敏或向下填充")}
+              onChange={(e) => {
+                reset();
+                setCommand(e.target.value);
+              }}
+            />
+            <Button disabled={!command.trim()} onClick={() => void run(() => inspect(true))}>
+              {t("预览本地指令")}
+            </Button>
+            {changes && (
+              <>
+                <small>{t("位置差异 {0} 处（展示前 20 处）", changes.length - 1)}</small>
+                <pre>
+                  {changes
+                    .slice(0, 21)
+                    .map((row) => row.join("\t"))
+                    .join("\n")}
+                </pre>
+              </>
+            )}
             <small>{t("选区首行为表头，单选一个单元格时使用全表。最多 5 万格。")}</small>
             <Select
               value={mode}

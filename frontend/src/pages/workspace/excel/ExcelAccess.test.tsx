@@ -34,9 +34,10 @@ vi.mock("../../../api", async (original) => {
     },
   };
 });
-it("contains the 34 unique Excel operations plus delivery", () => {
+it("contains the 34 unique Excel operations plus delivery and optional collaboration", () => {
   const names = excelGroups.flat();
-  expect(new Set(names).size).toBe(35);
+  expect(new Set(names).size).toBe(38);
+  expect(excelGroups.at(-1)).toEqual(["agent_list", "spawn_subagent", "spawn_subagents"]);
   expect(names.filter((name) => name.startsWith("excel."))).toHaveLength(34);
   expect(names).not.toContain("office.exec");
 });

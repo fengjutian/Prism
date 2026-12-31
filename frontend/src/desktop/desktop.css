@@ -888,7 +888,8 @@ body {
 }
 
 .login-hero {
-  width: min(560px, 100%);
+  width: min(1200px, 100%);
+  container-type: inline-size;
   margin-block: auto;
   padding-block: 40px;
 }
@@ -907,15 +908,38 @@ body {
   letter-spacing: 0.04em;
 }
 
+.login-highlights {
+  display: grid;
+}
+
+.login-highlights > div {
+  grid-area: 1 / 1;
+  transition: opacity 400ms ease 400ms;
+}
+
+.login-highlights > [aria-hidden="true"] {
+  opacity: 0;
+  transition-delay: 0s;
+  pointer-events: none;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-highlights > div {
+    transition: none;
+  }
+}
+
 .login-hero h1 {
   margin: 20px 0 16px;
-  font-size: clamp(38px, 4.4vw, 62px);
+  font-size: min(5.2cqi, 62px);
+  white-space: nowrap;
   font-weight: 690;
   line-height: 1.06;
   letter-spacing: -0.055em;
 }
 
-.login-hero > p {
+.login-highlights p {
   margin: 0;
   color: rgb(255 255 255 / 80%);
   font-size: 14px;
@@ -923,6 +947,7 @@ body {
 }
 
 .login-features {
+  max-width: 560px;
   display: grid;
   gap: 0;
   margin: 34px 0 0;

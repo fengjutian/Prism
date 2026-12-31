@@ -89,6 +89,14 @@ export default function GridChart({rows}: {rows: Matrix}) {
       const url = plot.current?.getDataURL({type: "png", pixelRatio: 2});
       if (!url) return;
       let blob = await (await fetch(url)).blob();
+      const summary = t("共 {0} 行 · 合计 {1}", data.length, total.toLocaleString());
+      if (type === "docx") {
+        const {wordSummary} = await import("./gridReport");
+        blob = wordSummary(new Uint8Array(await blob.arrayBuffer()), String(rows[0][1] ?? ""), summary, [
+          rows[0],
+          ...data,
+        ]);
+      }
       if (type === "pdf") {
         const {PDFDocument} = await import("pdf-lib");
         const doc = await PDFDocument.create();
@@ -101,7 +109,9 @@ export default function GridChart({rows}: {rows: Matrix}) {
       if (type === "pptx") {
         const {default: Pptx} = await import("pptxgenjs");
         const deck = new Pptx();
-        deck.addSlide().addImage({data: url, x: 2, y: 0.25, w: 6, h: 5});
+        const slide = deck.addSlide();
+        slide.addImage({data: url, x: 0.35, y: 0.3, w: 5.2, h: 5});
+        slide.addText(summary, {x: 5.8, y: 1.5, w: 4, h: 2, fontSize: 20, color: "098579"});
         blob = (await deck.write({outputType: "blob"})) as Blob;
       }
       await saveResultBlob(blob, `Excel.${type}`);
@@ -130,7 +140,7 @@ export default function GridChart({rows}: {rows: Matrix}) {
       <strong>{t("共 {0} 行 · 合计 {1}", data.length, total.toLocaleString())}</strong>
       <div ref={node} style={{height: 280, width: "100%"}} />
       <div className="xs-actions">
-        {["png", "pdf", "pptx"].map((type) => (
+        {["png", "pdf", "pptx", "docx"].map((type) => (
           <Button key={type} disabled={!data.length} onClick={() => void download(type)}>
             {type.toUpperCase()}
           </Button>
