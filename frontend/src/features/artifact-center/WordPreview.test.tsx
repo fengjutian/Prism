@@ -1,7 +1,7 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
-import {downloadArtifact, downloadWordPdf, request} from "../../api";
+import {downloadArtifact, downloadWordPdf, request, renderWordDraft, saveResultBlob} from "../../api";
 import {WordPreview} from "./WordPreview";
 
 const pdf = vi.hoisted(() => ({
@@ -20,6 +20,11 @@ vi.mock("../../api", () => ({
   api: {},
   downloadArtifact: vi.fn(),
   downloadWordPdf: vi.fn(),
+  renderWordDraft: vi.fn(async () => ({
+    type: "application/pdf",
+    arrayBuffer: async () => new ArrayBuffer(1),
+  })),
+  saveResultBlob: vi.fn(),
   fetchArtifactBlob: async () => ({type: "application/pdf", arrayBuffer: async () => new ArrayBuffer(1)}),
   request: vi.fn(async () => ({
     total: 2,
@@ -57,6 +62,18 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await click("下载 PDF");
     expect(downloadArtifact).toHaveBeenCalledWith("r1", "report.docx");
     expect(downloadWordPdf).toHaveBeenCalledWith("r1", "report.docx");
+    const draft = new File(["draft"], "copy.docx");
+    await act(async () => root.render(<WordPreview key="copy" draft={draft} filename={draft.name} />));
+    await act(async () => vi.dynamicImportSettled());
+    expect(renderWordDraft).toHaveBeenCalledWith(draft, expect.any(AbortSignal));
+    expect(container.textContent).not.toContain("修订记录");
+    await click("下一页");
+    await click("下载 PDF");
+    expect(saveResultBlob).toHaveBeenCalledWith(
+      await vi.mocked(renderWordDraft).mock.results[0].value,
+      "copy.pdf",
+    );
+    expect(renderWordDraft).toHaveBeenCalledTimes(1);
   } finally {
     act(() => root.unmount());
     vi.restoreAllMocks();

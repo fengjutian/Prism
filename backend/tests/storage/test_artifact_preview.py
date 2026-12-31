@@ -7,6 +7,12 @@ import io
 import shutil
 
 import pytest
+from docx import Document
+from docx.oxml import parse_xml
+from docx.oxml.ns import nsdecls, qn
+from docx.shared import Inches
+from PIL import Image
+from prism_tools.engines.advanced import advanced_media
 from prism_tools.engines.pro import pro_documents
 
 from app.core.tenancy import reset_tenant, set_tenant
@@ -23,6 +29,66 @@ def db_session(client):
             yield db
     finally:
         reset_tenant(token)
+
+
+_DRAFT = "/api/v1/artifacts/word/render-draft"
+_HEADERS = {"Content-Type": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"}
+
+
+def test_draft_validation(client):
+    assert client.post(_DRAFT, content=b"bad").status_code == 415
+    assert client.post(_DRAFT, headers=_HEADERS, content=b"bad").status_code == 422
+
+
+@pytest.mark.skipif(not shutil.which("soffice") or not advanced_media.pymupdf, reason="No renderer")
+def test_render_draft_with_wrapped_crop_and_merged_table(client):
+    doc = Document()
+    image = Image.new("RGB", (240, 120), "red")
+    image.paste((0, 200, 0), (120, 0, 240, 120))
+    png = io.BytesIO()
+    image.save(png, "PNG")
+    p = doc.add_paragraph()
+    inline = p.add_run().add_picture(png, width=Inches(1), height=Inches(1))._inline
+    fill = inline.xpath(".//pic:blipFill")[0]
+    fill.insert(1, parse_xml(f'<a:srcRect {nsdecls("a")} l="50000"/>'))
+    anchor = parse_xml(
+        f'<wp:anchor {nsdecls("wp")} distT="0" distB="0" distL="0" distR="91440" simplePos="0" '
+        'relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1">'
+        '<wp:simplePos x="0" y="0"/>'
+        '<wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH>'
+        '<wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV></wp:anchor>'
+    )
+    for child in list(inline):
+        anchor.append(child)
+        if child.tag == qn("wp:extent"):
+            anchor.append(parse_xml(f'<wp:wrapSquare {nsdecls("wp")} wrapText="bothSides"/>'))
+    inline.getparent().replace(inline, anchor)
+    p.add_run("Wrapped text continues around the picture. " * 12)
+    doc.add_page_break()
+    table = doc.add_table(rows=3, cols=3)
+    table.style = "Table Grid"
+    table.cell(0, 0).merge(table.cell(0, 2)).text = "Header"
+    table.cell(1, 0).merge(table.cell(2, 0)).text = "Merged"
+    table.cell(2, 2).text = "End"
+    stream = io.BytesIO()
+    doc.save(stream)
+    response = client.post(_DRAFT, headers=_HEADERS, content=stream.getvalue())
+    assert response.status_code == 200, response.content[:300]
+    assert "no-store" in response.headers["cache-control"]
+    with advanced_media.pymupdf.open(stream=response.content, filetype="pdf") as pages:
+        assert len(pages) == 2
+        first = pages[0]
+        words = first.get_text("words")
+        assert words[0][0] > min(w[0] for w in words) + 55
+        pixels = first.get_pixmap()
+        # Image is anchored at the text margin. Both sides must show the retained green half.
+        left = int(min(w[0] for w in words))
+        for x in (left + 12, left + 60):
+            red, green, _ = pixels.pixel(x, int(words[0][1]) + 25)
+            assert green > 140 and red < 80
+        second = pages[1]
+        assert all(second.get_text().count(label) == 1 for label in ("Header", "Merged", "End"))
+        assert second.search_for("End")[0].x0 > second.search_for("Merged")[0].x0 + 150
 
 
 def _docx_bytes() -> bytes:

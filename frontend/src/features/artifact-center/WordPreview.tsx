@@ -1,16 +1,28 @@
 import {Button} from "@prism/ui";
 import type {PDFDocumentProxy} from "pdfjs-dist";
 import {useEffect, useRef, useState} from "react";
-import {api, downloadArtifact, downloadWordPdf, fetchArtifactBlob, request} from "../../api";
+import {
+  api,
+  downloadArtifact,
+  downloadWordPdf,
+  fetchArtifactBlob,
+  request,
+  renderWordDraft,
+  saveResultBlob,
+} from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
 
 type Changes = {
   total: number;
   changes: Array<{change: string; author?: string; date?: string; text: string}>;
 };
-type Props = {id: string; filename: string; markdown?: string; studio?: boolean};
+type Props = {filename: string; studio?: boolean} & (
+  | {id: string; markdown?: string; draft?: never}
+  | {draft: File; id?: never; markdown?: never}
+);
 
-export function WordPreview({id, filename, markdown, studio}: Props) {
+export function WordPreview({id = "", filename, markdown, studio, draft}: Props) {
+  const [snapshot, setSnapshot] = useState<Blob>();
   const {t} = usePreferences();
   const [mode, setMode] = useState<"text" | "pages" | "changes">(markdown === undefined ? "pages" : "text");
   const [text, setText] = useState(markdown);
@@ -48,6 +60,8 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
   useEffect(() => {
     let stopped = false;
     let destroy: (() => void) | undefined;
+    const controller = new AbortController();
+    setSnapshot(undefined);
     setFailed(false);
     async function load() {
       if (mode === "changes") {
@@ -62,7 +76,7 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
         }
       } else {
         const [blob, engine, worker] = await Promise.all([
-          fetchArtifactBlob(id, true),
+          draft ? renderWordDraft(draft, controller.signal) : fetchArtifactBlob(id, true),
           import("pdfjs-dist"),
           import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
         ]);
@@ -73,7 +87,10 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
         const task = engine.getDocument({data});
         destroy = () => void task.destroy();
         const document = await task.promise;
-        if (!stopped) setPdf(document);
+        if (!stopped) {
+          setPdf(document);
+          if (draft) setSnapshot(blob);
+        }
       }
     }
     void load().catch(() => {
@@ -82,9 +99,10 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
     return () => {
       stopped = true;
       destroy?.();
+      controller.abort();
       setPdf(undefined);
     };
-  }, [id, mode, markdown]);
+  }, [id, mode, markdown, draft]);
 
   useEffect(() => {
     if (!pdf || mode !== "pages") return;
@@ -118,7 +136,10 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
     setSaving(true);
     setDownloadFailed(false);
     try {
-      await (asPdf ? downloadWordPdf : downloadArtifact)(id, filename);
+      if (draft) {
+        if (asPdf && snapshot) await saveResultBlob(snapshot, filename.replace(/\.docx$/i, ".pdf"));
+        if (!asPdf) await saveResultBlob(draft, filename);
+      } else await (asPdf ? downloadWordPdf : downloadArtifact)(id, filename);
     } catch {
       setDownloadFailed(true);
     } finally {
@@ -144,19 +165,23 @@ export function WordPreview({id, filename, markdown, studio}: Props) {
       )}
       <div style={{minWidth: 0}}>
         <div style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}>
-          <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
-            {t("文档正文")}
-          </Button>
-          <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
-            {t("分页预览")}
-          </Button>
-          <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
-            {t("修订记录")}
-          </Button>
+          {!draft && (
+            <>
+              <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
+                {t("文档正文")}
+              </Button>
+              <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
+                {t("分页预览")}
+              </Button>
+              <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
+                {t("修订记录")}
+              </Button>
+            </>
+          )}
           <Button disabled={saving} onClick={() => void save(false)}>
             {t("下载 Word")}
           </Button>
-          <Button disabled={saving} onClick={() => void save(true)}>
+          <Button disabled={saving || (!!draft && !snapshot)} onClick={() => void save(true)}>
             {t("下载 PDF")}
           </Button>
         </div>

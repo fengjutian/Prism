@@ -62,8 +62,10 @@ const css = `
 .pa-root option{color:CanvasText;background:Canvas}.pa-root button:disabled{opacity:.55;cursor:default}
 .pa-root button:hover,.pa-root button[aria-pressed=true]{border-color:var(--pa-accent);background:color-mix(in srgb,var(--pa-accent) 9%,transparent)}
 .pa-root button.pa-primary{background:#00766f;color:white;font-weight:600}
-.pa-root .pa-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px;margin:14px 0}
-.pa-root .pa-grid button{text-align:left;padding:14px}.pa-root strong{display:block;font-size:22px;margin-top:6px}
+.pa-root .pa-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.pa-root .pa-grid button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;padding:14px;flex-wrap:wrap}
+.pa-root strong{font-size:19px;font-variant-numeric:tabular-nums}
+@media(max-width:700px){.pa-root .pa-grid{grid-template-columns:1fr}}
 .pa-root .pa-item{border-top:1px solid var(--pa-line);padding:14px 0;line-height:1.6;overflow-wrap:anywhere}
 .pa-root .pa-tag{display:inline-block;border-radius:5px;padding:1px 7px;background:color-mix(in srgb,var(--pa-accent) 12%,transparent);margin-right:8px;font-size:13px}
 .pa-root .pa-error{color:#b55e17}.pa-root code{font-size:13px;overflow-wrap:anywhere}
@@ -94,6 +96,10 @@ export default function Dashboard({ React, request }) {
 	const [busy, setBusy] = useState(true);
 	const [refresh, setRefresh] = useState(0);
 	const [logError, setLogError] = useState(false);
+	// Duplicate repository names receive a display suffix that is not a Git path.
+	const selected = repos.find((item) => item.id === repo);
+	const target =
+		selected?.name && selected.name !== repo ? selected.path : repo;
 	const empty = t(
 		"请先在仓库页面配置允许访问的 Git 仓库，再刷新。",
 		"Configure an allowed Git repository on the repository page, then refresh.",
@@ -129,8 +135,8 @@ export default function Dashboard({ React, request }) {
 		let active = true;
 		setCommits([]);
 		setLogError(false);
-		if (repo)
-			request("/git/log?repo=" + encodeURIComponent(repo) + "&limit=30")
+		if (target)
+			request("/git/log?repo=" + encodeURIComponent(target) + "&limit=30")
 				.then((data) => {
 					if (active) setCommits(data.commits);
 				})
@@ -140,7 +146,7 @@ export default function Dashboard({ React, request }) {
 		return () => {
 			active = false;
 		};
-	}, [repo, request]);
+	}, [target, request]);
 	async function run() {
 		setBusy(true);
 		setError("");
@@ -148,7 +154,8 @@ export default function Dashboard({ React, request }) {
 		setResult(null);
 		const scan = (revision) =>
 			request(
-				"/git/performance-audit?" + new URLSearchParams({ repo, revision }),
+				"/git/performance-audit?" +
+					new URLSearchParams({ repo: target, revision }),
 			);
 		try {
 			const current = await scan(rev);
@@ -159,7 +166,14 @@ export default function Dashboard({ React, request }) {
 				: null;
 			setResult({ current, baseline });
 		} catch (e) {
-			setError(e.message);
+			setError(
+				e.status === 404
+					? t(
+							"找不到仓库或分析接口。请刷新仓库列表，并确认后端已升级并重启。",
+							"Repository or audit endpoint not found. Refresh the list and check the server version.",
+						)
+					: e.message,
+			);
 		} finally {
 			setBusy(false);
 		}
@@ -197,11 +211,15 @@ export default function Dashboard({ React, request }) {
 					? t("性能基线", "Performance baseline")
 					: t("性能审计", "Performance audit")),
 			"",
-			repo + " · " + r.revision,
+			JSON.stringify(repo).replace(/[<>\[\]`]/g, "_") + " · " + r.revision,
 			coverage(r),
 			r.stack.join(", "),
 			message,
 			note,
+			t(
+				"P1–P3 表示复核顺序。先复现并记录基准，确认后再修改，按相同条件复测。",
+				"P1–P3 indicate review order. Reproduce and measure before changes, then retest under the same conditions.",
+			),
 			"",
 		];
 		if (!baseline && previous)
@@ -322,6 +340,8 @@ export default function Dashboard({ React, request }) {
 					),
 				),
 			error && h("p", { role: "alert", className: "pa-error" }, error),
+			error === empty &&
+				h("a", { href: "/git" }, t("打开仓库页面", "Open repositories")),
 		),
 		current &&
 			h(

@@ -7,14 +7,19 @@ origin 下渲染。
 
 from __future__ import annotations
 
+import asyncio
 import logging
+from io import BytesIO
 from pathlib import Path
 from urllib.parse import quote
+from zipfile import ZipFile
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from prism_tools.engines.advanced.advanced_office import _office_pdf
 from prism_tools.engines.inspection import inspect_xml
+from prism_tools.engines.local import local_office
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -24,7 +29,7 @@ from app.api.helpers import count_rows
 from app.api.pagination import PageParams
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.security import READ, Principal
+from app.core.security import INVOKE_TOOLS, READ, Principal
 from app.db.session import get_db
 from app.models.entities import Run, ToolArtifact
 from app.schemas.dto import (
@@ -41,6 +46,47 @@ from app.services.tooling.office.deck.deck_preview import preview_copy
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+_draft_slots = asyncio.Semaphore(2)
+_draft_limit = 16 * 1024**2
+_docx_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+
+
+def _draft_pdf(body: bytes) -> bytes:
+    with ZipFile(local_office._source(body)) as archive:
+        if "word/document.xml" not in archive.namelist() or (
+            _docx_type + ".main+xml"
+        ).encode() not in archive.read("[Content_Types].xml"):
+            raise ValueError
+    _, pdf = _office_pdf(".docx", body)
+    if not pdf.startswith(b"%PDF-"):
+        raise ValueError
+    return pdf
+
+
+@router.post("/artifacts/word/render-draft", response_class=Response, responses=CONFLICT_ERRORS)
+async def preview_word_draft(
+    request: Request, _principal: Principal = Depends(require_permission(INVOKE_TOOLS))
+) -> Response:
+    """Render a transient Word copy without creating a stored artifact."""
+    error = "Word 预览转换失败，请检查文件或 LibreOffice。"
+    if request.headers.get("content-type", "").split(";")[0].lower() != _docx_type:
+        raise AppError(ErrorCode.VALIDATION_ERROR, error, status_code=415)
+    async with _draft_slots:
+        data = BytesIO()
+        async for part in request.stream():
+            if data.tell() + len(part) > _draft_limit:
+                raise AppError(ErrorCode.VALIDATION_ERROR, error, status_code=413)
+            data.write(part)
+        try:
+            pdf = await run_in_threadpool(_draft_pdf, data.getvalue())
+        except Exception as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, error, status_code=422) from exc
+    return Response(
+        content=pdf,
+        media_type="application/pdf",
+        headers={"Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
 
 #: 界面可以直接内联渲染的图片类型。
 #: 只放位图：SVG 能带脚本，内联在平台 origin 下等于把 XSS 的入口交出去，

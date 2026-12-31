@@ -12,6 +12,7 @@ import {
   type WordRange,
 } from "./docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
+import {WordPreview} from "./WordPreview";
 import {WordObjects, Preview} from "./WordObjectPanel";
 import {WordHistory, WordRewrite} from "./WordHistory";
 import type {ObjectAction} from "./wordObjects";
@@ -53,6 +54,8 @@ export function WordEditor({
   scope,
 }: Props) {
   const [paper, setPaper] = useState(false);
+  const [proof, setProof] = useState<File>();
+  const [oversize, setOversize] = useState(false);
   const [page, setPage] = useState(0);
   const {t} = usePreferences();
   const [doc, setDoc] = useState<ReturnType<typeof openDocx>>();
@@ -435,269 +438,306 @@ export function WordEditor({
   }
   return (
     <section className="ws-local">
-      {recovery && position === 0 && (
-        <div className="ws-row">
-          <span>{t("发现本次登录期间保留的修改稿。")}</span>
-          <Button
-            disabled={dirty || busy}
-            onClick={async () => {
-              try {
-                structural(new Uint8Array(await recovery.arrayBuffer()));
-              } catch {
-                setError(true);
-              }
-            }}
-          >
-            {t("恢复修改稿")}
-          </Button>
-          <Button disabled={busy} onClick={forget}>
-            {t("忽略草稿")}
-          </Button>
-        </div>
-      )}
-      <div className="ws-row">
-        <strong>{base ? t("已更新文档副本") : t("已修改 {0} 段", edits.size)}</strong>
-        <div className="ws-actions">
-          <Button disabled={busy || dirty || !position} onClick={() => move(history, position - 1)}>
-            {t("撤销")}
-          </Button>
-          <Button
-            disabled={busy || dirty || position === history.length - 1}
-            onClick={() => move(history, position + 1)}
-          >
-            {t("重做")}
-          </Button>
-          <Button
-            disabled={busy || dirty}
-            type="primary"
-            onClick={async () => {
-              try {
-                if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null)
-                  setSaved(history[position]);
-                setError(false);
-              } catch {
-                setError(true);
-              }
-            }}
-          >
-            {t("另存副本")}
-          </Button>
-        </div>
-      </div>
-      <WordObjects key={generation} objects={doc.objects} busy={busy || dirty} apply={structural} />
-      <WordHistory
-        key={JSON.stringify([scope, generation])}
-        scope={scope}
-        busy={busy || dirty}
-        pack={() => doc.pack(edits)}
-        restore={structural}
-      />
-      <small>
-        {unsaved
-          ? t("修改仅保存在当前页面。离开前请另存副本。")
-          : t("按 Enter 分段。每次应用后可撤销，另存时写入原生 Word 段落。")}
-      </small>
-      <div className="ws-actions">
-        {(
-          [
-            ["all", t("全部")],
-            ["body", t("正文")],
-            ["cells", t("表格")],
-            ["changed", t("仅看修改")],
-          ] as const
-        ).map(([key, text]) => (
-          <Button
-            key={key}
-            size="small"
-            disabled={dirty}
-            aria-pressed={filter === key}
-            type={filter === key ? "primary" : "default"}
-            onClick={() => {
-              setFilter(key);
-              setPage(0);
-              setLimit(50);
-              setQuery("");
-              const first = doc.displayRows.find(
-                (r) =>
-                  r.editable &&
-                  (key === "all" ||
-                    (key === "body" && !r.cell) ||
-                    (key === "cells" && r.cell) ||
-                    (key === "changed" && edits.has(r.index))),
-              );
-              setActive(first?.index ?? -1);
-              setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
-              resetFormatting();
-            }}
-          >
-            {text}
-          </Button>
-        ))}
-      </div>
-      {error && <p role="alert">{t("保存失败，请重试。")}</p>}
       <div className="ws-actions">
         <Button
-          aria-pressed={paper}
+          type="primary"
+          disabled={busy || invalid}
           onClick={() => {
-            setPaper(!paper);
-            setPage(0);
+            if (proof) {
+              setProof(undefined);
+              return;
+            }
+            try {
+              const changes = new Map(edits);
+              if (dirty && row) changes.set(active, {text: draft, format, ranges});
+              const copy = doc.save(changes, filename);
+              setOversize(copy.size > 16 * 1024 * 1024);
+              if (copy.size <= 16 * 1024 * 1024) setProof(copy);
+            } catch {
+              setError(true);
+            }
           }}
         >
-          {paper ? t("返回段落列表") : t("模拟纸张编辑")}
+          {proof ? t("返回文档编辑") : t("按实际排版预览")}
         </Button>
-        {paper && (
-          <>
-            <Button disabled={!current || dirty || busy} onClick={() => turnPage(current - 1)}>
-              {t("上一页")}
-            </Button>
-            <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
-            <Button
-              disabled={current >= pages.length - 1 || dirty || busy}
-              onClick={() => turnPage(current + 1)}
-            >
-              {t("下一页")}
-            </Button>
-          </>
-        )}
+        <small>
+          {proof
+            ? t("当前副本的 LibreOffice 渲染结果。下载 PDF 将保存此版本。")
+            : t("点击后将当前副本（含未应用的修改）发送至 Prism 服务渲染，限 16 MB。")}
+        </small>
       </div>
-      <div className={paper ? "ws-paragraphs ws-paper" : "ws-paragraphs"}>
-        <aside
-          style={
-            paper
-              ? {
-                  aspectRatio: sheet.width + "/" + sheet.height,
-                  padding: [sheet.top, sheet.right, sheet.bottom, sheet.left].map(margin).join(" "),
-                }
-              : undefined
-          }
-        >
-          <Input
-            aria-label={t("搜索正文")}
-            placeholder={t("搜索正文")}
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(0);
-              setLimit(50);
-            }}
-          />
-          {(paper ? pages[current] : rows.slice(0, limit)).map((r) => {
-            if (followers.has(r.index)) return null;
-            const group = groups.get(r.index);
-            if (!group) return renderRow(r);
-            return (
-              <div
-                key={r.index}
-                style={{
-                  display: "grid",
-                  gridTemplateColumns: group.widths.map((n) => "minmax(0," + n + "fr)").join(" "),
-                  minWidth: 0,
-                }}
-              >
-                {group.cells.map((cell, i) => (
-                  <div
-                    key={i}
-                    style={{border: "1px solid var(--border)", minWidth: 0, overflowWrap: "anywhere"}}
-                  >
-                    {cell.map((p) => renderRow(p, true))}
-                  </div>
-                ))}
-              </div>
-            );
-          })}
-          {!rows.length && t("未找到正文段落")}
-          {!paper && rows.length > limit && (
-            <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>
-          )}
-        </aside>
-        {row && (
-          <div className="ws-edit-body">
-            <strong>{label(row)}</strong>
-            {selection && (
-              <div className="ws-row">
-                <small>{t("已选中「{0}」", draft.slice(selection.start, selection.end).slice(0, 40))}</small>
-                <Button size="small" onClick={() => setSelection(undefined)}>
-                  {t("切换到整段")}
-                </Button>
-              </div>
-            )}
-            <WordFormatBar
-              selection={!!selection}
-              hasRanges={!!ranges.length}
-              format={selection ? {...selectedStyle, align: format.align} : format}
-              disabled={busy}
-              onChange={updateFormat}
-            />
-            {!inline && textEditor}
-            {invalid && (
-              <small role="alert">
-                {draft.length > 50000
-                  ? t("单次编辑最多 50000 个字符。")
-                  : t("请去掉制表符，每次最多新增 1000 段。")}
-              </small>
-            )}
-            {expert && (
-              <WordRewrite
-                key={JSON.stringify([generation, active, draft, selection])}
-                expert={expert}
-                busy={busy}
-                text={selection ? draft.slice(selection.start, selection.end) : draft}
-                apply={(value) => {
-                  const next = selection
-                    ? draft.slice(0, selection.start) + value + draft.slice(selection.end)
-                    : value;
-                  setPendingRanges(shiftRanges(ranges, draft, next));
-                  setSelection(undefined);
-                  setDraft(next);
-                }}
-              />
-            )}
-            {(!!ranges.length || !!doc.spans[active]?.length) && (
-              <div className="ws-diff">
-                <small>{t("局部格式预览")}</small>
-                <p
-                  style={{
-                    ...previewStyle({align: doc.styles[active]?.align, ...format}),
-                    whiteSpace: "pre-wrap",
-                  }}
-                >
-                  {paperText(row)}
-                </p>
-              </div>
-            )}
-            {(dirty || comparing) && (
-              <div className="ws-diff" style={{whiteSpace: "pre-wrap"}}>
-                <small>{t("原文")}</small>
-                <p style={comparing ? undefined : previewStyle(appliedFormat)}>
-                  {diff.prefix}
-                  <del>{diff.removed}</del>
-                  {diff.suffix}
-                </p>
-                <small>{t("修改后")}</small>
-                <p style={previewStyle(format)}>
-                  {diff.prefix}
-                  <ins>{diff.added}</ins>
-                  {diff.suffix}
-                </p>
-              </div>
-            )}
-            <div className="ws-actions">
+      {oversize && <small role="alert">{t("副本超过 16 MB，无法在线渲染。")}</small>}
+      {proof ? (
+        <WordPreview studio draft={proof} filename={proof.name} />
+      ) : (
+        <>
+          {recovery && position === 0 && (
+            <div className="ws-row">
+              <span>{t("发现本次登录期间保留的修改稿。")}</span>
               <Button
-                disabled={busy || !dirty}
-                onClick={() => {
-                  setDraft(original);
-                  resetFormatting();
+                disabled={dirty || busy}
+                onClick={async () => {
+                  try {
+                    structural(new Uint8Array(await recovery.arrayBuffer()));
+                  } catch {
+                    setError(true);
+                  }
                 }}
               >
-                {t("放弃修改")}
+                {t("恢复修改稿")}
               </Button>
-              <Button type="primary" disabled={busy || !dirty || invalid} onClick={apply}>
-                {t("应用到副本")}
+              <Button disabled={busy} onClick={forget}>
+                {t("忽略草稿")}
+              </Button>
+            </div>
+          )}
+          <div className="ws-row">
+            <strong>{base ? t("已更新文档副本") : t("已修改 {0} 段", edits.size)}</strong>
+            <div className="ws-actions">
+              <Button disabled={busy || dirty || !position} onClick={() => move(history, position - 1)}>
+                {t("撤销")}
+              </Button>
+              <Button
+                disabled={busy || dirty || position === history.length - 1}
+                onClick={() => move(history, position + 1)}
+              >
+                {t("重做")}
+              </Button>
+              <Button
+                disabled={busy || dirty}
+                type="primary"
+                onClick={async () => {
+                  try {
+                    if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null)
+                      setSaved(history[position]);
+                    setError(false);
+                  } catch {
+                    setError(true);
+                  }
+                }}
+              >
+                {t("另存副本")}
               </Button>
             </div>
           </div>
-        )}
-      </div>
+          <WordObjects key={generation} objects={doc.objects} busy={busy || dirty} apply={structural} />
+          <WordHistory
+            key={JSON.stringify([scope, generation])}
+            scope={scope}
+            busy={busy || dirty}
+            pack={() => doc.pack(edits)}
+            restore={structural}
+          />
+          <small>
+            {unsaved
+              ? t("修改仅保存在当前页面。离开前请另存副本。")
+              : t("按 Enter 分段。每次应用后可撤销，另存时写入原生 Word 段落。")}
+          </small>
+          <div className="ws-actions">
+            {(
+              [
+                ["all", t("全部")],
+                ["body", t("正文")],
+                ["cells", t("表格")],
+                ["changed", t("仅看修改")],
+              ] as const
+            ).map(([key, text]) => (
+              <Button
+                key={key}
+                size="small"
+                disabled={dirty}
+                aria-pressed={filter === key}
+                type={filter === key ? "primary" : "default"}
+                onClick={() => {
+                  setFilter(key);
+                  setPage(0);
+                  setLimit(50);
+                  setQuery("");
+                  const first = doc.displayRows.find(
+                    (r) =>
+                      r.editable &&
+                      (key === "all" ||
+                        (key === "body" && !r.cell) ||
+                        (key === "cells" && r.cell) ||
+                        (key === "changed" && edits.has(r.index))),
+                  );
+                  setActive(first?.index ?? -1);
+                  setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
+                  resetFormatting();
+                }}
+              >
+                {text}
+              </Button>
+            ))}
+          </div>
+          {error && <p role="alert">{t("保存失败，请重试。")}</p>}
+          <div className="ws-actions">
+            <Button
+              aria-pressed={paper}
+              onClick={() => {
+                setPaper(!paper);
+                setPage(0);
+              }}
+            >
+              {paper ? t("返回段落列表") : t("模拟纸张编辑")}
+            </Button>
+            {paper && (
+              <>
+                <Button disabled={!current || dirty || busy} onClick={() => turnPage(current - 1)}>
+                  {t("上一页")}
+                </Button>
+                <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
+                <Button
+                  disabled={current >= pages.length - 1 || dirty || busy}
+                  onClick={() => turnPage(current + 1)}
+                >
+                  {t("下一页")}
+                </Button>
+              </>
+            )}
+          </div>
+          <div className={paper ? "ws-paragraphs ws-paper" : "ws-paragraphs"}>
+            <aside
+              style={
+                paper
+                  ? {
+                      aspectRatio: sheet.width + "/" + sheet.height,
+                      padding: [sheet.top, sheet.right, sheet.bottom, sheet.left].map(margin).join(" "),
+                    }
+                  : undefined
+              }
+            >
+              <Input
+                aria-label={t("搜索正文")}
+                placeholder={t("搜索正文")}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(0);
+                  setLimit(50);
+                }}
+              />
+              {(paper ? pages[current] : rows.slice(0, limit)).map((r) => {
+                if (followers.has(r.index)) return null;
+                const group = groups.get(r.index);
+                if (!group) return renderRow(r);
+                return (
+                  <div
+                    key={r.index}
+                    style={{
+                      display: "grid",
+                      gridTemplateColumns: group.widths.map((n) => "minmax(0," + n + "fr)").join(" "),
+                      minWidth: 0,
+                    }}
+                  >
+                    {group.cells.map((cell, i) => (
+                      <div
+                        key={i}
+                        style={{border: "1px solid var(--border)", minWidth: 0, overflowWrap: "anywhere"}}
+                      >
+                        {cell.map((p) => renderRow(p, true))}
+                      </div>
+                    ))}
+                  </div>
+                );
+              })}
+              {!rows.length && t("未找到正文段落")}
+              {!paper && rows.length > limit && (
+                <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>
+              )}
+            </aside>
+            {row && (
+              <div className="ws-edit-body">
+                <strong>{label(row)}</strong>
+                {selection && (
+                  <div className="ws-row">
+                    <small>
+                      {t("已选中「{0}」", draft.slice(selection.start, selection.end).slice(0, 40))}
+                    </small>
+                    <Button size="small" onClick={() => setSelection(undefined)}>
+                      {t("切换到整段")}
+                    </Button>
+                  </div>
+                )}
+                <WordFormatBar
+                  selection={!!selection}
+                  hasRanges={!!ranges.length}
+                  format={selection ? {...selectedStyle, align: format.align} : format}
+                  disabled={busy}
+                  onChange={updateFormat}
+                />
+                {!inline && textEditor}
+                {invalid && (
+                  <small role="alert">
+                    {draft.length > 50000
+                      ? t("单次编辑最多 50000 个字符。")
+                      : t("请去掉制表符，每次最多新增 1000 段。")}
+                  </small>
+                )}
+                {expert && (
+                  <WordRewrite
+                    key={JSON.stringify([generation, active, draft, selection])}
+                    expert={expert}
+                    busy={busy}
+                    text={selection ? draft.slice(selection.start, selection.end) : draft}
+                    apply={(value) => {
+                      const next = selection
+                        ? draft.slice(0, selection.start) + value + draft.slice(selection.end)
+                        : value;
+                      setPendingRanges(shiftRanges(ranges, draft, next));
+                      setSelection(undefined);
+                      setDraft(next);
+                    }}
+                  />
+                )}
+                {(!!ranges.length || !!doc.spans[active]?.length) && (
+                  <div className="ws-diff">
+                    <small>{t("局部格式预览")}</small>
+                    <p
+                      style={{
+                        ...previewStyle({align: doc.styles[active]?.align, ...format}),
+                        whiteSpace: "pre-wrap",
+                      }}
+                    >
+                      {paperText(row)}
+                    </p>
+                  </div>
+                )}
+                {(dirty || comparing) && (
+                  <div className="ws-diff" style={{whiteSpace: "pre-wrap"}}>
+                    <small>{t("原文")}</small>
+                    <p style={comparing ? undefined : previewStyle(appliedFormat)}>
+                      {diff.prefix}
+                      <del>{diff.removed}</del>
+                      {diff.suffix}
+                    </p>
+                    <small>{t("修改后")}</small>
+                    <p style={previewStyle(format)}>
+                      {diff.prefix}
+                      <ins>{diff.added}</ins>
+                      {diff.suffix}
+                    </p>
+                  </div>
+                )}
+                <div className="ws-actions">
+                  <Button
+                    disabled={busy || !dirty}
+                    onClick={() => {
+                      setDraft(original);
+                      resetFormatting();
+                    }}
+                  >
+                    {t("放弃修改")}
+                  </Button>
+                  <Button type="primary" disabled={busy || !dirty || invalid} onClick={apply}>
+                    {t("应用到副本")}
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </section>
   );
 }
