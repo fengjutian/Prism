@@ -44,7 +44,7 @@ import {blankWord} from "../../../features/artifact-center/word/document/docxEdi
 import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {fileSize} from "../../../shared/format";
+import {RecentFilesTable} from "../RecentFilesTable";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
@@ -744,17 +744,11 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           />
         )}
         {!fetching && !failed && items.length > 0 && (
-          <div className="ws-documents">
-            {items.map((a) => (
-              <div key={a.id} className="ws-item">
-                <FileText size={19} aria-hidden="true" />
-                <div className="ws-doc-info">
-                  <strong title={artifactFilename(a.path)}>{artifactFilename(a.path)}</strong>
-                  <small>
-                    <time dateTime={a.created_at}>{new Date(a.created_at).toLocaleString()}</time>
-                    <span>{fileSize(a.size_bytes)}</span>
-                  </small>
-                </div>
+          <RecentFilesTable
+            files={items}
+            icon={FileText}
+            actions={(a) => (
+              <>
                 <Button
                   size="small"
                   type="text"
@@ -770,9 +764,9 @@ function Studio({id, initial}: {id?: string; initial: string}) {
                   aria-label={t("下载 {0}", artifactFilename(a.path))}
                   onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
                 />
-              </div>
-            ))}
-          </div>
+              </>
+            )}
+          />
         )}
         {retry}
         {fetching

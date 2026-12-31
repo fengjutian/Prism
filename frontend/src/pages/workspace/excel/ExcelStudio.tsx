@@ -1,3 +1,4 @@
+import {ExcelAccess} from "./ExcelAccess";
 import {sheetCalculator} from "./sheetCalculation";
 import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
@@ -858,6 +859,7 @@ export default function ExcelStudio() {
       </section>
       <section>
         <h3>{t("Excel 专家")}</h3>
+        {expert?.tool_scope && <ExcelAccess key={expert.id} agent={expert} />}
         {file && (
           <AssistantTools
             selection={selection}

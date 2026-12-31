@@ -366,71 +366,41 @@
   border-bottom: 1px solid var(--border);
 }
 .ws-documents {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-auto-rows: minmax(48px, auto);
-  align-content: start;
   overflow: auto;
   flex: 1 1 0;
   min-height: 0;
+  min-width: 0;
   scrollbar-width: thin;
+  font-variant-numeric: tabular-nums;
 }
-.ws-doc-info small {
+.ws-file-name,
+.ws-file-actions {
   display: flex;
-  gap: 12px;
-}
-@container (min-width: 760px) {
-  .ws-doc-info {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 36%;
-    align-items: center;
-    gap: 16px;
-  }
-  .ws-doc-info small {
-    display: grid;
-    grid-template-columns: 1fr 28%;
-  }
-}
-.ws-recent .ws-item {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  gap: 6px;
   align-items: center;
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border, #ccdada);
-  font-size: 14px;
+  gap: 8px;
 }
-.ws-recent .ws-item > svg {
+.ws-file-name > svg {
+  flex: none;
   box-sizing: content-box;
   padding: 6px;
-  margin-inline-end: 6px;
-  border-radius: 9px;
+  border-radius: 8px;
   background: color-mix(in srgb, var(--accent) 9%, var(--surface));
 }
-.ws-doc-info strong {
-  display: block;
+.ws-file-name strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 600;
 }
-.ws-doc-info small {
-  font-variant-numeric: tabular-nums;
-  font-size: 12px;
-}
-.ws-recent .ws-item button:first-of-type {
-  color: var(--accent);
-}
-.ws-recent .ws-item:hover,
-.ws-recent .ws-item:focus-within {
-  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+.ws-file-actions {
+  justify-content: flex-end;
 }
 @container (max-width: 460px) {
   .ws-template-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.ws-item > svg,
+.ws-file-name > svg,
 .ws-write strong svg {
   color: var(--accent);
   vertical-align: middle;
@@ -1051,14 +1021,6 @@
   }
 }
 @container (max-width: 610px) {
-  .ws-recent .ws-item {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    padding-inline: 0;
-    gap: 2px;
-  }
-  .ws-item > svg {
-    display: none;
-  }
   .ws-box {
     padding: 10px;
   }

@@ -1083,18 +1083,8 @@
         "office-documents",
         "chart-authoring"
       ],
-      "tools": [
-        "excel.create",
-        "excel.sheets",
-        "excel.read",
-        "excel.write",
-        "excel.add_sheet",
-        "excel.summary",
-        "excel.pivot",
-        "excel.conditional_format",
-        "office.exec",
-        "send_file_to_user"
-      ]
+      "tool_packages": ["office.excel"],
+      "tools": ["office.exec", "send_file_to_user"]
     },
     "document-writer": {
       "default_expert": true,

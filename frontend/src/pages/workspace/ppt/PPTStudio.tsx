@@ -28,7 +28,7 @@ import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {RunFilePreview} from "../../../features/chat/messages/RunEvidence";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {fileSize} from "../../../shared/format";
+import {RecentFilesTable} from "../RecentFilesTable";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
@@ -817,17 +817,12 @@ function PPTWorkspace() {
           <Spin />
         ) : results.length ? (
           <>
-            <div className="ws-documents">
-              {results.slice((page - 1) * pageSize, page * pageSize).map((file) => (
-                <div key={file.id} className="ws-item">
-                  <Presentation size={19} />
-                  <div className="ws-doc-info">
-                    <strong>{artifactFilename(file.path)}</strong>
-                    <small>
-                      <time dateTime={file.created_at}>{new Date(file.created_at).toLocaleString()}</time>
-                      <span>{fileSize(file.size_bytes)}</span>
-                    </small>
-                  </div>
+            <RecentFilesTable
+              files={results.slice((page - 1) * pageSize, page * pageSize)}
+              icon={Presentation}
+              actionWidth={300}
+              actions={(file) => (
+                <>
                   <Button size="small" type="text" onClick={() => setPreview(file)}>
                     {t("预览")}
                   </Button>
@@ -840,9 +835,9 @@ function PPTWorkspace() {
                   >
                     {t("下载")}
                   </Button>
-                </div>
-              ))}
-            </div>
+                </>
+              )}
+            />
             <small>{warning}</small>
             <Pagination
               current={page}

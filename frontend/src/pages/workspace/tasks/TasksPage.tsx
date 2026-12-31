@@ -26,6 +26,7 @@ import type {Agent} from "../../../types";
 import {taskForAgent} from "./agentTasks";
 import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
 import {wordTaskPrompts} from "../word/wordTaskPrompts";
+import {ExcelAccess} from "../excel/ExcelAccess";
 import {TaskPreflight} from "./TaskPreflight";
 import "./tasks.css";
 
@@ -554,7 +555,8 @@ export function TasksPage() {
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
-        {selectedAgent?.tool_scope && (
+        {selectedAgent?.tool_scope && isExcel && <ExcelAccess key={selectedAgent.id} agent={selectedAgent} />}
+        {selectedAgent?.tool_scope && !isExcel && (
           <TaskPreflight
             key={selectedAgent.id}
             agentId={selectedAgent.id}

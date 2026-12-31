@@ -59,7 +59,13 @@ it("filters recent drawings and prepares an editable Visio request", async () =>
     expect(host.textContent).toContain("a.VSDX");
     expect(host.textContent).not.toContain(".zip");
     const fetchDrawing = vi.spyOn(client, "fetchArtifactBlob").mockRejectedValueOnce(new Error());
-    const openDrawing = host.querySelector<HTMLButtonElement>(".ws-item button");
+    expect(Array.from(host.querySelectorAll("table thead th"), (cell) => cell.textContent)).toEqual([
+      "???",
+      "????",
+      "??",
+      "??",
+    ]);
+    const openDrawing = host.querySelector<HTMLButtonElement>("table tbody button");
     expect(openDrawing?.textContent).toContain("打开");
     await act(async () => openDrawing?.click());
     expect(fetchDrawing).toHaveBeenCalledWith("1");

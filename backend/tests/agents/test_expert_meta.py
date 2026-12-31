@@ -18,6 +18,7 @@ from sqlalchemy import select
 from app.db.session import SessionLocal
 from app.models.entities import Agent, Skill
 from app.services.agents.catalog import agent_templates, default_agent, expert_meta
+from app.services.agents.catalog.tool_packages import PACKAGES
 from app.services.skills_catalog.builtin_skills import discover_builtin_skills
 
 # ---------------------------------------------------------------------------
@@ -461,3 +462,15 @@ def test_bundled_skills_of_ported_experts_exist():
     builtin = agent_templates.TEMPLATES_ROOT.parent / "builtin_skills"
     for name in meta.skills:
         assert (builtin / name / "SKILL.md").is_file(), f"捆绑技能不存在：{name}"
+
+
+@pytest.mark.parametrize("locale", ["zh", "en"])
+def test_excel_expert_binds_excel_package_without_granting_directory(client, locale):
+    result = client.post("/api/v1/agent-templates/excel-expert/instantiate", json={"locale": locale})
+    assert result.status_code == 201, result.text
+    agent = result.json()["agent"]
+    names = set(agent["tool_names"])
+    assert agent["tool_scope"] == "allowlist"
+    assert names == {*PACKAGES["office.excel"], "office.exec", "send_file_to_user"}
+    assert {"excel.create", "excel.chart", "excel.stack", "excel.lookup", "excel.formula_errors"} <= names
+    assert agent["local_directory_access"] == "deny"
