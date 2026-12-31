@@ -46,6 +46,7 @@ import type {
   Conversation,
   KnowledgeDocumentMetadata,
   Message,
+  Run,
   ToolResultEntry,
 } from "../../types";
 import {QuickTools} from "./tools/QuickTools";
@@ -228,7 +229,7 @@ export function ChatPanel({
   }, [focusMode]);
   const [toolDrawerConversationId, setToolDrawerConversationId] = useState<string | null>(null);
   const [historyToolResults, setHistoryToolResults] = useState<ToolResultEntry[]>([]);
-  const [historyRun, setHistoryRun] = useState<{id: string; conversation: string; reply: string}>();
+  const [historyRun, setHistoryRun] = useState<{id: string; conversation: string; reply: string; run: Run}>();
   const [storedPlan, savePlan] = useState<{cid: string; entry: ToolResultEntry}>();
   const scrollPositions = useRef(new Map<string, number>());
   const [titleEdit, setTitleEdit] = useState<{id: string; value: string} | null>(null);
@@ -461,7 +462,12 @@ export function ChatPanel({
         const latestRun = (await api.runs({conversation_id: conversationId, limit: 1})).items[0];
         if (cancelled) return;
         if (latestRun)
-          setHistoryRun({id: latestRun.id, conversation: conversationId, reply: latestAssistantId});
+          setHistoryRun({
+            id: latestRun.id,
+            conversation: conversationId,
+            reply: latestAssistantId,
+            run: latestRun,
+          });
         if (!latestRun || latestRun.tool_calls <= 0) {
           if (!cancelled) setHistoryToolResults([]);
           return;
@@ -999,7 +1005,15 @@ export function ChatPanel({
               }
             >
               {!busy && !messagesLoading && (
-                <RunHistory key={conversation.id} conversationId={conversation.id} />
+                <RunHistory
+                  key={conversation.id}
+                  conversationId={conversation.id}
+                  latest={
+                    historyRun?.conversation === conversation.id && historyRun.reply === latestAssistantId
+                      ? historyRun.run
+                      : undefined
+                  }
+                />
               )}
               {slashResults.map((card) => (
                 <SlashResultCard key={card.id} card={card} onRemove={removeSlashResult} />

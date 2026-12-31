@@ -1,5 +1,5 @@
 import {Button} from "@prism/ui";
-import {ChevronDown, ChevronRight, History} from "lucide-react";
+import {ChevronDown, ChevronRight, History, CircleCheck, CircleAlert, CircleStop, Clock} from "lucide-react";
 import {useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -8,6 +8,36 @@ import {Timeline} from "./RunCenter";
 import "./conversation-history.css";
 
 const limit = 10;
+
+function RunSummary({run}: {run: Run}) {
+  const {t} = usePreferences();
+  const elapsed = run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : NaN;
+  const [Icon, label] =
+    run.status === "succeeded"
+      ? ([CircleCheck, t("已完成")] as const)
+      : run.status === "failed"
+        ? ([CircleAlert, t("任务执行失败")] as const)
+        : run.status === "cancelled"
+          ? ([CircleStop, t("已取消")] as const)
+          : ([
+              Clock,
+              run.status === "running"
+                ? t("运行中")
+                : run.status === "waiting_approval"
+                  ? t("等待审批")
+                  : run.status,
+            ] as const);
+  return (
+    <span className="history-run-summary" data-status={run.status}>
+      <strong>
+        <Icon size={14} aria-hidden="true" />
+        {label}
+      </strong>
+      {elapsed >= 0 && <span>{t("执行耗时 {0} 秒", (elapsed / 1000).toFixed(3))}</span>}
+      {run.tool_calls > 0 && <span>{t("{0} 次工具调用", run.tool_calls)}</span>}
+    </span>
+  );
+}
 
 function HistoryPage({conversationId}: {conversationId: string}) {
   const {t} = usePreferences();
@@ -51,17 +81,6 @@ function HistoryPage({conversationId}: {conversationId: string}) {
       {page.items.map((run) => {
         const open = selected === run.id;
         const Icon = open ? ChevronDown : ChevronRight;
-        const elapsed = run.finished_at ? Date.parse(run.finished_at) - Date.parse(run.started_at) : NaN;
-        const status =
-          run.status === "succeeded"
-            ? t("已完成")
-            : run.status === "cancelled"
-              ? t("已取消")
-              : run.status === "failed"
-                ? t("任务执行失败")
-                : run.status === "running"
-                  ? t("运行中")
-                  : run.status;
         return (
           <section key={run.id}>
             <Button
@@ -71,10 +90,8 @@ function HistoryPage({conversationId}: {conversationId: string}) {
               icon={<Icon size={14} aria-hidden="true" />}
               onClick={() => select(open ? "" : run.id)}
             >
-              {new Date(run.started_at).toLocaleString()} · {status}
-              {Number.isFinite(elapsed) && (
-                <> · {t("执行耗时 {0} 秒", (Math.max(0, elapsed) / 1000).toFixed(3))}</>
-              )}
+              <time dateTime={run.started_at}>{new Date(run.started_at).toLocaleString()}</time>
+              <RunSummary run={run} />
             </Button>
             {open && (
               <div className="conversation-history-detail">
@@ -91,10 +108,11 @@ function HistoryPage({conversationId}: {conversationId: string}) {
         );
       })}
       {(offset > 0 || page.total > limit) && (
-        <div className="chat-tools-nav">
+        <div className="chat-tools-nav history-pagination">
           <Button size="small" disabled={!offset} onClick={() => setOffset(offset - limit)}>
             {t("上一页")}
           </Button>
+          <small>{t("第 {0} 页，共 {1} 页", offset / limit + 1, Math.ceil(page.total / limit))}</small>
           <Button
             size="small"
             disabled={offset + limit >= page.total}
@@ -108,7 +126,7 @@ function HistoryPage({conversationId}: {conversationId: string}) {
   );
 }
 
-export function ConversationHistory({conversationId}: {conversationId: string}) {
+export function ConversationHistory({conversationId, latest}: {conversationId: string; latest?: Run}) {
   const {t} = usePreferences();
   const [open, toggle] = useState(false);
   return (
@@ -123,6 +141,12 @@ export function ConversationHistory({conversationId}: {conversationId: string}) 
         {t("执行记录")}
         {open ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronRight size={14} aria-hidden="true" />}
       </Button>
+      {!open && latest && <RunSummary run={latest} />}
+      {!open && latest && (latest.status === "failed" || latest.status === "cancelled") && (
+        <div className="history-stop" title={latest.error_message || latest.error_code || undefined}>
+          {t("停止原因：{0}", latest.error_message || latest.error_code || t("未记录停止原因"))}
+        </div>
+      )}
       {open && <HistoryPage conversationId={conversationId} />}
     </section>
   );
