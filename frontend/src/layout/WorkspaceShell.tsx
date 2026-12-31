@@ -199,6 +199,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                         },
                         {key: "office/ppt", label: <span style={{paddingInlineStart: 27}}>{t("PPT")}</span>},
                         {key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>},
+                        {key: "office/excel", label: <span style={{paddingInlineStart: 27}}>{t("Excel")}</span>},
                       ]
                     : []),
                 ]
@@ -208,7 +209,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       .filter((group) => group.children.length > 0),
   ];
   const selectedKeys = [
-    view === "office" && (pathParts[1] === "ppt" || pathParts[1] === "visio")
+    view === "office" && (pathParts[1] === "ppt" || pathParts[1] === "visio" || pathParts[1] === "excel")
       ? `office/${pathParts[1]}`
       : view === "plugin-app"
         ? "plugins"

@@ -75,6 +75,7 @@ const BridgePage = lazy(() =>
 );
 const PPTStudio = lazy(() => import("./pages/workspace/ppt/PPTStudio"));
 const VisioStudio = lazy(() => import("./pages/workspace/visio/VisioStudio"));
+const ExcelStudio = lazy(() => import("./pages/workspace/excel/ExcelStudio"));
 const WordStudio = lazy(() =>
   import("./pages/workspace/word/WordStudio").then((module) => ({default: module.WordStudio})),
 );
@@ -256,6 +257,7 @@ function AppRoutes() {
             <Route path="office" element={<Navigate to="/office/word" replace />} />
             <Route path="office/visio" element={<VisioStudio />} />
             <Route path="office/ppt" element={<PPTStudio />} />
+            <Route path="office/excel/:workbookId?" element={<ExcelStudio />} />
             <Route path="office/word/:documentId?" element={<WordStudio />} />
             <Route path="git" element={<GitPage />} />
             <Route path="repodirs" element={<GitRootsPage />} />

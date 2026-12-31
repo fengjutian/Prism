@@ -20,6 +20,7 @@ import type {TableColumnsType, TagColor} from "@prism/ui";
 import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
 import {WordStudioButton} from "./WordStudioButton";
+import {ExcelStudioButton} from "./ExcelStudioButton";
 import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
@@ -197,6 +198,7 @@ export function ArtifactPanel({
             </Button>
           )}
           {/\.docx$/i.test(item.path) && <WordStudioButton id={item.id} edit />}
+          {/\.xlsx$/i.test(item.path) && <ExcelStudioButton id={item.id} />}
           {previewable(item) && (
             <Button
               size="small"

@@ -18,6 +18,7 @@ import type {RunEvent, ToolResultEntry} from "../../../types";
 import {runDeliverables} from "./runDeliverables";
 import {WordPreview} from "../../artifact-center/WordPreview";
 import {WordStudioButton} from "../../artifact-center/WordStudioButton";
+import {ExcelStudioButton} from "../../artifact-center/ExcelStudioButton";
 import {previewDocument} from "../canvas/CanvasEdit";
 import {PPTPreviewLoading} from "./PPTPreviewLoading";
 
@@ -339,6 +340,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
               {filename}
             </span>
             {extension === "docx" && <WordStudioButton id={id} compact />}
+            {extension === "xlsx" && <ExcelStudioButton id={id} compact />}
             {["svg", "pdf", "png", "pptx", "docx", "md", "markdown", "htm", "html"].includes(extension) && (
               <Button
                 type="text"

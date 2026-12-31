@@ -126,6 +126,7 @@ export function viewPath(id: string): string {
 }
 
 export function titleFor(pathname: string): string {
+  if (/^\/office\/excel(?:\/|$)/.test(pathname)) return "Excel 工作台";
   if (/^\/office\/visio\/?$/.test(pathname)) return "Visio 工作台";
   if (/^\/office\/ppt\/?$/.test(pathname)) return "PPT 工作台";
   const id = pathname.split("/")[1] ?? "chat";
