@@ -1,3 +1,7 @@
+import {useAuth} from "../../../stores/auth";
+import {getApiBase} from "../../../client/config";
+import {queryLocal, readPdf} from "./gridImport";
+import {draftStore} from "./gridDraft";
 import {combineBooks} from "./gridBatch";
 import {useState, useEffect, useRef, lazy, Suspense} from "react";
 import {Button, Select, Input, Textarea, FilePicker} from "@prism/ui";
@@ -32,6 +36,10 @@ export default function GridStudio({
   const {t, language} = usePreferences();
   const host = useRef<HTMLDivElement>(null);
   const engine = useRef<Engine | null>(null);
+  const userId = useAuth((s) => s.me?.key_id);
+  const [sql, setSql] = useState("SELECT name FROM sqlite_master WHERE type = 'table'");
+  const [auto, setAuto] = useState(false);
+  const draftKey = JSON.stringify([getApiBase(), userId, source?.name ?? null]);
   const [history, save] = useState<Snapshot[]>([]);
   const [restore, setRestore] = useState<Snapshot>();
   const [initial] = useState({language, t});
@@ -108,6 +116,13 @@ export default function GridStudio({
       engine.current = null;
     };
   }, [source, restore, initial]);
+  useEffect(() => {
+    if (auto && history[0] && userId)
+      void draftStore(draftKey, history[0].data).catch(() => {
+        setAuto(false);
+        notify(t("草稿保存失败"));
+      });
+  }, [auto, history, draftKey, userId, t]);
   function current() {
     const book = engine.current?.book;
     if (!book) throw Error();
@@ -337,6 +352,68 @@ export default function GridStudio({
             >
               {t("合并同表头工作簿（首表，最多 20 份）")}
             </FilePicker>
+            <FilePicker
+              disabled={working}
+              accept=".pdf"
+              onFiles={(files) =>
+                void run(async () => {
+                  reset();
+                  show(await readPdf(files[0]));
+                })
+              }
+            >
+              {t("本地提取 PDF 文本（请核对列）")}
+            </FilePicker>
+            <Textarea value={sql} onChange={(e) => setSql(e.target.value)} rows={3} />
+            <FilePicker
+              disabled={working}
+              accept=".sqlite,.db,.sqlite3"
+              onFiles={(files) =>
+                void run(async () => {
+                  reset();
+                  show(await queryLocal(files[0], sql));
+                })
+              }
+            >
+              {t("选择 SQLite 文件并只读查询")}
+            </FilePicker>
+            {userId && (
+              <div className="xs-actions">
+                <Button
+                  disabled={working}
+                  onClick={() =>
+                    void run(async () => {
+                      if (auto) {
+                        setAuto(false);
+                        await draftStore(draftKey, null);
+                      } else {
+                        await draftStore(draftKey, current().save());
+                        setAuto(true);
+                      }
+                    })
+                  }
+                >
+                  {auto ? t("关闭自动保存并删除草稿") : t("开启本机自动保存（覆盖同名草稿）")}
+                </Button>
+                <Button
+                  disabled={working || auto}
+                  onClick={() =>
+                    void run(async () => {
+                      const data = await draftStore(draftKey);
+                      if (!data) {
+                        notify(t("未找到同名草稿"));
+                        return;
+                      }
+                      reset();
+                      setReady(false);
+                      setRestore({data, id: performance.now(), time: new Date().toLocaleTimeString()});
+                    })
+                  }
+                >
+                  {t("恢复同名草稿")}
+                </Button>
+              </div>
+            )}
             <strong>{t("会话快照（最多 4 份）")}</strong>
             <div className="xs-actions">
               {history.map((item) => (

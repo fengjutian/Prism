@@ -1,4 +1,11 @@
 export const english = new Map<string, string>([
+["本地提取 PDF 文本（请核对列）", "Extract PDF text locally (check columns)"],
+["选择 SQLite 文件并只读查询", "Select SQLite file and run read-only query"],
+["关闭自动保存并删除草稿", "Disable autosave and delete draft"],
+["开启本机自动保存（覆盖同名草稿）", "Enable local autosave (replace matching draft)"],
+["未找到同名草稿", "No matching draft found"],
+["恢复同名草稿", "Restore matching draft"],
+["草稿保存失败", "Could not save draft"],
   ["合并同表头工作簿（首表，最多 20 份）", "Combine matching workbooks (first sheet, up to 20)"],
   ["字段", "Field"],
   ["空值", "Blank"],

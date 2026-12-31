@@ -38,6 +38,7 @@
     "@tanstack/react-table": "9.3.1",
     "@tanstack/react-virtual": "3.15.0",
     "@tauri-apps/api": "2.12.5",
+    "@types/sql.js": "1.4.9",
     "@univerjs/preset-sheets-conditional-formatting": "1.7.0",
     "@univerjs/preset-sheets-core": "1.7.0",
     "@univerjs/preset-sheets-data-validation": "1.7.0",
@@ -64,6 +65,7 @@
     "react-router-dom": "7.18.7",
     "rxjs": "7.8.2",
     "saxes": "6.0.0",
+    "sql.js": "1.13.0",
     "zustand": "5.1.0"
   },
   "devDependencies": {
