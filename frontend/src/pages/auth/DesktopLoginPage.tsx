@@ -3,7 +3,6 @@ import type {FormEvent} from "react";
 import {Navigate, useNavigate} from "react-router-dom";
 import {ArrowRight, Database, LogIn, Server, ShieldCheck, Sparkles, Workflow} from "lucide-react";
 import {Alert, Button, FormItem, Input} from "@prism/ui";
-import {PreferenceControls} from "../../preferences/controls/PreferenceControls";
 import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";
 import {api} from "../../api";
@@ -171,9 +170,6 @@ export function DesktopLoginPage() {
       </section>
 
       <section className="login-panel">
-        <div className="login-panel-tools">
-          <PreferenceControls />
-        </div>
         <div className="login-card-wrap">
           <div className="login-card">
             <header className="login-card-head">

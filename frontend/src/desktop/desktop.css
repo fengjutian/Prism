@@ -1003,13 +1003,6 @@ body {
   background: radial-gradient(circle at 100% 0%, var(--accent-soft), transparent 38%), var(--subtle);
 }
 
-.login-panel-tools {
-  display: flex;
-  justify-content: flex-end;
-  flex: none;
-  margin-bottom: 12px;
-}
-
 .login-card-wrap {
   width: min(420px, 100%);
   margin: auto;
