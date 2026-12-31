@@ -28,7 +28,7 @@ import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {RunFilePreview} from "../../../features/chat/messages/RunEvidence";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {RecentFilesTable} from "../RecentFilesTable";
+import {RecentFilesEmpty, RecentFilesTable} from "../RecentFilesTable";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
@@ -848,14 +848,13 @@ function PPTWorkspace() {
               }}
             />
           </>
-        ) : query.trim() ? (
-          t("未找到匹配的文档")
         ) : (
-          <div className="ppt-start">
-            <h3>{t("从模板开始")}</h3>
-            {gallery}
-            <small>{t("暂无 PPTX 文件，可新建演示文稿或导入本地文件。")}</small>
-          </div>
+          <RecentFilesEmpty
+            icon={Presentation}
+            query={query}
+            empty={t("暂无演示文稿")}
+            noMatch={t("未找到匹配的演示文稿")}
+          />
         )}
       </section>
       {mode && (

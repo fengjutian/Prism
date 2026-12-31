@@ -3,9 +3,9 @@ import {sheetCalculator} from "./sheetCalculation";
 import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
-import {Button, Empty, FilePicker, Textarea, Modal, Input, Pagination, UnstyledButton} from "@prism/ui";
-import {Download, FilePlus2, FileSpreadsheet, LayoutTemplate, SearchX, Send} from "lucide-react";
-import {RecentFilesTable} from "../RecentFilesTable";
+import {Button, FilePicker, Textarea, Modal, Input, Pagination, UnstyledButton} from "@prism/ui";
+import {Download, FilePlus2, FileSpreadsheet, LayoutTemplate, Send} from "lucide-react";
+import {RecentFilesEmpty, RecentFilesTable} from "../RecentFilesTable";
 import "../word/wordStudio.css";
 import {useState, useEffect, useRef, useMemo, memo, useCallback} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
@@ -832,18 +832,12 @@ export default function ExcelStudio() {
               {t("加载工作簿列表失败")} <Button onClick={() => setStatus("loading")}>{t("重试")}</Button>
             </div>
           ) : !matches.length ? (
-            <div className="xs-workbooks-empty" role="status">
-              <Empty
-                image={
-                  query.trim() ? (
-                    <SearchX size={42} strokeWidth={1.4} />
-                  ) : (
-                    <FileSpreadsheet size={42} strokeWidth={1.4} />
-                  )
-                }
-                description={query.trim() ? t("未找到匹配的工作簿") : t("暂无工作簿")}
-              />
-            </div>
+            <RecentFilesEmpty
+              icon={FileSpreadsheet}
+              query={query}
+              empty={t("暂无工作簿")}
+              noMatch={t("未找到匹配的工作簿")}
+            />
           ) : (
             <>
               <RecentFilesTable

@@ -6,7 +6,7 @@ import {useNavigate} from "react-router-dom";
 import {api, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {RecentFilesTable} from "../RecentFilesTable";
+import {RecentFilesEmpty, RecentFilesTable} from "../RecentFilesTable";
 import {useChat} from "../../../stores/chat";
 import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
@@ -120,11 +120,12 @@ export default function VisioStudio() {
             <Button onClick={() => setStatus("loading")}>{t("重试")}</Button>
           </div>
         ) : !items.length ? (
-          query.trim() ? (
-            t("未找到匹配的图纸")
-          ) : (
-            t("暂无 Visio 图纸")
-          )
+          <RecentFilesEmpty
+            icon={Workflow}
+            query={query}
+            empty={t("暂无 Visio 图纸")}
+            noMatch={t("未找到匹配的图纸")}
+          />
         ) : (
           <>
             <RecentFilesTable

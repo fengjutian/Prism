@@ -5,11 +5,6 @@
   font-size: clamp(13px, 2.1cqi, 26px);
   line-height: 1.5;
 }
-.ppt-start {
-  display: grid;
-  gap: 18px;
-  padding: 18px 0;
-}
 .ppt-gallery {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));

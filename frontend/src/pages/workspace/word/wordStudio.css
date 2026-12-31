@@ -365,6 +365,11 @@
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
 }
+.ws-files-empty {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+}
 .ws-documents {
   overflow: auto;
   flex: 1 1 0;

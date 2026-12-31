@@ -1,10 +1,30 @@
-import {Table} from "@prism/ui";
+import {Empty, Table} from "@prism/ui";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import type {LucideIcon} from "lucide-react";
+import {type LucideIcon, SearchX} from "lucide-react";
 import type {ReactNode} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import {fileSize} from "../../shared/format";
 import type {Artifact} from "../../types";
+
+export function RecentFilesEmpty({
+  icon,
+  query,
+  empty,
+  noMatch,
+}: {
+  icon: LucideIcon;
+  query: string;
+  empty: string;
+  noMatch: string;
+}) {
+  const searching = Boolean(query.trim());
+  const Icon = searching ? SearchX : icon;
+  return (
+    <div className="ws-files-empty" role="status">
+      <Empty image={<Icon size={42} strokeWidth={1.4} />} description={searching ? noMatch : empty} />
+    </div>
+  );
+}
 
 type Props = {
   files: Artifact[];

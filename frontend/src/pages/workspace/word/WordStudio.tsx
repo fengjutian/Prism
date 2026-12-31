@@ -44,7 +44,7 @@ import {blankWord} from "../../../features/artifact-center/word/document/docxEdi
 import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";
-import {RecentFilesTable} from "../RecentFilesTable";
+import {RecentFilesEmpty, RecentFilesTable} from "../RecentFilesTable";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
@@ -772,8 +772,14 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         {fetching
           ? t("加载中…")
           : !failed &&
-            !items.length &&
-            (cursor.filename ? t("未找到匹配的文档") : t("最近产物中暂未找到 Word 文档。"))}
+            !items.length && (
+              <RecentFilesEmpty
+                icon={FileText}
+                query={cursor.filename}
+                empty={t("暂无 Word 文档")}
+                noMatch={t("未找到匹配的文档")}
+              />
+            )}
         {total > 0 && !fetching && !failed && (
           <Pagination
             current={cursor.offset / cursor.limit + 1}
