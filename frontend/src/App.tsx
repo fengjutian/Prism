@@ -73,6 +73,7 @@ const CrawlerPage = lazy(() =>
 const BridgePage = lazy(() =>
   import("./pages/administration/BridgePage").then((module) => ({default: module.BridgePage})),
 );
+const PPTStudio = lazy(() => import("./pages/workspace/PPTStudio"));
 const WordStudio = lazy(() =>
   import("./pages/workspace/WordStudio").then((module) => ({default: module.WordStudio})),
 );
@@ -252,6 +253,7 @@ function AppRoutes() {
             <Route path="artifacts" element={<ArtifactsPage />} />
             <Route path="plugins" element={<ToolsPage pluginsOnly />} />
             <Route path="office" element={<Navigate to="/office/word" replace />} />
+            <Route path="office/ppt" element={<PPTStudio />} />
             <Route path="office/word/:documentId?" element={<WordStudio />} />
             <Route path="git" element={<GitPage />} />
             <Route path="repodirs" element={<GitRootsPage />} />

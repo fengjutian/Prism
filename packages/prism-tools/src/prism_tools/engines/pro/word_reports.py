@@ -62,6 +62,7 @@ def _create(args):
     section = doc.sections[0]
     section.page_width, section.page_height = Mm(210), Mm(297)
     word_quality.apply_theme(doc, {"theme": theme, "family": font, "points": size, "margin": 25})
+    word_blocks.prepare_generated_styles(doc)
     title = doc.add_heading(args["title"], level=0)
     word_front.report_cover(doc, title, args["report_type"])
     marker = doc.styles.add_style(_PENDING_STYLE, WD_STYLE_TYPE.PARAGRAPH)

@@ -192,7 +192,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                     ),
                   },
                   ...(officeOpen
-                    ? [{key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>}]
+                    ? [
+                        {key: "office/ppt", label: <span style={{paddingInlineStart: 27}}>{t("PPT")}</span>},
+                        {key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>},
+                      ]
                     : []),
                 ]
               : [{key: item.id, icon: item.icon, label: t(item.label)}],
@@ -200,7 +203,9 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       }))
       .filter((group) => group.children.length > 0),
   ];
-  const selectedKeys = [view === "plugin-app" ? "plugins" : view];
+  const selectedKeys = [
+    view === "office" && pathParts[1] === "ppt" ? "office/ppt" : view === "plugin-app" ? "plugins" : view,
+  ];
 
   const closeMobile = () => setDrawerOpen(false);
   // 评测 Agent 不再单独折叠，和普通 Agent 一起出现在右侧「所有智能体」抽屉里。

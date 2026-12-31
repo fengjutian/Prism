@@ -16,6 +16,39 @@ _INLINE = re.compile(r"(`[^`\n]+`|\*\*[^*\n]+\*\*|(?<!\*)\*[^*\s][^*\n]*\*(?!\*)
 _BLOCK = re.compile(r"(#{1,6}|[-*+]|[0-9]{1,9}[.)]|>)[ \t]+(\S.*)")
 _NUMBER = re.compile(r"[+-]?[¥￥$€]?[\d,]+(?:\.\d+)?%?")
 _ALIGN = {"left": WD_ALIGN_PARAGRAPH.LEFT, "right": WD_ALIGN_PARAGRAPH.RIGHT, "center": WD_ALIGN_PARAGRAPH.CENTER}
+_CELL_STYLE = "Prism Table Text"
+
+
+def prepare_generated_styles(doc):
+    """Install defaults only on new documents; the named style survives chapter saves."""
+    normal = doc.styles["Normal"]
+    accent = doc.styles["Heading 1"].font.color.rgb
+    cell = doc.styles.add_style(_CELL_STYLE, WD_STYLE_TYPE.PARAGRAPH)
+    cell.base_style = normal
+    cell.font.size = Pt(10)
+    cell.paragraph_format.line_spacing = 1.12
+    cell.paragraph_format.widow_control = False
+    for name in ("Normal", "Body Text", "List Bullet", "List Number"):
+        fmt = doc.styles[name].paragraph_format
+        is_list = name.startswith("List")
+        fmt.line_spacing = 1.18 if is_list else 1.28
+        fmt.space_after = Pt(3 if is_list else 6)
+        fmt.widow_control = True
+    for name, gap in (("Title", 0), ("Heading 1", 14), ("Heading 2", 10), ("Heading 3", 8)):
+        style = doc.styles[name]
+        fmt = style.paragraph_format
+        fmt.keep_together = fmt.keep_with_next = True
+        fmt.space_before = Pt(gap)
+        fmt.space_after = Pt(12 if name == "Title" else 5)
+        if name == "Title":
+            style.font.bold = True
+            style.font.color.rgb = accent
+            style.font.size = Pt(24)
+            fonts = style.element.get_or_add_rPr().get_or_add_rFonts()
+            fonts.attrib.pop(qn("w:eastAsiaTheme"), None)
+            fonts.set(qn("w:eastAsia"), "Microsoft YaHei")
+            for border in style.element.get_or_add_pPr().findall(qn("w:pBdr")):
+                style.element.pPr.remove(border)
 
 
 def _runs(p, text, *, header=False):
@@ -86,16 +119,32 @@ def add_table(doc, rows, align=None, *, header=True):
         margin if margin is not None else Mm(25) for margin in (section.left_margin, section.right_margin)
     )
     weights = []
+    units = []
     for j in range(count):
         longest = max(sum(2 if east_asian_width(c) in "WF" else 1 for c in row[j][:60]) for row in values)
+        units.append(longest)
         weights.append(sqrt(min(48, max(5, longest))))
     total = sum(weights)
+    generated = _CELL_STYLE in doc.styles
+    accent = doc.styles["Heading 1"].font.color.rgb if generated and "Heading 1" in doc.styles else None
+    header_fill = str(accent) if accent is not None else "214765"
+    widths = [round(width * weight / total) for weight in weights]
+    if generated and count > 1:
+        # Avoid a lone wrapped character in short labels and dates. Reserve room
+        # for prose first, and retain weighted widths when the grid is crowded.
+        minimum = [Pt(12 + 5.2 * min(16, max(6, n))) for n in units]
+        spare = width - sum(minimum)
+        if spare >= 0:
+            extra = [max(0, n - 16) for n in units]
+            shares = extra if any(extra) else weights
+            scale = spare / sum(shares)
+            widths = [round(base + share * scale) for base, share in zip(minimum, shares, strict=True)]
     table = doc.add_table(rows=len(rows), cols=count)
     table.autofit = False
     if "Table Grid" in doc.styles:
         table.style = "Table Grid"
-    for col, weight in zip(table.columns, weights, strict=True):
-        col.width = round(width * weight / total)
+    for col, size in zip(table.columns, widths, strict=True):
+        col.width = size
     borders = OxmlElement("w:tblBorders")
     for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
         edge = OxmlElement("w:" + side)
@@ -114,10 +163,12 @@ def add_table(doc, rows, align=None, *, header=True):
             value = values[i][j]
             cell.width = table.columns[j].width
             shade = OxmlElement("w:shd")
-            shade.set(qn("w:fill"), "214765" if top else "F1F6FA" if i % 2 == 0 else "FFFFFF")
+            shade.set(qn("w:fill"), header_fill if top else "F1F6FA" if i % 2 == 0 else "FFFFFF")
             cell._tc.get_or_add_tcPr().append(shade)
             cell.vertical_alignment = WD_CELL_VERTICAL_ALIGNMENT.CENTER
             p = cell.paragraphs[0]
+            if generated:
+                p.style = _CELL_STYLE
             fmt = p.paragraph_format
             fmt.space_before = fmt.space_after = Pt(4)
             fmt.first_line_indent = Pt(0)
@@ -151,6 +202,7 @@ def write_blocks(doc, text, *, anchor=None):
     """Insert before a chapter placeholder, or append. Never alter existing styles."""
     lines = text.splitlines()
     styles = {s.name for s in doc.styles if s.type == WD_STYLE_TYPE.PARAGRAPH}
+    generated = _CELL_STYLE in styles
     base = "Body Text" if anchor is not None and "Body Text" in styles else None
     index = 0
     numbering = None
@@ -165,7 +217,7 @@ def write_blocks(doc, text, *, anchor=None):
             numbering = None
             continue
         index += 1
-        if anchor is not None and not line.strip():
+        if (generated or anchor is not None) and not line.strip():
             continue
         p = anchor.insert_paragraph_before() if anchor is not None else doc.add_paragraph()
         if line.strip().startswith("```"):
@@ -213,3 +265,11 @@ def write_blocks(doc, text, *, anchor=None):
             props.get_or_add_ilvl().val = 0
             props.get_or_add_numId().val = numbering
         _runs(p, content)
+        if (
+            generated
+            and not marker
+            and len(content) <= 60
+            and (content.endswith(("：", ":")) or content.startswith(("下表", "如下表")))
+        ):
+            p.paragraph_format.keep_with_next = True
+            p.paragraph_format.space_after = Pt(3)

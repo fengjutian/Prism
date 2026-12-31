@@ -522,6 +522,11 @@ export function TasksPage() {
         {selectedAgent && selectedTask && selectedRecommendation ? (
           <div className="task-drawer">
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
+            {selectedRecommendation.id === deckId && (
+              <Button onClick={() => navigate("/office/ppt", {state: {pptPrompt: launchPrompt}})}>
+                {t("进入 PPT 工作台")}
+              </Button>
+            )}
             {isWord && (
               <section>
                 <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>

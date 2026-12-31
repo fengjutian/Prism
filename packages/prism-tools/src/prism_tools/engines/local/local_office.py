@@ -79,9 +79,7 @@ def _word_layout(doc):
         fmt.widow_control = True
         if name != "Normal":
             fmt.keep_with_next = True
-    title = doc.styles["Title"].element.get_or_add_pPr()
-    for border in title.findall(qn("w:pBdr")):
-        title.remove(border)
+    word_blocks.prepare_generated_styles(doc)
 
 
 def word(op, a, data):

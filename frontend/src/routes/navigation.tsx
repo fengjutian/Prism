@@ -126,6 +126,7 @@ export function viewPath(id: string): string {
 }
 
 export function titleFor(pathname: string): string {
+  if (/^\/office\/ppt\/?$/.test(pathname)) return "PPT 工作台";
   const id = pathname.split("/")[1] ?? "chat";
   return navItems.find((item) => item.id === id)?.title ?? "对话";
 }

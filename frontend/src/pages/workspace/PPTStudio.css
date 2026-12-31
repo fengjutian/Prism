@@ -1,0 +1,43 @@
+.workspace-page.ppt-studio {
+  overflow: auto;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+.ppt-columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 16px;
+}
+.ppt-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.ppt-slides {
+  display: grid;
+  gap: 12px;
+  max-height: 460px;
+  overflow: auto;
+  padding: 0;
+  margin: 0;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+}
+.ppt-slides li {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  min-height: 140px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+  border-radius: 10px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  border-left: 4px solid #168b84;
+}
+.ppt-slides li:first-child {
+  background: #133854;
+  color: white;
+}
