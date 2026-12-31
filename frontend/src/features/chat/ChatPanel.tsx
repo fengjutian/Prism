@@ -67,6 +67,7 @@ import {readPosition, storePosition} from "./conversation/readingPosition";
 import {patchDesk, restoreDesk} from "./tasks/taskState";
 import {canvasKey} from "./workspace/projectState";
 import {PauseControl, PromptPreflight} from "./runs/RunCenter";
+import {ConversationHistory as RunHistory} from "./runs/ConversationHistory";
 import {ConversationActivity} from "./conversation/ConversationActivity";
 import {TextAssist} from "./composer/TextAssist";
 import {ChatArtifacts} from "./composer/ChatArtifacts";
@@ -997,6 +998,9 @@ export function ChatPanel({
                 )
               }
             >
+              {!busy && !messagesLoading && (
+                <RunHistory key={conversation.id} conversationId={conversation.id} />
+              )}
               {slashResults.map((card) => (
                 <SlashResultCard key={card.id} card={card} onRemove={removeSlashResult} />
               ))}

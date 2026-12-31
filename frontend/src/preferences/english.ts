@@ -1,4 +1,7 @@
 export const english = new Map<string, string>([
+  ["执行耗时 {0} 秒", "Duration: {0} s"],
+  ["停止原因：{0}", "Stop reason: {0}"],
+  ["未记录停止原因", "No stop reason recorded"],
   ["晴空蓝", "Sky blue"],
   ["冰川蓝", "Glacier"],
   ["靛蓝", "Indigo"],
