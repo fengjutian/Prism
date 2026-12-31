@@ -169,13 +169,90 @@
 .word-studio-row > :last-child:not(button) {
   max-width: 260px;
 }
+.word-studio.ws-home {
+  gap: 14px;
+  align-items: stretch;
+}
+.ws-home > * {
+  flex-shrink: 0;
+  min-width: 0;
+}
+.ws-home h2 {
+  font-size: 20px;
+}
+.ws-compose {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.ws-compose .ws-write {
+  align-self: stretch;
+  gap: 10px;
+  grid-template-rows: auto 1fr auto;
+}
+.ws-compose .ws-write:has(.ws-actions) {
+  grid-template-rows: none;
+}
+.ws-compose textarea {
+  height: 126px;
+  min-height: 104px;
+  resize: vertical;
+}
+.ws-compose .ws-write:focus-within {
+  border-color: var(--accent);
+}
+.ws-templates {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 14px;
+}
+.ws-template-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+}
+.ws-template-grid button {
+  flex-direction: column;
+  height: auto;
+  min-height: 82px;
+  padding: 10px 4px;
+  white-space: normal;
+  gap: 7px;
+}
+.ws-template-grid button[aria-pressed="false"] svg {
+  color: var(--accent);
+}
+.ws-home .ws-recent > .word-studio-row {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+}
+.ws-recent .ws-item {
+  padding: 9px 6px;
+  font-size: 14px;
+}
+.ws-recent .ws-item:hover,
+.ws-recent .ws-item:focus-within {
+  background: color-mix(in srgb, var(--accent) 5%, var(--surface));
+}
+@container (max-width: 850px) {
+  .ws-compose {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 460px) {
+  .ws-template-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .ws-launch {
   display: grid;
   gap: 12px;
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 .ws-launch button {
-  height: 84px;
+  height: 62px;
   font-weight: 600;
   gap: 12px;
   border-radius: 12px;
@@ -186,6 +263,11 @@
 .ws-write strong svg {
   color: var(--accent);
   vertical-align: middle;
+}
+.ws-launch button svg {
+  width: 21px;
+  height: 21px;
+  margin-inline-end: 8px;
 }
 .ws-box {
   min-width: 0;

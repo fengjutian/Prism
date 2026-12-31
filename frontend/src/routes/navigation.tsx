@@ -1,6 +1,6 @@
 import {
   Activity,
-  FileText,
+  BriefcaseBusiness,
   Puzzle,
   ClipboardList,
   ClipboardCheck as AuditOutlined,
@@ -61,7 +61,7 @@ export const navigation: NavGroup[] = [
       {id: "memory", label: "记忆", title: "长期记忆", icon: <BulbOutlined />},
       {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined />},
       {id: "plugins", label: "插件", title: "插件", icon: <Puzzle />, permission: "read"},
-      {id: "office", label: "智能办公", title: "Word 工作台", icon: <FileText />},
+      {id: "office", label: "智能办公", title: "Word 工作台", icon: <BriefcaseBusiness />},
       {id: "git", label: "仓库", title: "代码仓库", icon: <BranchesOutlined />},
       {id: "terminal", label: "终端", title: "命令终端", icon: <SquareTerminal />},
     ],

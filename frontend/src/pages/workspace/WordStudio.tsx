@@ -1,5 +1,19 @@
 import {Button, FilePicker, Input, Modal, Textarea} from "@prism/ui";
-import {ArrowLeft, Download, FilePlus2, FileText, FolderOpen, LayoutTemplate, Sparkles} from "lucide-react";
+import {
+  ArrowLeft,
+  Download,
+  FilePlus2,
+  FileText,
+  LayoutTemplate,
+  Sparkles,
+  ClipboardList,
+  Landmark,
+  Workflow,
+  BriefcaseBusiness,
+  FileSignature,
+  ChartColumn,
+  type LucideIcon,
+} from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
@@ -19,6 +33,14 @@ import {wordTaskPrompts} from "./wordTaskPrompts";
 import "./wordStudio.css";
 
 const isDoc = (path: string) => /\.docx$/i.test(path);
+const templateIcons: Record<string, LucideIcon> = {
+  minutes: ClipboardList,
+  official: Landmark,
+  technical: Workflow,
+  bid: BriefcaseBusiness,
+  contract: FileSignature,
+  research: ChartColumn,
+};
 export function WordStudio() {
   const {documentId} = useParams();
   const location = useLocation();
@@ -358,10 +380,11 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       </div>
     );
   return (
-    <div className="workspace-page word-studio">
+    <div className="workspace-page word-studio ws-home">
       <div className="word-studio-row">
         <h2>{t("Word 工作台")}</h2>
         <Button
+          type="primary"
           icon={<FilePlus2 size={16} />}
           disabled={busy}
           onClick={() => {
@@ -407,7 +430,6 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             });
           }}
         >
-          <FolderOpen />
           {t("导入文档")}
         </FilePicker>
         <Button onClick={() => templates.current?.scrollIntoView?.({behavior: "smooth"})}>
@@ -415,32 +437,40 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           {t("模板中心")}
         </Button>
       </div>
-      <div ref={templates} className="ws-actions">
-        <strong>{t("企业模板中心")}</strong>
-        {wordTaskPrompts(t).map(([key, label, text]) => (
-          <Button
-            key={key}
-            disabled={busy}
-            aria-pressed={selected === key}
-            type={selected === key ? "primary" : "default"}
-            onClick={() => choose(text, key)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
       {file && <div className="ws-box">{localEditor}</div>}
-      {assistant}
-      <div className="word-studio-row">
-        <h3>{t("最近文档")}</h3>
-        <Input
-          aria-label={t("按文件名搜索")}
-          placeholder={t("按文件名搜索")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
+      <div className="ws-compose">
+        {assistant}
+        <div ref={templates} className="ws-box ws-templates">
+          <strong>{t("企业模板中心")}</strong>
+          <div className="ws-template-grid">
+            {wordTaskPrompts(t).map(([key, label, text]) => {
+              const Icon = templateIcons[key] ?? FileText;
+              return (
+                <Button
+                  key={key}
+                  icon={<Icon size={20} />}
+                  disabled={busy}
+                  aria-pressed={selected === key}
+                  type={selected === key ? "primary" : "default"}
+                  onClick={() => choose(text, key)}
+                >
+                  {label}
+                </Button>
+              );
+            })}
+          </div>
+        </div>
       </div>
-      <div className="ws-box ws-recent">
+      <section className="ws-box ws-recent">
+        <div className="word-studio-row">
+          <h3>{t("最近文档")}</h3>
+          <Input
+            aria-label={t("按文件名搜索")}
+            placeholder={t("按文件名搜索")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
         {matches.map((a) => (
           <div key={a.id} className="ws-item">
             <FileText size={19} />
@@ -466,7 +496,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         {next !== undefined && !fetching && !failed && (
           <Button onClick={() => setCursor({offset: next})}>{t("加载更多")}</Button>
         )}
-      </div>
+      </section>
     </div>
   );
 }

@@ -6,6 +6,7 @@ import type {MenuItem} from "@prism/ui";
 import {
   Blocks,
   Check,
+  ChevronDown,
   Ellipsis,
   Menu as MenuIcon,
   PanelLeftClose,
@@ -181,13 +182,14 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                     key: "office-toggle",
                     icon: item.icon,
                     label: (
-                      <span>
-                        {t("智能办公")}　{officeOpen ? "⌃" : "⌄"}
+                      <span className="office-nav-label">
+                        {t("智能办公")}
+                        <ChevronDown aria-hidden="true" size={15} data-open={officeOpen} />
                       </span>
                     ),
                   },
                   ...(officeOpen
-                    ? [{key: "office", label: <span style={{paddingInlineStart: 26}}>{t("Word")}</span>}]
+                    ? [{key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>}]
                     : []),
                 ]
               : [{key: item.id, icon: item.icon, label: t(item.label)}],
