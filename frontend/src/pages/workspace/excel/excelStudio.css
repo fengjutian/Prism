@@ -1,3 +1,8 @@
+.xs-workbooks-empty {
+  display: grid;
+  flex: 1 0 auto;
+  place-items: center;
+}
 .xs-stats strong {
   color: var(--accent);
 }

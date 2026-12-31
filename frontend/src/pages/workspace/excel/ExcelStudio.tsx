@@ -3,8 +3,8 @@ import {sheetCalculator} from "./sheetCalculation";
 import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
-import {Button, FilePicker, Textarea, Modal, Input, Pagination, UnstyledButton} from "@prism/ui";
-import {Download, FilePlus2, FileSpreadsheet, LayoutTemplate, Send} from "lucide-react";
+import {Button, Empty, FilePicker, Textarea, Modal, Input, Pagination, UnstyledButton} from "@prism/ui";
+import {Download, FilePlus2, FileSpreadsheet, LayoutTemplate, SearchX, Send} from "lucide-react";
 import {RecentFilesTable} from "../RecentFilesTable";
 import "../word/wordStudio.css";
 import {useState, useEffect, useRef, useMemo, memo, useCallback} from "react";
@@ -20,8 +20,8 @@ import {AssistantTools, TemplateCenter, bounds, type Selection} from "./ExcelToo
 import {workbookPreview} from "./workbookPreview";
 import {validateChange, editWorkbook, type CellChange} from "./workbookEdit";
 import "./excelStudio.css";
-import {lazy,Suspense} from "react";
-const GridStudio=lazy(()=>import("./GridStudio"));
+import {lazy, Suspense} from "react";
+const GridStudio = lazy(() => import("./GridStudio"));
 
 // Undo states share the source buffer and only retain the edits.
 type Revision = {changes: CellChange[]; source: Uint8Array};
@@ -690,8 +690,8 @@ export default function ExcelStudio() {
       live = false;
     };
   }, [workbookId, status]);
-  const [advanced,setAdvanced]=useState<{source?:File}>();
-  async function submit(extra?:File, instruction=draft) {
+  const [advanced, setAdvanced] = useState<{source?: File}>();
+  async function submit(extra?: File, instruction = draft) {
     if (busy || loading || reading || error || !instruction.trim() || (workbookId && !file)) return;
     setBusy(true);
     try {
@@ -713,9 +713,10 @@ export default function ExcelStudio() {
         useUi.getState().setError(t("当前对话已变更，请重新发起任务。"));
         return;
       }
-      const focus = !extra && selection
-        ? t("优先处理工作表「{0}」中的 {1} 区域。", selection.sheet, bounds(selection).range)
-        : "";
+      const focus =
+        !extra && selection
+          ? t("优先处理工作表「{0}」中的 {1} 区域。", selection.sheet, bounds(selection).range)
+          : "";
       chat.setInput(
         attachment
           ? [t("请先阅读附件，再按以下要求处理。保留原件。"), focus, instruction].filter(Boolean).join("\n\n")
@@ -782,7 +783,18 @@ export default function ExcelStudio() {
       {t("打开本地工作簿")}
     </FilePicker>
   );
-  if(advanced)return <Suspense fallback={t("正在加载表格编辑器…")}><GridStudio source={advanced.source} busy={busy||loading} agentId={expert?.id} send={submit} close={()=>setAdvanced(undefined)}/></Suspense>
+  if (advanced)
+    return (
+      <Suspense fallback={t("正在加载表格编辑器…")}>
+        <GridStudio
+          source={advanced.source}
+          busy={busy || loading}
+          agentId={expert?.id}
+          send={submit}
+          close={() => setAdvanced(undefined)}
+        />
+      </Suspense>
+    );
   if (home) {
     const matches = books.filter((book) =>
       artifactFilename(book.path).toLowerCase().includes(query.trim().toLowerCase()),
@@ -803,7 +815,7 @@ export default function ExcelStudio() {
                   setPage(1);
                 }}
               />
-              <Button onClick={()=>setAdvanced({})}>{t("新建空白工作簿")}</Button>
+              <Button onClick={() => setAdvanced({})}>{t("新建空白工作簿")}</Button>
               {picker}
               <Button icon={<LayoutTemplate size={16} />} onClick={() => setDialog("templates")}>
                 {t("模板中心")}
@@ -820,11 +832,18 @@ export default function ExcelStudio() {
               {t("加载工作簿列表失败")} <Button onClick={() => setStatus("loading")}>{t("重试")}</Button>
             </div>
           ) : !matches.length ? (
-            query.trim() ? (
-              t("未找到匹配的工作簿")
-            ) : (
-              t("最近 100 个产物中没有工作簿。可选择本地文件或从模板开始。")
-            )
+            <div className="xs-workbooks-empty" role="status">
+              <Empty
+                image={
+                  query.trim() ? (
+                    <SearchX size={42} strokeWidth={1.4} />
+                  ) : (
+                    <FileSpreadsheet size={42} strokeWidth={1.4} />
+                  )
+                }
+                description={query.trim() ? t("未找到匹配的工作簿") : t("暂无工作簿")}
+              />
+            </div>
           ) : (
             <>
               <RecentFilesTable
@@ -902,7 +921,20 @@ export default function ExcelStudio() {
             <FileSpreadsheet size={22} />
             {t("Excel 工作台")}
           </h2>
-          {file&&<Button disabled={busy||!!editing} onClick={()=>{try{setAdvanced({source:revision?exportCopy(file,revision):file})}catch(e){handle(e)}}}>{t("专业编辑")}</Button>}
+          {file && (
+            <Button
+              disabled={busy || !!editing}
+              onClick={() => {
+                try {
+                  setAdvanced({source: revision ? exportCopy(file, revision) : file});
+                } catch (e) {
+                  handle(e);
+                }
+              }}
+            >
+              {t("专业编辑")}
+            </Button>
+          )}
           {(workbookId || file) && (
             <Button
               disabled={busy || !!editing}

@@ -78,6 +78,9 @@ it("opens the Excel expert from a template on the empty workbook home", async ()
       ),
     );
     expect(host.querySelector(".ws-actions")?.textContent).toContain("新建工作簿");
+    const empty = host.querySelector('.ws-recent [role="status"]');
+    expect(empty?.textContent).toBe("暂无工作簿");
+    expect(empty?.querySelector("svg")).toBeTruthy();
     for (const label of ["模板中心", "销售月报"]) {
       const button = Array.from(document.querySelectorAll("button")).find(
         (item) => item.textContent?.trim() === label,
