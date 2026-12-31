@@ -53,6 +53,29 @@
   color: var(--accent);
   border-color: var(--accent);
 }
+.ws-create-modes button:nth-child(1) {
+  --mode-color: #3985ef;
+}
+.ws-create-modes button:nth-child(2) {
+  --mode-color: #9456ed;
+}
+.ws-create-modes button:nth-child(3) {
+  --mode-color: #f59e24;
+}
+.ws-create-modes button:nth-child(4) {
+  --mode-color: #18b478;
+}
+.ws-create .ws-create-modes button {
+  background: color-mix(in srgb, var(--mode-color, var(--accent)) 12%, var(--surface));
+}
+.ws-create .ws-create-modes button:hover {
+  background: color-mix(in srgb, var(--mode-color, var(--accent)) 18%, var(--surface));
+}
+.ws-create .ws-create-modes button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--mode-color, var(--accent)) 26%, var(--surface));
+  border-color: var(--mode-color, var(--accent));
+  color: inherit;
+}
 @container (max-width: 450px) {
   .ws-create-modes,
   .ws-create-templates {
