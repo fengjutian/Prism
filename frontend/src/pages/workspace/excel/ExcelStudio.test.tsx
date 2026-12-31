@@ -99,6 +99,7 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     },
     send,
   });
+  const save = vi.spyOn(client, "saveResultBlob").mockResolvedValue(undefined);
   const source = unzipSync(data);
   if (edited) {
     const extra = Array.from(
@@ -140,7 +141,6 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     vi.spyOn(api, "createConversation").mockResolvedValue(conversation);
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     if (edited) {
-      const save = vi.spyOn(client, "saveResultBlob").mockResolvedValue(undefined);
       const target = host.querySelector<HTMLInputElement>('input[aria-label="单元格地址"]');
       await act(async () => {
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, "aa32");
@@ -213,6 +213,7 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     expect(send.mock.calls[0][0]?.[0].name).toBe(edited ? "Report-edited.xlsx" : "Report.XLSX");
     if (edited) {
       const copy = send.mock.calls[0][0]?.[0];
+      expect(copy).toBe(save.mock.calls[0][0]);
       expect(copy).toBeTruthy();
       if (copy)
         expect(workbookPreview(new Uint8Array(await copy.arrayBuffer()))[0].read().values[0].cells[0]).toBe(
@@ -352,4 +353,37 @@ it.each([
     ok: false,
     problem,
   });
+});
+
+it("reuses recently opened sheets, preserving rich strings and cell protection", () => {
+  const archive = unzipSync(data);
+  archive["xl/sharedStrings.xml"] = encode("<sst><si><r><t>A &amp; </t></r><r><t>B</t></r></si></sst>");
+  archive["xl/worksheets/sheet1.xml"] = encode(
+    '<x:worksheet xmlns:x="urn:sheet"><x:sheetData><x:row r="22"><x:c r="A22" t="s"><x:v>0</x:v></x:c><x:c r="B22" t="inlineStr"><x:is><x:r><x:t>Note</x:t></x:r></x:is></x:c><x:c r="C22"><x:f>A1&amp;B1</x:f><x:v>old</x:v></x:c></x:row></x:sheetData></x:worksheet>',
+  );
+  const [sheet] = workbookPreview(zipSync(archive));
+  const grid = sheet.read();
+  expect(sheet.read()).toBe(grid);
+  expect(grid.byRow.get(22)?.cells).toEqual(["A & B", "Note", "=A1&B1"]);
+  expect(grid.values[0].formats).toEqual(["text", "locked", "locked"]);
+});
+it("isolates unread worksheets and limits the cache to two recent views", () => {
+  const archive = unzipSync(data);
+  const ids = [1, 2, 3, 4];
+  archive["xl/workbook.xml"] = encode(
+    `<workbook xmlns:r="urn:test"><sheets>${ids.map((n) => `<sheet name="Q${n}" r:id="r${n}"/>`).join("")}</sheets></workbook>`,
+  );
+  archive["xl/_rels/workbook.xml.rels"] = encode(
+    `<Relationships>${ids.map((n) => `<Relationship Id="r${n}" Target="worksheets/sheet${n}.xml"/>`).join("")}</Relationships>`,
+  );
+  for (const n of [2, 3]) archive[`xl/worksheets/sheet${n}.xml`] = archive["xl/worksheets/sheet1.xml"];
+  archive["xl/worksheets/sheet4.xml"] = encode("<invalid>");
+  const [a, b, c, bad] = workbookPreview(zipSync(archive));
+  const first = a.read(),
+    second = b.read();
+  expect(a.read()).toBe(first);
+  c.read();
+  expect(a.read()).toBe(first);
+  expect(b.read()).not.toBe(second);
+  expect(() => bad.read()).toThrow();
 });

@@ -12,6 +12,14 @@ export function editableCell(cell: Element) {
   );
 }
 
+export function validateChange({numeric, value}: CellChange) {
+  if (value.length > 32767) throw new Error();
+  if (numeric && value) {
+    if (!/^-?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value) || !Number.isFinite(Number(value)))
+      throw new Error();
+  }
+}
+
 export function editWorkbook(bytes: Uint8Array, changes: CellChange[]) {
   let budget = 24 * 1024 * 1024;
   const files = unzipSync(bytes, {
@@ -34,8 +42,10 @@ export function editWorkbook(bytes: Uint8Array, changes: CellChange[]) {
     return doc;
   }
   const rowMaps = new Map<string, Map<string | null, Element>>();
-  for (const {path, address, value, numeric} of changes) {
-    if (!/^xl\/worksheets\/[^/]+\.xml$/.test(path) || value.length > 32767) throw new Error();
+  for (const change of changes) {
+    validateChange(change);
+    const {path, address, value, numeric} = change;
+    if (!/^xl\/worksheets\/[^/]+\.xml$/.test(path)) throw new Error();
     const pos = coordinate(address);
     const doc = load(path);
     let rows = rowMaps.get(path);
@@ -61,8 +71,6 @@ export function editWorkbook(bytes: Uint8Array, changes: CellChange[]) {
     cell.removeAttribute("t");
     if (!value) continue;
     if (numeric) {
-      if (!/^-?(?:\d+\.?\d*|\.\d+)(?:[Ee][+-]?\d+)?$/.test(value) || !Number.isFinite(Number(value)))
-        throw new Error();
       const v = doc.createElementNS(cell.namespaceURI, "v");
       v.textContent = value;
       cell.append(v);

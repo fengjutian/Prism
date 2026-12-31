@@ -48,7 +48,7 @@ export function pasteChanges(
 ) {
   const origin = coordinate(start);
   const rows = parseTable(text);
-  const offset = grid.values.findIndex((row) => Number(row.number) === origin.row);
+  const offset = grid.byRow.get(origin.row)?.index ?? -1;
   if (offset < 0 || origin.col + rows[0].length > grid.width) throw new Error();
   return rows.flatMap((fields, y) => {
     const row = grid.values[offset + y];
@@ -72,7 +72,7 @@ export function copyRange(
 ) {
   const {left, right, top, bottom} = area;
   if ((bottom - top + 1) * (right - left + 1) > 10000) throw new Error();
-  const rows = new Map(grid.values.map((row) => [Number(row.number), row]));
+  const rows = grid.byRow;
   return Array.from({length: bottom - top + 1}, (_, offset) => {
     const n = top + offset;
     const row = rows.get(n);

@@ -4,7 +4,7 @@ import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
 import {Button, FilePicker, Textarea, Modal, Input, UnstyledButton} from "@prism/ui";
 import {FileSpreadsheet, Upload, Send} from "lucide-react";
-import {useState, useEffect, useRef, useMemo} from "react";
+import {useState, useEffect, useRef, useMemo, memo, useCallback} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
 import {artifactFilename} from "@shared/media/artifactMedia";
 import {api, saveResultBlob, fetchArtifactBlob, downloadArtifact} from "../../../api";
@@ -15,10 +15,11 @@ import {useChat} from "../../../stores/chat";
 import type {Artifact} from "../../../types";
 import {AssistantTools, TemplateCenter, bounds, type Selection} from "./ExcelTools";
 import {workbookPreview} from "./workbookPreview";
-import {editWorkbook, type CellChange} from "./workbookEdit";
+import {validateChange, editWorkbook, type CellChange} from "./workbookEdit";
 import "./excelStudio.css";
 
-type Revision = {changes: CellChange[]; copy: File};
+// Undo states share the source buffer and only retain the edits.
+type Revision = {changes: CellChange[]; source: Uint8Array};
 
 function Preview({
   file,
@@ -134,7 +135,7 @@ function Preview({
     try {
       const address = target.trim().toUpperCase();
       const pos = coordinate(address);
-      const idx = grid.values.findIndex((row) => Number(row.number) === pos.row);
+      const idx = grid.byRow.get(pos.row)?.index ?? -1;
       if (idx < 0 || pos.col >= grid.width) throw new Error();
       setOffset({
         row: Math.floor(idx / rowsPerPage) * rowsPerPage,
@@ -167,12 +168,8 @@ function Preview({
         next.push(update);
     }
     try {
-      const copy = next.length
-        ? new File([editWorkbook(bytes.current, next)], file.name.replace(/\.xlsx$/i, "-edited.xlsx"), {
-            type: file.type,
-          })
-        : undefined;
-      onRevise(copy ? {changes: next, copy} : undefined);
+      for (const update of updates) validateChange(update);
+      onRevise(next.length ? {changes: next, source: bytes.current} : undefined);
       setEditing(undefined);
       setPaste(undefined);
     } catch {
@@ -548,6 +545,8 @@ function Preview({
   );
 }
 
+const WorkbookPreview = memo(Preview);
+
 export default function ExcelStudio() {
   const {workbookId} = useParams();
   const {state} = useLocation();
@@ -560,15 +559,40 @@ export default function ExcelStudio() {
   const [revision, setRevision] = useState<Revision>();
   const [undo, setUndo] = useState<(Revision | undefined)[]>([]);
   const [redo, setRedo] = useState<(Revision | undefined)[]>([]);
-  function revise(next?: Revision) {
-    setUndo([...undo.slice(-4), revision]);
-    setRedo([]);
-    setRevision(next);
-  }
+  const revise = useCallback(
+    (next?: Revision) => {
+      setUndo((previous) => [...previous.slice(-4), revision]);
+      setRedo([]);
+      setRevision(next);
+    },
+    [revision],
+  );
 
   const [discard, setDiscard] = useState<"restore" | "remove">();
-  const [saved, setSaved] = useState<File>();
-  const dirty = revision && revision.copy !== saved;
+  const [saved, setSaved] = useState<Revision>();
+  const dirty = revision && revision !== saved;
+  const output = useRef<{revision: Revision; copy: File} | undefined>(undefined);
+  function exportCopy(original: File, version: Revision) {
+    if (output.current?.revision === version) return output.current.copy;
+    const copy = new File(
+      [editWorkbook(version.source, version.changes)],
+      original.name.replace(/\.xlsx$/i, "-edited.xlsx"),
+      {type: original.type},
+    );
+    output.current = {revision: version, copy};
+    return copy;
+  }
+  async function saveCopy(original: File, version: Revision) {
+    setBusy(true);
+    try {
+      const copy = exportCopy(original, version);
+      if ((await saveResultBlob(copy, copy.name)) !== null && mounted.current) setSaved(version);
+    } catch (e) {
+      handle(e);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -578,7 +602,7 @@ export default function ExcelStudio() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
-  const attachment = revision?.copy ?? file;
+
   function removeFile() {
     setDiscard(undefined);
     setRevision(undefined);
@@ -586,6 +610,8 @@ export default function ExcelStudio() {
     select(undefined);
     setUndo([]);
     setRedo([]);
+    output.current = undefined;
+    setSaved(undefined);
     setFile(undefined);
     navigate("/office/excel", {state: {excelPrompt: draft}});
   }
@@ -605,6 +631,8 @@ export default function ExcelStudio() {
     select(undefined);
     setUndo([]);
     setRedo([]);
+    output.current = undefined;
+    setSaved(undefined);
     setFile(undefined);
     setError(false);
     setReading(Boolean(workbookId));
@@ -646,6 +674,7 @@ export default function ExcelStudio() {
     if (busy || loading || reading || error || !draft.trim() || (workbookId && !file)) return;
     setBusy(true);
     try {
+      const attachment = file && revision ? exportCopy(file, revision) : file;
       let agent = expert;
       if (!agent) {
         agent = (await api.instantiateAgentTemplate("excel-expert", {locale: language})).agent;
@@ -737,13 +766,8 @@ export default function ExcelStudio() {
                 <strong>{t("已修改 {0} 个单元格，发送时使用副本。", revision.changes.length)}</strong>
                 <Button
                   type="primary"
-                  onClick={() =>
-                    void saveResultBlob(revision.copy, revision.copy.name)
-                      .then((result) => {
-                        if (result !== null) setSaved(revision.copy);
-                      })
-                      .catch(handle)
-                  }
+                  disabled={busy || !!editing}
+                  onClick={() => void saveCopy(file, revision)}
                 >
                   {t("另存 Excel 副本")}
                 </Button>
@@ -799,7 +823,7 @@ export default function ExcelStudio() {
                 </Button>
               </div>
             )}
-            <Preview
+            <WorkbookPreview
               file={file}
               revision={revision}
               onRevise={revise}
