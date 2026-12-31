@@ -14,7 +14,7 @@ from docx.shared import Mm
 from docx.table import Table
 
 from prism_tools.engines.local import local_office, word_blocks
-from prism_tools.engines.pro import word_front, word_quality
+from prism_tools.engines.pro import word_front, word_quality, word_review
 
 TEMPLATES = {
     "official": ("default", "仿宋", 16, ("主送单位", "事项与依据", "执行要求", "落款与日期")),
@@ -107,6 +107,7 @@ def _status(doc):
     prior = chapters[next_number - 2][1] if next_number > 1 else []
     return {
         "chapter_count": len(names),
+        "content_review": word_review.review_document(doc),
         "titles": [name[:100] for name in names[:500]],
         "pending": pending,
         "next_number": next_number if next_number <= 500 else None,
@@ -199,7 +200,37 @@ def _reference(doc, reference):
     return applied
 
 
+def _no_regression(before, after):
+    prior = Counter(issue for row in before["findings"] for issue in row["issues"])
+    current = Counter(issue for row in after["findings"] for issue in row["issues"])
+    return (
+        after["flagged_pages"] <= before["flagged_pages"]
+        and current <= prior
+        and not after["truncated"]
+        and not before["truncated"]
+    )
+
+
+def _fit_tall_images(doc):
+    heights = [
+        s.page_height - s.top_margin - s.bottom_margin
+        for s in doc.sections
+        if s.page_height and s.top_margin is not None and s.bottom_margin is not None
+    ]
+    # Reserve space for the paragraph line box and an accompanying caption.
+    height = min(heights, default=0) - Mm(16)
+    count = 0
+    if height > 0:
+        for shape in doc.inline_shapes:
+            if shape.height > height:
+                shape.width = max(1, round(shape.width * height / shape.height))
+                shape.height = height
+                count += 1
+    return count
+
+
 def _finalize(doc, original):
+    review = word_review.review_document(doc)
     before = word_quality.publish("layout_check", {}, original)
     changes = Counter()
     for p in doc.paragraphs:
@@ -237,18 +268,33 @@ def _finalize(doc, original):
     _, candidate = local_office._save(doc, "docx")
     Document(local_office._source(candidate))
     after = word_quality.publish("layout_check", {}, candidate)
-    prior = Counter(issue for row in before["findings"] for issue in row["issues"])
-    current = Counter(issue for row in after["findings"] for issue in row["issues"])
-    accepted = (
-        after["flagged_pages"] <= before["flagged_pages"]
-        and current <= prior
-        and not after["truncated"]
-        and not before["truncated"]
-    )
+    accepted = _no_regression(before, after)
+    rounds = [{"pass": "layout", "accepted": accepted, "flagged_pages": after["flagged_pages"]}]
+    best = candidate if accepted else original
+    scan = after if accepted else before
+    if not accepted:
+        doc = Document(local_office._source(original))
+    resized = _fit_tall_images(doc)
+    if resized and not scan["truncated"]:
+        changes["tall_images"] = resized
+        _, adjusted = local_office._save(doc, "docx")
+        checked = word_quality.publish("layout_check", {}, adjusted)
+        keep = _no_regression(scan, checked) and checked["page_count"] <= scan["page_count"]
+        rounds.append({"pass": "image_height", "accepted": keep, "flagged_pages": checked["flagged_pages"]})
+        if keep:
+            best, scan, after, accepted = adjusted, checked, checked, True
     return (
         "docx",
-        candidate if accepted else original,
-        {"before": before, "after": after, "accepted": accepted, "attempted": dict(changes)},
+        best,
+        {
+            "before": before,
+            "after": after,
+            "accepted": accepted,
+            "attempted": dict(changes),
+            "rounds": rounds,
+            "delivered": scan,
+            "content_review": review,
+        },
     )
 
 
