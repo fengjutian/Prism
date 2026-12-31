@@ -1,3 +1,4 @@
+import {OfficeExport} from "../../../desktop/OfficeExport";
 import {PPTCanvas, PPTShow} from "./PPTCanvas";
 import {PPTAssistant} from "./PPTAssistant";
 import {usePPTDrafts, type Original, type Draft} from "./PPTDrafts";
@@ -326,6 +327,9 @@ function PPTWorkspace() {
             <Button onClick={() => setShow(0)}>{t("从头放映")}</Button>
             <Button onClick={() => setShow(index)}>{t("从当前页放映")}</Button>
             <Button onClick={() => setReview(true)}>{t("审阅 · {0}", issues.length)}</Button>
+            {original && (
+              <OfficeExport file={original.file} artifactId={original.artifactId} name={original.name} />
+            )}
             {original && <Button onClick={() => setCompare(true)}>{t("对比原稿")}</Button>}
             <Button
               aria-label={t("撤销编辑")}

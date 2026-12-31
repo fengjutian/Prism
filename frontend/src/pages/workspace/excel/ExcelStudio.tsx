@@ -1,3 +1,4 @@
+import {OfficeExport} from "../../../desktop/OfficeExport";
 import {Button, FilePicker, Textarea} from "@prism/ui";
 import {FileSpreadsheet, Upload, Send} from "lucide-react";
 import {useState, useEffect, useRef, useMemo} from "react";
@@ -215,6 +216,7 @@ export default function ExcelStudio() {
               {t("移除工作簿")}
             </Button>
           )}
+          {file && <OfficeExport file={file} name={file.name} />}
           {workbookId && file && (
             <Button onClick={() => void downloadArtifact(workbookId, file.name).catch(handle)}>
               {t("下载")}

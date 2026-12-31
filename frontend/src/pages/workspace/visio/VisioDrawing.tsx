@@ -1,3 +1,4 @@
+import {OfficeExport} from "../../../desktop/OfficeExport";
 import {VisioFlow} from "./VisioFlow";
 import "./visioDrawing.css";
 import {Button, Select, Textarea} from "@prism/ui";
@@ -160,6 +161,7 @@ export function VisioDrawing({
           {t("最近图纸")}
         </Button>
         <h2 title={name}>{name}</h2>
+        {file && <OfficeExport file={file} name={name} />}
         {!(source instanceof File) && (
           <Button onClick={() => void downloadArtifact(source.id, name).catch(useUi.getState().handle)}>
             {t("下载原件")}

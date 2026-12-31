@@ -1,3 +1,4 @@
+import {OfficeExport} from "../../../desktop/OfficeExport";
 import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui";
 import {
   ArrowLeft,
@@ -598,6 +599,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
               {t("返回工作台")}
             </Button>
             <strong>{file.name}</strong>
+            <OfficeExport file={file} name={file.name} />
           </div>
           <Button
             icon={<Sparkles size={16} />}
@@ -627,6 +629,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           />
           <FileText size={18} />
           <strong title={name}>{name}</strong>
+          {item && name && <OfficeExport artifactId={item.id} name={name} />}
           {item && (
             <>
               <Button

@@ -1,3 +1,4 @@
+import {LocalService} from "../../desktop/LocalService";
 import {useEffect, useState} from "react";
 import {api} from "../../api";
 import type {ReactNode} from "react";
@@ -317,6 +318,7 @@ export function SettingsPage() {
           <p>{t("客户端版本、构建方式与开源依赖。")}</p>
         </div>
       </div>
+      <LocalService />
       <div className="settings-about">
         <div className="settings-about-mark">
           <Sparkles size={22} />
