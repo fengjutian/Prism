@@ -555,7 +555,9 @@ export function TasksPage() {
         width="min(560px, 100vw)"
         onClose={() => setSelection(null)}
       >
-        {selectedAgent?.tool_scope && isExcel && <ExcelAccess key={selectedAgent.id} agent={selectedAgent} />}
+        {selectedAgent?.tool_scope && isExcel && (
+          <ExcelAccess key={selectedAgent.id} agent={selectedAgent} task={excelTemplate} />
+        )}
         {selectedAgent?.tool_scope && !isExcel && (
           <TaskPreflight
             key={selectedAgent.id}

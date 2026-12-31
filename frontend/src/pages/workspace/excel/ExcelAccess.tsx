@@ -40,7 +40,17 @@ export const excelGroups = [
 ];
 const excelNames = excelGroups.flat().filter((name) => name.startsWith("excel."));
 
-export function ExcelAccess({agent}: {agent: Agent}) {
+const requirements:Record<string,string[]>={
+ sales:["excel.create","excel.chart"],
+ budget:["excel.create","excel.conditional_format"],
+ stock:["excel.create","excel.conditional_format"],
+ pivot:["excel.create","excel.pivot"],
+ chart:["excel.create","excel.chart"],
+ clean:["excel.profile","excel.clean","excel.deduplicate"],
+ join:["excel.join","excel.lookup"],
+ audit:["excel.formulas","excel.formula_errors","excel.external_links"],
+};
+export function ExcelAccess({agent,task}: {agent: Agent;task?:string}) {
   const {t} = usePreferences();
   const me = useAuth((s) => s.me);
   const manage = me?.permissions.includes("write:agents") && me.permissions.includes("write:policy");
@@ -95,9 +105,12 @@ export function ExcelAccess({agent}: {agent: Agent}) {
         </Button>
       </Inline>
     );
-  const {report, directory} = result;
+  const {report} = result;
+  const directory=result.directory&&access==="edit";
   const available = new Set(report.available_tools);
-  const ready = available.has("excel.create") || available.has("office.exec");
+  const required=(task&&requirements[task])||["excel.create"];
+  const gaps=required.filter(name=>!available.has(name));
+  const ready=!gaps.length||available.has("office.exec");
   const missing = (name: string) => !available.has(name) && !report.unavailable_tools.includes(name);
   const wanted = chosen.flatMap((i) => excelGroups[i]).filter(missing);
   const count = excelNames.filter((name) => available.has(name)).length;
@@ -151,7 +164,7 @@ export function ExcelAccess({agent}: {agent: Agent}) {
     <div style={{display: "grid", gap: 8}}>
       {ready ? (
         <Text type="secondary">
-          {t("可用工具：{0}", available.has("excel.create") ? "excel.create" : "office.exec")}
+          {t("可用工具：{0}", gaps.length?"office.exec":required.join(", "))}
         </Text>
       ) : (
         <Alert
@@ -160,12 +173,12 @@ export function ExcelAccess({agent}: {agent: Agent}) {
             disabled
               ? t("此专家已禁用工具，请先在智能体配置中启用。")
               : !directory
-                ? t("生成 Excel 需要工作目录编辑权限")
+                ? t("请检查 Excel 工作目录权限")
                 : t("请检查 Excel 制表工具授权")
           }
           description={t(
-            "excel.create：{0}。office.exec：{1}。",
-            reason("excel.create"),
+            "{0}。office.exec：{1}。",
+            gaps.map(name=>t("{0}（{1}）",name,reason(name))).join(" · "),
             reason("office.exec"),
           )}
         />
