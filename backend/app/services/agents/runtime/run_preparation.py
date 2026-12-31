@@ -610,7 +610,7 @@ async def prepare_run(
         tool_specs = [spec for spec in tool_specs if spec["function"]["name"] in scope]
         tool_names = [spec["function"]["name"] for spec in tool_specs]
     messages: list[dict[str, Any]] = [{"role": m.role, "content": m.content} for m in context.messages]
-    if attachments:
+    if attachments and len(attachments) > len(image_urls or ()):
         hint = upload_hint(db, conversation.id, run.id)
         if hint and messages and messages[-1]["role"] == "user":
             messages[-1]["content"] += hint

@@ -1,5 +1,15 @@
 import {Button} from "@prism/ui";
-import {ChevronDown, ChevronUp, Sparkles} from "lucide-react";
+import {
+  Bug,
+  ChevronDown,
+  ChevronUp,
+  ClipboardCheck,
+  FileSearch,
+  ListChecks,
+  Sparkles,
+  TestTube2,
+  type LucideIcon,
+} from "lucide-react";
 import {useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -9,16 +19,24 @@ import {useWorkspace} from "../../../stores/workspace";
 import type {Agent, Conversation, Message} from "../../../types";
 
 export function nextSteps(text: string) {
-  const options: string[][] = [];
+  const options: [string, string, LucideIcon][] = [];
   if (/未完成|失败|报错|阻塞|error|failed/i.test(text))
-    options.push([tr("排查阻塞"), tr("列出上一步失败的原因、已生效操作和安全的恢复步骤，先不要重复执行。")]);
+    options.push([
+      tr("排查阻塞"),
+      tr("列出上一步失败的原因、已生效操作和安全的恢复步骤，先不要重复执行。"),
+      Bug,
+    ]);
   if (/\x60\x60\x60|代码|函数|测试/.test(text))
-    options.push([tr("补充测试"), tr("针对上面的实现给出边界用例、测试代码和预期结果。")]);
+    options.push([tr("补充测试"), tr("针对上面的实现给出边界用例、测试代码和预期结果。"), TestTube2]);
   if (/https?:|数据|调研|报告|来源/.test(text))
-    options.push([tr("复核证据"), tr("逐项核对关键断言与原始来源，区分已验证、冲突和证据不足。")]);
+    options.push([
+      tr("复核证据"),
+      tr("逐项核对关键断言与原始来源，区分已验证、冲突和证据不足。"),
+      FileSearch,
+    ]);
   options.push(
-    [tr("检查遗漏"), tr("对照最初需求逐项核对上面的结果，列出遗漏和下一步。")],
-    [tr("整理行动项"), tr("将上面的建议整理成有依赖顺序和验收标准的行动清单。")],
+    [tr("检查遗漏"), tr("对照最初需求逐项核对上面的结果，列出遗漏和下一步。"), ClipboardCheck],
+    [tr("整理行动项"), tr("将上面的建议整理成有依赖顺序和验收标准的行动清单。"), ListChecks],
   );
   return options.slice(0, 2);
 }
@@ -104,10 +122,14 @@ export function SmartTask({
     const options = nextSteps(answer.content);
     return (
       <div className="smart-task chat-suggestions">
-        <small>{t("下一步")}</small>
-        {options.map(([label, prompt]) => (
+        <small>
+          <Sparkles size={14} aria-hidden="true" />
+          {t("下一步")}
+        </small>
+        {options.map(([label, prompt, Icon]) => (
           <Button
             key={label}
+            icon={<Icon size={14} aria-hidden="true" />}
             size="small"
             variant="text"
             disabled={disabled}
