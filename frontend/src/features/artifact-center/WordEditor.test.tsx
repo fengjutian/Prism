@@ -114,14 +114,17 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     await click("撤销");
     expect(host.textContent).not.toContain("局部格式预览");
     await click("模拟纸张编辑");
-    const inline=host.querySelector<HTMLTextAreaElement>(".ws-paper textarea")!;
+    const inline = host.querySelector<HTMLTextAreaElement>(".ws-paper textarea")!;
     expect(inline.value).toBe("标题草稿");
-    await act(async()=>{
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")?.set?.call(inline,"标题草稿！");
-      inline.dispatchEvent(new Event("input",{bubbles:true}));
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(
+        inline,
+        "标题草稿！",
+      );
+      inline.dispatchEvent(new Event("input", {bubbles: true}));
     });
     await click("返回段落列表");
-    input=host.querySelector("textarea")!;
+    input = host.querySelector("textarea")!;
     expect(input.value).toBe("标题草稿！");
     await act(async () => {
       input.focus();
@@ -136,6 +139,10 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(input.value).toBe("标题草稿！");
     await click("采用到草稿");
     expect(input.value).toBe("标修改稿！");
+    await click("深度写作（三步）");
+    expect(input.value).toBe("标修改稿！");
+    await click("采用到草稿");
+    expect(input.value).toBe("修改");
   } finally {
     await act(async () => root.unmount());
     host.remove();

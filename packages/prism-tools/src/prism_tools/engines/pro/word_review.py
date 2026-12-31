@@ -81,7 +81,8 @@ def quality_score(review, scan):
     )
     editing = max(0, 20 - 5 * issues.get("repeated_paragraph", 0) - 4 * issues.get("possible_markdown_residue", 0))
     sourcing = max(0, 10 - 5 * issues.get("check_numeric_source", 0))
-    layout = max(0, 35 - max(5 * scan["flagged_pages"], round(35 * scan["flagged_pages"] / scan["page_count"])))
+    pages = max(1, scan.get("page_count", 1))
+    layout = max(0, 35 - max(5 * scan["flagged_pages"], round(35 * scan["flagged_pages"] / pages)))
     parts = {"completeness": completeness, "editing": editing, "source_signals": sourcing, "layout": layout}
     return {
         "score": sum(parts.values()) if review["has_content"] else 0,

@@ -206,7 +206,8 @@ def _no_regression(before, after):
     current = Counter(issue for row in after["findings"] for issue in row["issues"])
     return (
         after["flagged_pages"] <= before["flagged_pages"]
-        and after["page_count"] <= before["page_count"] + (before["flagged_pages"] - after["flagged_pages"])
+        and after.get("page_count", 0)
+        <= before.get("page_count", 0) + (before["flagged_pages"] - after["flagged_pages"])
         and current <= prior
         and not after["truncated"]
         and not before["truncated"]

@@ -185,29 +185,39 @@ export function WordEditor({
   const comparing = filter === "changed" && row && edits.has(active);
   const diff = difference(comparing ? row.text : original, draft);
   const invalid = draft.length > 50000 || /[\r\t]/.test(draft) || draft.split("\n").length > 1001;
-  const inline=paper&&pages[current].some(r=>r.index===active);
-  const textEditor=(
-            <Textarea
-              style={{...previewStyle({...doc.styles[active],...format}),...(inline?{width:'100%',lineHeight:1.5,resize:'vertical'} as const:{})}}
-              rows={inline?Math.min(34,draft.split('\n').reduce((n,s)=>n+Math.max(1,Math.ceil(s.length/28)),1)):7}
-              value={draft}
-              disabled={busy}
-              aria-label={t("编辑文本")}
-              maxLength={50000}
-              onMouseUp={(e) => {
-                const {selectionStart: start, selectionEnd: end} = e.currentTarget;
-                setSelection(end > start ? {start, end} : undefined);
-              }}
-              onSelect={(e) => {
-                const {selectionStart: start, selectionEnd: end} = e.currentTarget;
-                setSelection(end > start ? {start, end} : undefined);
-              }}
-              onChange={(e) => {
-                setPendingRanges(shiftRanges(ranges, draft, e.target.value));
-                setSelection(undefined);
-                setDraft(e.target.value);
-              }}
-            />
+  const inline = paper && pages[current].some((r) => r.index === active);
+  const textEditor = (
+    <Textarea
+      style={{
+        ...previewStyle({...doc.styles[active], ...format}),
+        ...(inline ? ({width: "100%", lineHeight: 1.5, resize: "vertical"} as const) : {}),
+      }}
+      rows={
+        inline
+          ? Math.min(
+              34,
+              draft.split("\n").reduce((n, s) => n + Math.max(1, Math.ceil(s.length / 28)), 1),
+            )
+          : 7
+      }
+      value={draft}
+      disabled={busy}
+      aria-label={t("编辑文本")}
+      maxLength={50000}
+      onMouseUp={(e) => {
+        const {selectionStart: start, selectionEnd: end} = e.currentTarget;
+        setSelection(end > start ? {start, end} : undefined);
+      }}
+      onSelect={(e) => {
+        const {selectionStart: start, selectionEnd: end} = e.currentTarget;
+        setSelection(end > start ? {start, end} : undefined);
+      }}
+      onChange={(e) => {
+        setPendingRanges(shiftRanges(ranges, draft, e.target.value));
+        setSelection(undefined);
+        setDraft(e.target.value);
+      }}
+    />
   );
   function move(stack: Frame[], index: number) {
     if (!doc || !originalDoc) return;
@@ -399,44 +409,48 @@ export function WordEditor({
               setLimit(50);
             }}
           />
-          {(paper ? pages[current] : rows.slice(0, limit)).map((r) => inline&&active===r.index?<div key={r.index}>{textEditor}</div>:(
-            <Button
-              key={r.index}
-              type={active === r.index ? "default" : "text"}
-              aria-pressed={active === r.index}
-              disabled={!r.editable || dirty || busy}
-              onClick={() => {
-                setActive(r.index);
-                setDraft(edits.get(r.index)?.text ?? r.text);
-                resetFormatting();
-              }}
-            >
-              <span
-                style={
-                  paper
-                    ? {
-                        ...previewStyle({...doc.styles[r.index],...edits.get(r.index)?.format}),
-                        whiteSpace: "pre-wrap",
-                        overflowWrap: "anywhere",
-                        width: "100%",
-                      }
-                    : undefined
-                }
+          {(paper ? pages[current] : rows.slice(0, limit)).map((r) =>
+            inline && active === r.index ? (
+              <div key={r.index}>{textEditor}</div>
+            ) : (
+              <Button
+                key={r.index}
+                type={active === r.index ? "default" : "text"}
+                aria-pressed={active === r.index}
+                disabled={!r.editable || dirty || busy}
+                onClick={() => {
+                  setActive(r.index);
+                  setDraft(edits.get(r.index)?.text ?? r.text);
+                  resetFormatting();
+                }}
               >
-                {!paper && (
-                  <>
-                    <small>
-                      {label(r)} {!r.editable && t("含复杂格式，已锁定")}
-                    </small>
-                    <br />
-                  </>
-                )}
-                {paper
-                  ? (active === r.index ? draft : (edits.get(r.index)?.text ?? r.text)) || t("空段落")
-                  : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
-              </span>
-            </Button>
-          ))}
+                <span
+                  style={
+                    paper
+                      ? {
+                          ...previewStyle({...doc.styles[r.index], ...edits.get(r.index)?.format}),
+                          whiteSpace: "pre-wrap",
+                          overflowWrap: "anywhere",
+                          width: "100%",
+                        }
+                      : undefined
+                  }
+                >
+                  {!paper && (
+                    <>
+                      <small>
+                        {label(r)} {!r.editable && t("含复杂格式，已锁定")}
+                      </small>
+                      <br />
+                    </>
+                  )}
+                  {paper
+                    ? (active === r.index ? draft : (edits.get(r.index)?.text ?? r.text)) || t("空段落")
+                    : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
+                </span>
+              </Button>
+            ),
+          )}
           {!rows.length && t("未找到正文段落")}
           {!paper && rows.length > limit && (
             <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>
@@ -460,7 +474,7 @@ export function WordEditor({
               disabled={busy}
               onChange={updateFormat}
             />
-            {!inline&&textEditor}
+            {!inline && textEditor}
             {invalid && (
               <small role="alert">
                 {draft.length > 50000

@@ -246,6 +246,30 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           <Button
             disabled={busy}
             onClick={() =>
+              choose(
+                t(
+                  "调用 word.report_status 读取 illustration_plan，逐项核对原表的指标、单位、时间顺序与来源。只对核实且有助理解的数据调用对应的 word.line_chart 或 word.add_chart，传入 title、labels、amounts，保留可编辑工作簿。流程或架构图仅使用有来源且可读取的素材，通过 word.picture 插入，缺图列出需求。保留原表，补充题注，渲染检查图文位置并交付 DOCX 副本。",
+                ),
+              )
+            }
+          >
+            {t("智能配图与原生图表")}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              choose(
+                t(
+                  "先用 word.report_status 查缺章、重复段和数据来源，保留事实与原模板。调用 word.finalize 对副本自动排版并重新渲染，比较 quality_before 与 quality_delivered 的分项和总分。用 word.preview 和 word.render 核对 delivered 中的疑点页，检查遮挡、缺字和图片越界。退化时保留前一版，列出未解决的页码与原因，交付可编辑的 DOCX。缺少渲染器时明确说明，不推测分数。",
+                ),
+              )
+            }
+          >
+            {t("自动排版与评分")}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
               choose(t("请保留附件正文，统一标题层级、字体、段距和表格样式，检查分页并另存为 DOCX。"))
             }
           >
