@@ -1,0 +1,49 @@
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {MemoryRouter} from "react-router-dom";
+import {expect, it, vi} from "vitest";
+import {PreferencesProvider} from "../preferences/Preferences";
+import {useWorkspace} from "../stores/workspace";
+import type {Agent} from "../types";
+import {WorkspaceShell} from "./WorkspaceShell";
+
+vi.mock("../desktop/useServerStatus", () => ({useServerStatus: () => ({})}));
+
+it("keeps every pinned agent in order when an unpinned agent is active", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const previous = useWorkspace.getState();
+  const agents = Array.from({length: 13}, (_, i) => ({id: String(i), name: `Agent ${i}`}) as Agent);
+  const ids = agents.slice(1).map((agent) => agent.id);
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    useWorkspace.setState({agents, evalAgents: [], activeAgentId: "0", dockAgentIds: ids});
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/chat"]}>
+          <PreferencesProvider>
+            <WorkspaceShell>
+              <div />
+            </WorkspaceShell>
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    const dock = host.querySelector(".workspace-agent-strip > .agent-list");
+    expect(
+      Array.from(dock!.querySelectorAll<HTMLElement>("[data-agent-id]"), (node) => node.dataset.agentId),
+    ).toEqual(ids);
+    expect(host.querySelector(".workspace-agent-strip > .agent-more")).toBeTruthy();
+    await act(async () => useWorkspace.setState({activeAgentId: "12"}));
+    expect(dock!.querySelector<HTMLElement>(".active")?.dataset.agentId).toBe("12");
+  } finally {
+    await act(async () => root.unmount());
+    useWorkspace.setState(previous);
+    vi.unstubAllGlobals();
+  }
+});

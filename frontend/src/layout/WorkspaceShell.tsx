@@ -88,15 +88,18 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       : undefined;
   const pluginAppLabel = (app: PluginApp) => app.labels[language] ?? app.labels.en ?? app.name;
   const agentStripRef = useRef<HTMLElement>(null);
-  const [stripWidth, measureStrip] = useState(0);
+  const pendingPin = useRef<string | null>(null);
   useEffect(() => {
-    if (compact || view !== "chat") return;
-    const el = agentStripRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(() => measureStrip(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [compact, view]);
+    if (compact || view !== "chat" || agentsLoading) return;
+    const strip = agentStripRef.current;
+    const target = pendingPin.current ?? activeAgent?.id;
+    pendingPin.current = null;
+    if (!strip || !target || !dockAgentIds.includes(target)) return;
+    const item = Array.from(strip.querySelectorAll<HTMLElement>("[data-agent-id]")).find(
+      (node) => node.dataset.agentId === target,
+    );
+    item?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+  }, [compact, view, activeAgent?.id, dockAgentIds, agentsLoading]);
   // 用指针事件自己实现排序：HTML5 拖放在 WebView 里拖 button 不稳定，
   // 而且指针事件同时能覆盖顶部横向标签和窄屏侧栏两套布局。
   const pointerDragRef = useRef<{
@@ -207,11 +210,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     .map((id) => allAgents.find((agent) => agent.id === id))
     .filter((agent): agent is Agent => agent !== undefined);
   // 窄屏没有顶部 Dock，侧栏仍列出全部 Agent，便于直接切换。
-  const capacity = stripWidth ? Math.max(1, Math.floor((stripWidth - 180) / 145)) : dockAgents.length;
-  const folded = dockAgents.slice(0, capacity);
-  if (activeAgent && dockAgents.length > capacity && !folded.some((a) => a.id === activeAgent.id))
-    folded[capacity - 1] = activeAgent;
-  const visibleStripAgents = compact ? allAgents : folded;
+  const visibleStripAgents = compact ? allAgents : dockAgents;
   const allAgentsTitle = t("所有智能体 ({0})", allAgents.length);
   const query = agentSearch.trim().toLowerCase();
   const drawerAgents = query
@@ -374,7 +373,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           title={dockLabel}
           onClick={() => {
             if (docked) removeFromDock(agent.id);
-            else addToDock(agent.id);
+            else {
+              pendingPin.current = agent.id;
+              addToDock(agent.id);
+            }
           }}
         />
       </div>
@@ -382,22 +384,24 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   }
 
   const agentList = (
-    <section className="agent-list" aria-label="Agent" ref={compact ? undefined : agentStripRef}>
-      {compact && <div className="label">Agent</div>}
-      {agentsLoading && (
-        <div className="ui-card-loading">
-          <Spin />
-        </div>
-      )}
-      {agentsFailed && (
-        <Button size="small" onClick={() => void loadAgents()}>
-          {t("重试")}
-        </Button>
-      )}
-      {!compact && dockAgents.length === 0 && allAgents.length > 0 && !agentsLoading && !agentsFailed && (
-        <span className="agent-dock-empty">{t("从「所有智能体」添加要固定到 Dock 的智能体")}</span>
-      )}
-      {visibleStripAgents.map((agent) => renderAgentButton(agent))}
+    <>
+      <section className="agent-list" aria-label="Agent" ref={compact ? undefined : agentStripRef}>
+        {compact && <div className="label">Agent</div>}
+        {agentsLoading && (
+          <div className="ui-card-loading">
+            <Spin />
+          </div>
+        )}
+        {agentsFailed && (
+          <Button size="small" onClick={() => void loadAgents()}>
+            {t("重试")}
+          </Button>
+        )}
+        {!compact && dockAgents.length === 0 && allAgents.length > 0 && !agentsLoading && !agentsFailed && (
+          <span className="agent-dock-empty">{t("从「所有智能体」添加要固定到 Dock 的智能体")}</span>
+        )}
+        {visibleStripAgents.map((agent) => renderAgentButton(agent))}
+      </section>
       {!compact && (
         <Button
           type="button"
@@ -416,7 +420,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           </span>
         </Button>
       )}
-    </section>
+    </>
   );
 
   const sidebar = (

@@ -181,7 +181,15 @@ function ProtectedLayout() {
   return (
     <WorkspaceShell>
       <ErrorBoundary fallback={(reset) => <ErrorFallback compact onReset={reset} />}>
-        <Outlet />
+        <Suspense
+          fallback={
+            <div className="workspace-route-loading">
+              <Spin />
+            </div>
+          }
+        >
+          <Outlet />
+        </Suspense>
       </ErrorBoundary>
     </WorkspaceShell>
   );
