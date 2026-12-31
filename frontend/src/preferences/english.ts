@@ -1,4 +1,27 @@
 export const english = new Map<string, string>([
+  ["仅备用服务", "Backup only"],
+  ["主服务 {0} · 备用服务 {1}", "Primary {0} · Backup {1}"],
+  ["开始录制", "Start recording"],
+  ["自动故障切换", "Automatic failover"],
+  [
+    "只读。请检查策略权限、运行时配置开关和环境变量。",
+    "Read only. Check policy permissions, runtime settings and environment overrides.",
+  ],
+  [
+    "自动模式下，主服务暂时不可用时会将本次音频或文本发送给备用服务。",
+    "In automatic mode, audio or text is sent to the backup if the primary is temporarily unavailable.",
+  ],
+  ["画面不匹配，回放已停止。", "Frame mismatch. Replay stopped."],
+  ["文字输入会停止录制，请再次输入。", "Typing stops recording. Enter the text again."],
+  ["回放 {0} 步", "Replay {0} steps"],
+  ["停止 · {0} 步", "Stop · {0} steps"],
+  [
+    "最多录制 100 步，仅含点击、滚动和控制键。",
+    "Up to 100 clicks, scrolls and control keys. No text is recorded.",
+  ],
+  ["语音供应商", "Voice providers"],
+  ["仅主服务", "Primary only"],
+  ["回放完成", "Replay complete"],
   ["执行耗时 {0} 秒", "Duration: {0} s"],
   ["停止原因：{0}", "Stop reason: {0}"],
   ["未记录停止原因", "No stop reason recorded"],
@@ -5799,6 +5822,19 @@ export const english = new Map<string, string>([
   ],
   ["发送后将新建对话，并附上所选工作簿。", "Sending starts a new chat with the selected workbook attached."],
   ["发送给 Excel 专家", "Send to Excel expert"],
+  ["制作门店销售汇总表", "Build a store sales summary"],
+  [
+    "一季度甲店各月销售额为 12、15、18 万元，乙店为 10、14、16 万元。两家门店每月目标均为 15 万元。",
+    "In Q1, store A sold 120,000, 150,000 and 180,000 CNY. Store B sold 100,000, 140,000 and 160,000 CNY. Each store targets 150,000 CNY monthly.",
+  ],
+  [
+    "请在 Excel 中按月和门店列出实际销售额与目标，用公式计算达成率及差额，突出未达标月份，添加两家门店的趋势对比图。",
+    "List sales and targets by month and store in Excel. Calculate attainment and variance, highlight missed targets and chart both trends.",
+  ],
+  [
+    "核对两家门店的季度合计，确保图表只引用月度数据。区分输入列和公式列，标注金额单位，交付可编辑的 .xlsx。",
+    "Verify store totals and chart only monthly data. Distinguish inputs from formulas, label currency units and deliver an editable .xlsx.",
+  ],
   ["智能办公", "Office"],
   ["Word", "Word"],
   ["PPT", "PPT"],

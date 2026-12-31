@@ -36,7 +36,7 @@ export function workbookPreview(bytes: Uint8Array) {
     if ((sheet.getAttribute("state") ?? "visible") !== "visible") return [];
     const target = targets.get(sheet.getAttribute("r:id"));
     if (!target) return [];
-    const path = target.startsWith("/") ? target.slice(1) : "xl/" + target;
+    const path = target.startsWith("/") ? target.slice(1) : `xl/${target}`;
     if (!files[path]) return [];
     return [
       {
@@ -55,7 +55,7 @@ export function workbookPreview(bytes: Uint8Array) {
               const value = cell.querySelector("v")?.textContent ?? "";
               const formula = cell.querySelector("f")?.textContent;
               cells[col] = formula
-                ? "=" + formula
+                ? `=${formula}`
                 : type === "s"
                   ? (shared[Number(value)] ?? "")
                   : type === "inlineStr"

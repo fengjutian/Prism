@@ -85,6 +85,16 @@ class SettingSpec:
 WHITELIST: dict[str, SettingSpec] = {
     spec.key: spec
     for spec in (
+        *(
+            SettingSpec(
+                key=key,
+                value_type="str",
+                label=label,
+                description="primary / backup / auto",
+                choices=("primary", "backup", "auto"),
+            )
+            for key, label in (("voice_stt_route", "STT"), ("voice_tts_route", "TTS"))
+        ),
         SettingSpec(
             key="context_max_chars",
             value_type="int",

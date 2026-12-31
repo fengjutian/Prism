@@ -11,7 +11,7 @@ export function ExcelStudioButton({id, compact = false}: {id: string; compact?: 
       type={compact ? "text" : "default"}
       aria-label={t("进入 Excel 工作台")}
       title={t("进入 Excel 工作台")}
-      onClick={() => navigate("/office/excel/" + encodeURIComponent(id))}
+      onClick={() => navigate(`/office/excel/${encodeURIComponent(id)}`)}
     >
       {compact ? <FileSpreadsheet size={16} /> : t("进入 Excel 工作台")}
     </Button>

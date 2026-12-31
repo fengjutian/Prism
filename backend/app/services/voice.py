@@ -36,12 +36,65 @@ def _provider(*, stt: bool) -> tuple[str, str]:
     return settings.voice_base_url.strip(), settings.voice_api_key.strip()
 
 
+def providers(stt: bool) -> list[tuple[str, str, str]]:
+    main = (*_provider(stt=stt), (settings.voice_stt_model if stt else settings.voice_tts_model).strip())
+    if stt:
+        route = settings.voice_stt_route
+        backup = (
+            settings.voice_stt_backup_base_url.strip(),
+            settings.voice_stt_backup_api_key.strip(),
+            settings.voice_stt_backup_model.strip(),
+        )
+    else:
+        route = settings.voice_tts_route
+        backup = (
+            settings.voice_tts_backup_base_url.strip(),
+            settings.voice_tts_backup_api_key.strip(),
+            settings.voice_tts_backup_model.strip(),
+        )
+    if route == "backup":
+        return [backup] if all(backup) else []
+    if not all(main):
+        return []
+    return [main, backup] if route == "auto" and all(backup) else [main]
+
+
+def _send(
+    client: httpx.Client,
+    stt: bool,
+    targets: list[tuple[str, str, str]],
+    payload: dict[str, str],
+    files: dict[str, tuple[str, bytes, str]] | None = None,
+) -> httpx.Response:
+    path = "/audio/transcriptions" if stt else "/audio/speech"
+    for index, (base, key, model) in enumerate(targets):
+        body = {**payload, "model": model}
+        try:
+            response = client.post(
+                _endpoint(path, base),
+                headers=_headers(key),
+                data=body if stt else None,
+                files=files,
+                json=None if stt else body,
+            )
+            response.raise_for_status()
+            return response
+        except httpx.HTTPStatusError as exc:
+            code = exc.response.status_code
+            if index + 1 == len(targets) or (code not in (408, 429) and code < 500):
+                raise
+        except httpx.TransportError:
+            if index + 1 == len(targets):
+                raise
+    raise RuntimeError("No voice provider")
+
+
 def stt_configured() -> bool:
-    return bool(all(_provider(stt=True)) and settings.voice_stt_model.strip())
+    return bool(providers(True))
 
 
 def tts_configured() -> bool:
-    return bool(all(_provider(stt=False)) and settings.voice_tts_model.strip())
+    return bool(providers(False))
 
 
 def configured() -> bool:
@@ -72,14 +125,14 @@ def transcribe(
     language: str = "",
     transport: httpx.BaseTransport | None = None,
 ) -> str:
-    base, key = _provider(stt=True)
-    if not stt_configured():
+    targets = providers(True)
+    if not targets:
         raise AppError(ErrorCode.INTERNAL_ERROR, "语音 STT provider 未配置", status_code=503)
     if not data:
         raise AppError(ErrorCode.VALIDATION_ERROR, "音频不能为空", status_code=422)
     if len(data) > settings.voice_stt_max_bytes:
         raise AppError(ErrorCode.VALIDATION_ERROR, "音频超过体积上限", status_code=413)
-    form = {"model": settings.voice_stt_model.strip(), "response_format": "json"}
+    form = {"response_format": "json"}
     if language.strip():
         form["language"] = language.strip()
     try:
@@ -88,13 +141,7 @@ def transcribe(
             follow_redirects=False,
             transport=transport,
         ) as client:
-            response = client.post(
-                _endpoint("/audio/transcriptions", base),
-                headers=_headers(key),
-                data=form,
-                files={"file": (filename, data, content_type)},
-            )
-            response.raise_for_status()
+            response = _send(client, True, targets, form, {"file": (filename, data, content_type)})
             body = response.json()
     except AppError:
         raise
@@ -113,8 +160,8 @@ def synthesize(
     response_format: str = "mp3",
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[bytes, str]:
-    base, key = _provider(stt=False)
-    if not tts_configured():
+    targets = providers(False)
+    if not targets:
         raise AppError(ErrorCode.INTERNAL_ERROR, "语音 TTS provider 未配置", status_code=503)
     if not text.strip():
         raise AppError(ErrorCode.VALIDATION_ERROR, "text 不能为空", status_code=422)
@@ -122,7 +169,6 @@ def synthesize(
     if fmt not in _TTS_FORMATS:
         raise AppError(ErrorCode.VALIDATION_ERROR, f"不支持的音频格式：{fmt}", status_code=422)
     payload = {
-        "model": settings.voice_tts_model.strip(),
         "input": text.strip(),
         "voice": (voice or settings.voice_tts_voice).strip() or "alloy",
         "response_format": fmt,
@@ -133,12 +179,7 @@ def synthesize(
             follow_redirects=False,
             transport=transport,
         ) as client:
-            response = client.post(
-                _endpoint("/audio/speech", base),
-                headers=_headers(key),
-                json=payload,
-            )
-            response.raise_for_status()
+            response = _send(client, False, targets, payload)
             audio = response.content
     except AppError:
         raise

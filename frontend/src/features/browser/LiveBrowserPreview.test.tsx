@@ -63,6 +63,13 @@ it.each([false, true])("gates interaction on a frame revision (%s)", async (enab
       {revision, kind: "copy"},
       {revision, kind: "text", text: "中文"},
     ]);
+    const button = (label:string) => Array.from(host.querySelectorAll("button")).find(node=>node.textContent===label)!;
+    await act(async()=>button("开始录制").click());
+    await act(async()=>surface?.click());
+    await act(async()=>button("停止 · 1 步").click());
+    await act(async()=>button("回放 {0} 步").click());
+    expect(post.mock.calls.length).toBe(7);
+    expect(post.mock.calls[6]).toEqual(expect.arrayContaining(["/browser/sessions/test/click"]));
     expect(clipboard.writeText).toHaveBeenCalledWith("selection");
     await act(async () => toggle?.click());
     expect(host.querySelector("button[aria-label]")).toBeNull();

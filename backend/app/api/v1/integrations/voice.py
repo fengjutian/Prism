@@ -23,9 +23,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.deps import require_permission
+from app.core import runtime_config
 from app.core.config import settings
 from app.core.errors import AppError, ErrorCode
-from app.core.security import READ, WRITE_AGENTS, Principal
+from app.core.security import READ, WRITE_AGENTS, WRITE_POLICY, Principal
 from app.db.session import get_db
 from app.services import voice, voice_profiles
 from app.services.identity.ws_auth import (
@@ -82,6 +83,24 @@ class VoiceProfileUpdate(BaseModel):
     is_default: bool | None = None
 
 
+@router.get("/providers")
+def voice_providers(principal: Principal = Depends(require_permission(READ))):
+    return [
+        {
+            "service": kind,
+            "route": getattr(settings, f"voice_{kind}_route"),
+            "primary": getattr(settings, f"voice_{kind}_model") if all(voice._provider(stt=kind == "stt")) else "",
+            "backup": getattr(settings, f"voice_{kind}_backup_model")
+            if all(getattr(settings, f"voice_{kind}_backup_{field}").strip() for field in ("base_url", "api_key"))
+            else "",
+            "editable": principal.can(WRITE_POLICY)
+            and runtime_config.enabled()
+            and not runtime_config.env_explicit(f"voice_{kind}_route"),
+        }
+        for kind in ("stt", "tts")
+    ]
+
+
 @router.get("/status", response_model=VoiceStatusRead)
 def voice_status(
     _principal: Principal = Depends(require_permission(READ)),
@@ -90,8 +109,8 @@ def voice_status(
         configured=voice.configured(),
         stt_configured=voice.stt_configured(),
         tts_configured=voice.tts_configured(),
-        stt_model=settings.voice_stt_model,
-        tts_model=settings.voice_tts_model,
+        stt_model=(voice.providers(True) or [("", "", settings.voice_stt_model)])[0][2],
+        tts_model=(voice.providers(False) or [("", "", settings.voice_tts_model)])[0][2],
         tts_voice=settings.voice_tts_voice,
         streaming_enabled=bool(settings.voice_stream_enabled and voice.stt_configured()),
     )

@@ -41,6 +41,7 @@ from typing import Any
 
 from app.core.config import settings
 from app.services.browser.profiles import profiles_root, screenshots_root
+from app.services.browser.proxy import create_proxied
 
 _load_octop_browser = partial(import_module, "octop_browser")
 _load_profiles = partial(import_module, "octop_browser.profile")
@@ -227,6 +228,8 @@ async def _create(profile: str) -> Any:
         extra={"fields": {"profile": profile, "mode": cfg.browser_mode}},
     )
     manager = _load_profiles().ProfileManager(base_dir=profile_directory())
+    if settings.browser_proxy_server.strip():
+        return await create_proxied(BrowserSession, profile, cfg, manager, settings.browser_proxy_server.strip())
     return await BrowserSession.create(profile=profile, settings=cfg, profile_manager=manager)
 
 

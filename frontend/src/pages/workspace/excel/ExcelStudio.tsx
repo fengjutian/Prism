@@ -1,8 +1,8 @@
 import {Button, FilePicker, Textarea} from "@prism/ui";
 import {FileSpreadsheet, Upload, Send} from "lucide-react";
-import {useState, useEffect, useRef} from "react";
+import {useState, useEffect, useRef, useMemo} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
-import {artifactFilename} from "@shared/artifacts/artifactMedia";
+import {artifactFilename} from "@shared/media/artifactMedia";
 import {api, fetchArtifactBlob, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useWorkspace} from "../../../stores/workspace";
@@ -39,14 +39,16 @@ function Preview({file}: {file: File}) {
       live = false;
     };
   }, [file]);
+  const grid = useMemo(() => {
+    try {
+      return sheets?.[index]?.read();
+    } catch {
+      return undefined;
+    }
+  }, [sheets, index]);
   if (failed) return <p>{t("文件过大或格式不支持预览，请确认工作簿可正常打开。")}</p>;
   if (!sheets) return <p>{t("加载中…")}</p>;
-  let grid;
-  try {
-    grid = sheets[index].read();
-  } catch {
-    return <p>{t("无法预览工作表")}</p>;
-  }
+  if (!grid) return <p>{t("无法预览工作表")}</p>;
   const cols = Array.from({length: grid.width}, (_, i) => String.fromCharCode(65 + i));
   return (
     <>
@@ -237,7 +239,7 @@ export default function ExcelStudio() {
                 <Button
                   type="text"
                   onClick={() =>
-                    navigate("/office/excel/" + encodeURIComponent(book.id), {state: {excelPrompt: draft}})
+                    navigate(`/office/excel/${encodeURIComponent(book.id)}`, {state: {excelPrompt: draft}})
                   }
                 >
                   <FileSpreadsheet size={16} />
