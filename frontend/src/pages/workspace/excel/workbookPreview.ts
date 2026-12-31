@@ -65,6 +65,7 @@ export function workbookPreview(bytes: Uint8Array) {
             // Resolve strings and formulas only when a page or clipboard operation reads this row.
             const parse = () => {
               const cells: string[] = [];
+              const kinds: ("formula" | "numeric" | "text" | "error" | "boolean")[] = [];
               const formats: ("number" | "text" | "locked")[] = [];
 
               for (const cell of row.querySelectorAll("c")) {
@@ -80,15 +81,26 @@ export function workbookPreview(bytes: Uint8Array) {
                       : "text";
                 const value = cell.querySelector("v")?.textContent ?? "";
                 const formula = cell.querySelector("f")?.textContent;
-                cells[col] = formula
-                  ? `=${formula}`
-                  : type === "s"
-                    ? (shared[Number(value)] ?? "")
-                    : type === "inlineStr"
-                      ? (cell.querySelector("is")?.textContent ?? "")
-                      : value;
+                kinds[col] =
+                  formula != null
+                    ? "formula"
+                    : type === "e"
+                      ? "error"
+                      : type === "b"
+                        ? "boolean"
+                        : !type || type === "n"
+                          ? "numeric"
+                          : "text";
+                cells[col] =
+                  formula != null
+                    ? `=${formula}`
+                    : type === "s"
+                      ? (shared[Number(value)] ?? "")
+                      : type === "inlineStr"
+                        ? (cell.querySelector("is")?.textContent ?? "")
+                        : value;
               }
-              return {cells, formats};
+              return {cells, formats, kinds};
             };
             let parsed: ReturnType<typeof parse> | undefined;
             return {
@@ -98,13 +110,17 @@ export function workbookPreview(bytes: Uint8Array) {
                 parsed ??= parse();
                 return parsed.cells;
               },
+              get kinds() {
+                parsed ??= parse();
+                return parsed.kinds;
+              },
               get formats() {
                 parsed ??= parse();
                 return parsed.formats;
               },
             };
           });
-          return {values, width, locked};
+          return {values, width, locked, byRow: new Map(values.map((row) => [Number(row.number), row]))};
         },
       },
     ];

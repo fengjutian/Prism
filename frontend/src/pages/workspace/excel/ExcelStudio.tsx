@@ -1,3 +1,4 @@
+import {sheetCalculator} from "./sheetCalculation";
 import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
@@ -81,16 +82,44 @@ function Preview({
       return undefined;
     }
   }, [sheets, index]);
-  if (failed) return <p>{t("文件过大或格式不支持预览，请确认工作簿可正常打开。")}</p>;
-  if (!sheets) return <p>{t("加载中…")}</p>;
-  if (!grid) return <p>{t("无法预览工作表")}</p>;
-  const path = sheets[index].path;
-  const changes = revision?.changes ?? [];
-  const current = new Map(
-    changes.filter((change) => change.path === path).map((change) => [change.address, change]),
+  const [showResults, setShowResults] = useState(false);
+  const {language} = usePreferences();
+  const numberFormat = useMemo(
+    () => new Intl.NumberFormat(language, {maximumSignificantDigits: 12}),
+    [language],
+  );
+  const path = sheets?.[index]?.path ?? "";
+  const changes = revision?.changes;
+  const current = useMemo(
+    () =>
+      new Map(
+        (changes ?? []).filter((change) => change.path === path).map((change) => [change.address, change]),
+      ),
+    [changes, path],
   );
   const rowsPerPage = 30;
   const colsPerPage = 16;
+  const stats = useMemo(
+    () => (grid && selection ? sheetCalculator(grid, current)(bounds(selection)) : undefined),
+    [selection, grid, current],
+  );
+  const results = useMemo(() => {
+    const values = new Map<string, string>();
+    if (!showResults || !grid) return values;
+    const calculate = sheetCalculator(grid, current);
+    for (const row of grid.values.slice(offset.row, offset.row + rowsPerPage)) {
+      for (let col = offset.col; col < Math.min(grid.width, offset.col + colsPerPage); col++) {
+        if (row.kinds[col] !== "formula") continue;
+        const n = Number(row.number);
+        const result = calculate({left: col, right: col, top: n, bottom: n});
+        if (result.ok) values.set(columnLabel(col) + row.number, numberFormat.format(result.sum));
+      }
+    }
+    return values;
+  }, [showResults, grid, current, offset, numberFormat]);
+  if (failed) return <p>{t("文件过大或格式不支持预览，请确认工作簿可正常打开。")}</p>;
+  if (!sheets) return <p>{t("加载中…")}</p>;
+  if (!grid) return <p>{t("无法预览工作表")}</p>;
   const visibleRows = grid.values.slice(offset.row, offset.row + rowsPerPage);
   const cols = Array.from({length: Math.min(colsPerPage, grid.width - offset.col)}, (_, i) =>
     columnLabel(offset.col + i),
@@ -126,8 +155,8 @@ function Preview({
     const updates = batch ?? (editing ? [editing] : []);
     if (!updates.length || !bytes.current || !grid) return;
     const touched = new Set(updates.map((change) => change.address));
-    const next = changes.filter((change) => change.path !== path || !touched.has(change.address));
-    const originals = new Map(grid.values.map((row) => [Number(row.number), row]));
+    const next = (changes ?? []).filter((change) => change.path !== path || !touched.has(change.address));
+    const originals = grid.byRow;
     for (const update of updates) {
       const {row, col} = coordinate(update.address);
       const original = originals.get(row);
@@ -250,7 +279,7 @@ function Preview({
       </div>
       <small>
         {t(
-          "已载入 {0} 行，最右列 {1}。公式显示原文，不重算。",
+          "已载入 {0} 行，最右列 {1}。试算仅供预览，不写入工作簿。",
           grid.values.length,
           columnLabel(grid.width - 1),
         )}
@@ -279,6 +308,19 @@ function Preview({
           ? t("包含保护、合并单元格或数组公式的工作表仅供预览。")
           : t("按住 Shift 扩选，双击编辑。Ctrl+C 复制，Ctrl+V 批量粘贴。公式只读。")}
       </small>
+      <div className="xs-actions">
+        <Button
+          size="small"
+          type={showResults ? "primary" : "default"}
+          aria-pressed={showResults}
+          onClick={() => setShowResults(!showResults)}
+        >
+          {t("显示试算值")}
+        </Button>
+        {showResults && (
+          <small>{t("支持同表四则运算及 SUM、AVERAGE、MIN、MAX、COUNT。无法试算时显示公式原文。")}</small>
+        )}
+      </div>
       <div className="xs-formula">
         <code>{area?.range ?? "—"}</code>
         <i>fx</i>
@@ -343,6 +385,44 @@ function Preview({
           {invalid && <p role="alert">{t("无法修改，请检查数据类型、内容或工作簿大小。")}</p>}
         </>
       )}
+      {stats && area && (
+        <div className="xs-stats" role="status">
+          {stats.ok ? (
+            area.left === area.right && area.top === area.bottom ? (
+              selectedRow?.kinds[column] === "formula" ? (
+                <strong>{t("公式试算值 {0}", numberFormat.format(stats.sum))}</strong>
+              ) : (
+                <span>{t("已选中 {0}", area.range)}</span>
+              )
+            ) : (
+              <>
+                <span>{t("非空 {0}", stats.filled)}</span>
+                <span>{t("数值 {0}", stats.count)}</span>
+                {stats.average !== null && stats.min !== null && stats.max !== null && (
+                  <>
+                    <strong>{t("合计 {0}", numberFormat.format(stats.sum))}</strong>
+                    <span>{t("平均值 {0}", numberFormat.format(stats.average))}</span>
+                    <span>{t("最小值 {0}", numberFormat.format(stats.min))}</span>
+                    <span>{t("最大值 {0}", numberFormat.format(stats.max))}</span>
+                  </>
+                )}
+              </>
+            )
+          ) : (
+            <span>
+              {stats.problem === "cycle"
+                ? t("检测到循环引用，无法试算。")
+                : stats.problem === "zero"
+                  ? t("除数为零，无法试算。")
+                  : stats.problem === "limit"
+                    ? t("计算范围或引用层数超出试算限制。")
+                    : stats.problem === "error"
+                      ? t("选区或引用的单元格存在数值错误。")
+                      : t("包含暂不支持的公式或引用，请在 Excel 中重算。")}
+            </span>
+          )}
+        </div>
+      )}
       <div className="xs-scroll" key={`${path}:${offset.row}:${offset.col}`}>
         <div
           className="xs-grid"
@@ -381,9 +461,10 @@ function Preview({
                     data-edited={!!change}
                     data-selected={!!highlighted}
                     data-active={address === active}
+                    data-calculated={results.has(address)}
                     aria-pressed={!!highlighted}
                     title={value}
-                    aria-label={t("选中 {0}，当前值为 {1}", address, value)}
+                    aria-label={t("选中 {0}，当前值为 {1}", address, results.get(address) ?? value)}
                     onCopy={(event) => {
                       if (!area || !highlighted) return;
                       event.preventDefault();
@@ -455,7 +536,7 @@ function Preview({
                       }
                     }}
                   >
-                    {value}
+                    {results.get(address) ?? value}
                   </UnstyledButton>
                 );
               })}

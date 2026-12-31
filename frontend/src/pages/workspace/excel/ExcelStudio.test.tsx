@@ -16,6 +16,7 @@ import {zipSync, strToU8, unzipSync} from "fflate";
 import {editWorkbook} from "./workbookEdit";
 import {pasteChanges, copyRange} from "./sheetClipboard";
 import {columnLabel, coordinate} from "./sheetCoordinates";
+import {sheetCalculator} from "./sheetCalculation";
 import {workbookPreview} from "./workbookPreview";
 const encode = (value: string) => new Uint8Array(strToU8(value));
 const data = zipSync({
@@ -106,7 +107,10 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     ).join("");
     const path = "xl/worksheets/sheet1.xml";
     source[path] = encode(
-      new TextDecoder().decode(source[path]).replace("</sheetData>", `${extra}</sheetData>`),
+      new TextDecoder()
+        .decode(source[path])
+        .replace("SUM(A1:B1)", "SUM(A2:B2)")
+        .replace("</sheetData>", `${extra}</sheetData>`),
     );
   }
   vi.spyOn(client, "fetchArtifactBlob").mockResolvedValue(new Blob([new Uint8Array(zipSync(source))]));
@@ -162,6 +166,8 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
       expect(host.querySelector(".xs-cell")?.textContent).toBe("Total");
       await click("重做修改");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      await click("显示试算值");
+      expect(host.querySelector('[data-calculated="true"]')?.textContent).toBe("0");
       const pasteEvent = new Event("paste", {bubbles: true, cancelable: true});
       Object.defineProperty(pasteEvent, "clipboardData", {value: {getData: () => "ABC\t12"}});
       await act(async () => {
@@ -172,13 +178,18 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
       await click("应用到副本");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("ABC");
       expect(host.querySelectorAll(".xs-cell")[1].textContent).toBe("12");
+      expect(host.querySelector('[data-calculated="true"]')?.textContent).toBe("12");
       await click("撤销修改");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      expect(host.querySelector('[data-calculated="true"]')?.textContent).toBe("0");
       await click("另存 Excel 副本");
       expect(save.mock.calls[0][1]).toBe("Report-edited.xlsx");
     }
     if (!edited) {
       await click("=SUM(A1:B1)");
+      expect(host.querySelector(".xs-stats")?.textContent).toContain("公式试算值 0");
+      await click("显示试算值");
+      expect(host.querySelector('[data-calculated="true"]')?.textContent).toBe("0");
       expect(host.querySelector<HTMLInputElement>('input[aria-label="单元格值或公式"]')?.value).toBe(
         "=SUM(A1:B1)",
       );
@@ -188,6 +199,8 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
           ?.dispatchEvent(new MouseEvent("click", {shiftKey: true, bubbles: true}));
       });
       expect(host.textContent).toContain("Q1!A2:C2");
+      expect(host.querySelector(".xs-stats")?.textContent).toContain("非空 2");
+      expect(host.querySelector(".xs-stats")?.textContent).toContain("数值 1");
       await click("解释公式");
       expect(host.querySelector("textarea")?.value).toContain("引用范围");
     }
@@ -290,4 +303,53 @@ it("rejects a paste as a whole on formula, shape and size errors", () => {
   expect(() => paste("a\n".repeat(501))).toThrow();
   expect(paste('"a\tb"\t3')[0].value).toBe("a\tb");
   expect(paste("1\t")[1].value).toBe("");
+});
+
+function formulaGrid(formula: string) {
+  const archive = unzipSync(data);
+  archive["xl/worksheets/sheet1.xml"] = encode(`<worksheet><sheetData>
+ <row r="1"><c r="A1"><v>4</v></c><c r="B1"><v>6</v></c><c r="C1" t="inlineStr"><is><t>=1+2</t></is></c></row>
+ <row r="2"><c r="A2"><f>SUM($A$1:B1)</f><v>999</v></c><c r="B2"><f>${formula}</f><v>999</v></c></row>
+ </sheetData></worksheet>`);
+  return workbookPreview(zipSync(archive))[0].read();
+}
+const formulaCell = {left: 1, right: 1, top: 2, bottom: 2};
+it("calculates dependent expressions from edits rather than cached results", () => {
+  const grid = formulaGrid("(A2+AVERAGE(A1:C1))*2-10%*B1");
+  const calculate = sheetCalculator(grid, new Map());
+  expect(calculate(formulaCell)).toMatchObject({ok: true, sum: 29.4});
+  const edit = {address: "A1", path: "sheet", value: "10", numeric: true};
+  const revised = sheetCalculator(grid, new Map([["A1", edit]]));
+  expect(revised(formulaCell)).toMatchObject({ok: true, sum: 47.4});
+  expect(revised({left: 0, right: 2, top: 1, bottom: 1})).toMatchObject({
+    filled: 3,
+    count: 2,
+    sum: 16,
+    average: 8,
+    min: 6,
+    max: 10,
+  });
+});
+it.each([
+  ["MIN(B1:A1)+MAX($A1:B$1)+COUNT(A1:C1)", 12],
+  ["-A1+B1/2", -1],
+  ["SUM(C1, A1, 3, B1)", 13],
+])("evaluates %s", (formula, expected) => {
+  expect(sheetCalculator(formulaGrid(formula), new Map())(formulaCell)).toMatchObject({
+    ok: true,
+    sum: expected,
+  });
+});
+it.each([
+  ["A2/B3", "zero"],
+  ["SUM(A1:B2)", "cycle"],
+  ["Other!A1", "unsupported"],
+  ["IF(A1,1,2)", "unsupported"],
+  ["AVERAGE(C1:C3)", "zero"],
+  ["SUM(A3:XFD1048576)", "limit"],
+])("does not display partial totals for %s", (formula, problem) => {
+  expect(sheetCalculator(formulaGrid(formula), new Map())({...formulaCell, left: 0})).toEqual({
+    ok: false,
+    problem,
+  });
 });
