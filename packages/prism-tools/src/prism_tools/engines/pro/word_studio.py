@@ -80,7 +80,7 @@ def design(doc, accent):
             in_chapter
             and style == "BodyText"
             and not paragraph._p.xpath("./w:pPr/w:numPr")
-            and re.fullmatch(r"[一二三四五六七八九十]{1,3}、[\u4e00-\u9fffA-Za-z0-9（）与 ]{2,24}", paragraph.text)
+            and re.fullmatch(r"[一二三四五六七八九十]{1,3}、[\u4e00-\u9fffA-Za-z0-9（） ]{2,24}", paragraph.text)
         ):
             paragraph.style = "Heading 2"
     for name in ("Title", "Caption", "Quote"):

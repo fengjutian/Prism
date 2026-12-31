@@ -10,7 +10,8 @@ TOOLS = {
         False,
     ),
     "word.design": (
-        "整篇美化首选，统一标题、正文、题注、表格和引用，识别章内中文序号小标题。建议 points=11 磅、margin=20 毫米；低于 9 磅回退到 11，常规纸张低于 10 毫米回退到 20",
+        "整篇美化首选，统一标题、正文、题注、表格和引用，识别章内中文序号小标题。"
+        "建议 points=11 磅、margin=20 毫米；低于 9 磅回退到 11，常规纸张低于 10 毫米回退到 20",
         "path theme family points margin",
         False,
     ),
@@ -56,7 +57,9 @@ TOOLS = {
     "word.table_csv": ("导出指定表格CSV", "path index", False),
     "word.statistics": ("统计字数段落和表格", "path", True),
     "word.apply_theme": (
-        "仅设置正文与标题主题、字体、字号和页边距。建议 points=11 磅、margin=20 毫米；低于 9 磅回退到 11，常规纸张低于 10 毫米回退到 20。整篇美化用 word.design",
+        "仅设置正文与标题主题、字体、字号和页边距。"
+        "建议 points=11 磅、margin=20 毫米；低于 9 磅回退到 11，常规纸张低于 10 毫米回退到 20。"
+        "整篇美化用 word.design",
         "path theme family points margin",
         False,
     ),

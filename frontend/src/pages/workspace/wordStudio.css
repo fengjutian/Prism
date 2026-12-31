@@ -501,12 +501,12 @@
   gap: 12px;
 }
 .ws-detail .ws-preview {
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: 12px;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 8px;
 }
 .ws-detail .ws-pages {
   scrollbar-width: thin;
-  padding-inline-end: 8px;
+  padding-inline-end: 4px;
 }
 .ws-detail .ws-pages button {
   max-width: 100%;
@@ -534,6 +534,7 @@
 .ws-thumb {
   display: block;
   width: 84px;
+  max-width: 100%;
   margin-bottom: 5px;
   border-radius: 2px;
   background: white;
