@@ -3,7 +3,7 @@ import {splitDiff} from "./splitDiff";
 import {useCallback, useEffect, useState} from "react";
 import {request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {tr} from "../../../preferences/translator";
 import type {Run, RunEvent, ToolInvocation} from "../../../types";
 

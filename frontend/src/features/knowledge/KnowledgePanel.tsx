@@ -1,7 +1,7 @@
 import {UnstyledButton} from "@prism/ui";
 import {Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {useCallback, useEffect, useRef, useState} from "react";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {useNavigate} from "react-router-dom";
 import {Drawer, Empty, Pagination, Table, Tag, Text, Upload} from "@prism/ui";
 import type {TableColumnsType, UploadProps} from "@prism/ui";

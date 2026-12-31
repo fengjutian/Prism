@@ -8,7 +8,7 @@ import {useChat} from "../../../stores/chat";
 import type {ToolResultEntry} from "../../../types";
 import {VerificationSummary} from "../messages/VerificationSummary";
 import {ContextUsage} from "../history/HistoryAndUsage";
-import {useVisibleInterval} from "../../../shared/useVisibleInterval";
+import {useVisibleInterval} from "@shared/hooks/useVisibleInterval";
 import {findSlashCommand, loadSlashCatalog} from "../slash/slashCommands";
 
 type Snapshot = {

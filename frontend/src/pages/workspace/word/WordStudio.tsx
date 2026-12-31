@@ -42,7 +42,7 @@ import {WordEditor} from "../../../features/artifact-center/WordEditor";
 import {blankWord} from "../../../features/artifact-center/docxEditing";
 import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../../preferences/Preferences";
-import {artifactFilename} from "../../../shared/artifactMedia";
+import {artifactFilename} from "@shared/media/artifactMedia";
 import {fileSize} from "../../../shared/format";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";

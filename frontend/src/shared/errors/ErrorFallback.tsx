@@ -1,7 +1,7 @@
 import {Button} from "@prism/ui";
 import {MessageCircle, RotateCw} from "lucide-react";
 import {useNavigate} from "react-router-dom";
-import {usePreferences} from "../preferences/Preferences";
+import {usePreferences} from "../../preferences/Preferences";
 
 import dino from "./lost-dino.svg";
 import "./error-fallback.css";

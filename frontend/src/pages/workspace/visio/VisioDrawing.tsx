@@ -21,7 +21,7 @@ import {useChat} from "../../../stores/chat";
 import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
 import type {Agent, Artifact} from "../../../types";
-import {artifactFilename} from "../../../shared/artifactMedia";
+import {artifactFilename} from "@shared/media/artifactMedia";
 import {drawingPages} from "./visioPreview";
 
 export function VisioSubmit({

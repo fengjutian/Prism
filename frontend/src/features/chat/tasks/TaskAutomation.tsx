@@ -1,7 +1,7 @@
 import {Button, Drawer, Input, Popconfirm} from "@prism/ui";
 import {useState} from "react";
 import {api, request} from "../../../api";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {useChat} from "../../../stores/chat";
 import {usePreferences} from "../../../preferences/Preferences";
 import {tr} from "../../../preferences/translator";

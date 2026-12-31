@@ -1,12 +1,12 @@
 import {Clock3, History, Monitor, Plus, RefreshCw} from "lucide-react";
 import {useCallback, useRef, useState} from "react";
 import {Button, Inline, Modal, Skeleton, Tabs} from "@prism/ui";
-import {ArtifactImage} from "@shared/app/ArtifactImage";
+import {ArtifactImage} from "@shared/media/ArtifactImage";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {api, request} from "../../api";
 import type {BrowserSession} from "../../types";
 import {usePreferences} from "../../preferences/Preferences";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {BrowserEnvironmentList} from "./BrowserEnvironmentList";
 import {BrowserHistoryList} from "./BrowserHistoryList";
 import {BrowserSessionList} from "./BrowserSessionList";

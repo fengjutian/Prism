@@ -1,5 +1,5 @@
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {
   Alert,
   Button,

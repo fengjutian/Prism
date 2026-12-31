@@ -26,7 +26,7 @@ import {useLocation, useNavigate} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {RunFilePreview} from "../../../features/chat/messages/RunEvidence";
 import {usePreferences} from "../../../preferences/Preferences";
-import {artifactFilename} from "../../../shared/artifactMedia";
+import {artifactFilename} from "@shared/media/artifactMedia";
 import {fileSize} from "../../../shared/format";
 import {useChat} from "../../../stores/chat";
 import {useAuth} from "../../../stores/auth";

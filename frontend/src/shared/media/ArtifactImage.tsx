@@ -2,7 +2,7 @@ import {ImagePreview, UnstyledButton} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {usePreferences} from "../../preferences/Preferences";
 import type {Artifact} from "../../types";
-import {artifactFilename, artifactImageUrl} from "../artifactMedia";
+import {artifactFilename, artifactImageUrl} from "./artifactMedia";
 import {Tooltip, Spin} from "@prism/ui";
 
 /**

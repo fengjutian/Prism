@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from "react";
 import {Alert, Button, Card, Inline, Input, Modal, Select, Tag} from "@prism/ui";
 import {request} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import type {Team} from "../../types";
 import {watchTeam} from "./teamStream";
 

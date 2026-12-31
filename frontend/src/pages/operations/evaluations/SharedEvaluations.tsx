@@ -13,7 +13,7 @@ import {
 import {useEffect, useState} from "react";
 import {request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {useWorkspace} from "../../../stores/workspace";
 import type {Suite, Version} from "./evalLibrary";
 import {EvaluationTrends} from "./EvaluationTrends";

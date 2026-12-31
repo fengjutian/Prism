@@ -2,7 +2,7 @@ import {Button, Disclosure, DisclosureSummary, Input, Popconfirm} from "@prism/u
 import {useEffect, useRef, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {useChat} from "../../../stores/chat";
 import type {Conversation, WorkflowExecutionDetail} from "../../../types";
 import {

@@ -5,7 +5,7 @@ import {useState, useEffect} from "react";
 import {useNavigate} from "react-router-dom";
 import {api, downloadArtifact} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {artifactFilename} from "../../../shared/artifactMedia";
+import {artifactFilename} from "@shared/media/artifactMedia";
 import {fileSize} from "../../../shared/format";
 import {useChat} from "../../../stores/chat";
 import {useWorkspace} from "../../../stores/workspace";

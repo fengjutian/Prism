@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useMemo, useState} from "react";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {
   CopyButton,
   Alert,

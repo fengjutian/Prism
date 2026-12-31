@@ -2,8 +2,8 @@ import {ArrowLeftRight, Globe, Monitor, Image as ImageIcon, CircleAlert, LoaderC
 import {Disclosure, DisclosureSummary, Select} from "@prism/ui";
 import {useEffect, useState} from "react";
 import {api, request} from "../../../api";
-import {ArtifactImage} from "@shared/app/ArtifactImage";
-import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
+import {ArtifactImage} from "@shared/media/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "@shared/media/artifactMedia";
 import {usePreferences} from "../../../preferences/Preferences";
 import type {Artifact} from "../../../types";
 import "./compareScreenshots.css";

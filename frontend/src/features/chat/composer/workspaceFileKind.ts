@@ -1,5 +1,5 @@
-import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
-import {formatHtml} from "../../../shared/htmlFormat";
+import {artifactFilename, isImageArtifact} from "@shared/media/artifactMedia";
+import {formatHtml} from "@shared/format/htmlFormat";
 
 /** 右侧编辑器怎么展示这个文件。`unknown` 需要读一小段字节再猜。 */
 export type WorkspaceFileKind = "image" | "text" | "unknown";

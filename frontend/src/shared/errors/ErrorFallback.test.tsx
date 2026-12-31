@@ -2,7 +2,7 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter, useLocation} from "react-router-dom";
 import {expect, it, vi} from "vitest";
-import {PreferencesProvider} from "../preferences/Preferences";
+import {PreferencesProvider} from "../../preferences/Preferences";
 import {ErrorFallback} from "./ErrorFallback";
 
 function Location() {

@@ -3,7 +3,7 @@ import {useCallback, useEffect, useRef, useState} from "react";
 import {api, request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {tr} from "../../../preferences/translator";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import type {Conversation, Run, RunEvent, ToolInvocation} from "../../../types";
 import {notificationsKey} from "../tasks/taskState";
 import {RunSnapshots} from "./RunSnapshots";

@@ -10,7 +10,7 @@ import type {ReactNode} from "react";
 import {Link} from "react-router-dom";
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger} from "@prism/ui";
 import {downloadMessageAttachment} from "../../../api";
-import {useVisibleInterval} from "../../../shared/useVisibleInterval";
+import {useVisibleInterval} from "@shared/hooks/useVisibleInterval";
 import {usePreferences} from "../../../preferences/Preferences";
 import {decodeStreamLog} from "../../../stores/chat";
 import {AgentAvatar} from "@shared/app/AgentAvatar";

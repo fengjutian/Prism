@@ -5,7 +5,7 @@ import {VisibleWatermark} from "@shared/app/VisibleWatermark";
 import {getApiBase} from "../../client/config";
 import {authedInit, request, tokenStore} from "../../client/transport";
 import {usePreferences} from "../../preferences/Preferences";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 
 export function LiveBrowserPreview({profile}: {profile: string}) {
   const {t} = usePreferences();

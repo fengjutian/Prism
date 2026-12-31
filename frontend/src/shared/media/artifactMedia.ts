@@ -1,4 +1,4 @@
-import {api} from "../api";
+import {api} from "../../api";
 
 /** 界面能内联渲染的图片扩展名；必须与后端 `INLINE_IMAGE_TYPES` 保持一致。 */
 const IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "webp", "gif", "bmp"]);

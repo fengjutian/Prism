@@ -1,6 +1,6 @@
 import {Alert, Button, CopyButton, Input, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {useVisibleInterval} from "../../../shared/useVisibleInterval";
+import {useVisibleInterval} from "@shared/hooks/useVisibleInterval";
 import {
   CornerDownLeft,
   Download,

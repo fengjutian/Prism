@@ -24,8 +24,8 @@ import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";
 import {VisibleWatermark} from "@shared/app/VisibleWatermark";
-import {ArtifactImage} from "@shared/app/ArtifactImage";
-import {artifactFilename, isImageArtifact} from "../../shared/artifactMedia";
+import {ArtifactImage} from "@shared/media/ArtifactImage";
+import {artifactFilename, isImageArtifact} from "@shared/media/artifactMedia";
 
 const SENSITIVITY_COLOR: Record<SensitivityLevel, TagColor> = {
   L1: "success",

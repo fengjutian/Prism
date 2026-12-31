@@ -2,7 +2,7 @@ import {Button, Disclosure, DisclosureSummary, Progress, Tag, Tree, type TreeNod
 import {useCallback, useEffect, useMemo, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {
   blockingStages,
   parseHandoff,

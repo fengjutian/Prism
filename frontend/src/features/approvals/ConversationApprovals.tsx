@@ -3,7 +3,7 @@ import {create} from "zustand";
 import {ApiError, api} from "../../api";
 import {notifyPendingApproval} from "../../desktop/approvalNotifications";
 import {usePreferences} from "../../preferences/Preferences";
-import {usePolling} from "../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {ApprovalArguments, unsafeMove} from "./ApprovalArguments";
 import {Button, Inline} from "@prism/ui";
 import {time} from "../../shared/format";

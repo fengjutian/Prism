@@ -44,7 +44,7 @@ import {PlanBoard} from "../tasks/PlanBoard";
 import {ModelCompare} from "../agents/ModelCompare";
 import {SavedMessages} from "../conversation/ChatShelf";
 import {useAuth} from "../../../stores/auth";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import {assessmentFor} from "../tasks/taskState";
 
 type RunWatchState = {status: Run["status"] | "unreachable"} | null;

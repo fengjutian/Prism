@@ -2,7 +2,7 @@ import {Button, Checkbox, Disclosure, DisclosureSummary, Input, Modal, Tag} from
 import {useState} from "react";
 import {request} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 
 type Rule = {enabled: boolean; threshold: number; webhook: boolean};
 type History = Rule & {

@@ -2,7 +2,7 @@ import {Alert, Button, Card, Empty, Form, Input, Progress, Statistic, Tabs, Tag}
 import {useCallback, useEffect, useState} from "react";
 import {api} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
-import {usePolling} from "../../../shared/usePolling";
+import {usePolling} from "@shared/hooks/usePolling";
 import type {
   KnowledgeGraphAlias,
   KnowledgeGraphAliasPreview,
