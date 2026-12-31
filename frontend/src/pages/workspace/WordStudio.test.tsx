@@ -89,13 +89,16 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
       ),
     );
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
+    await click("返回工作台");
+    expect(host.querySelector(".ws-launch, .ws-compose, .ws-write, .ws-templates")).toBeNull();
+    expect(host.textContent).toContain("最近文档");
     expect(host.textContent).toContain("Report.DOCX");
     expect(host.textContent).not.toContain("private.txt");
     await click("新建文档");
     const dialog = document.querySelector('[role="dialog"]');
     expect(dialog?.querySelector('input[aria-label="文档名称"]')).toBeTruthy();
     const dialogClick = async (text: string) => {
-      const button = Array.from(dialog?.querySelectorAll("button") ?? []).find(
+      const button = Array.from(document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')).find(
         (b) => b.textContent?.trim() === text,
       );
       expect(button).toBeTruthy();
@@ -115,7 +118,7 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     await dialogClick("AI 写作");
     expect(dialog?.querySelector("textarea")?.value).toBe("测试草稿");
     await dialogClick("取消");
-    expect(host.querySelector("textarea")?.value).toBe("测试草稿");
+    expect(host.querySelector("textarea")).toBeNull();
     await click("模板中心");
     expect(host.querySelector(".ws-launch, .ws-compose, .ws-recent, .ws-write")).toBeNull();
     expect(host.querySelectorAll(".ws-template-grid button")).toHaveLength(6);
@@ -137,15 +140,16 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     await click("合同");
     expect(host.querySelector("textarea")?.value).toContain("合同");
     await click("返回工作台");
-    expect(host.querySelector("textarea")?.value).toBe("测试草稿");
-    await click("空白文档");
+    expect(host.querySelector("textarea")).toBeNull();
+    await click("新建文档");
+    await dialogClick("创建空白文档");
     expect(host.textContent).toContain("空白文档.docx");
     expect(host.querySelector(".ws-launch, .ws-compose, .ws-recent, .ws-write")).toBeNull();
     await click("Word 专家");
     expect(host.querySelector(".ws-write")).toBeTruthy();
     expect(host.querySelector<HTMLTextAreaElement>(".ws-write textarea")?.value).toBe("");
     await click("返回工作台");
-    expect(host.querySelector("textarea")?.value).toBe("测试草稿");
+    expect(host.querySelector("textarea")).toBeNull();
     await click("2");
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({offset: 10, limit: 10, docx_only: true}));
     expect(host.textContent).toContain("Last.docx");
@@ -155,8 +159,8 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     await click("技术方案");
     await click("套用模板");
     expect(host.querySelector("textarea")?.value).toContain("技术方案");
-    await click("投标书");
-    expect(host.querySelector("textarea")?.value).toContain("投标");
+    expect(host.querySelector(".ws-recent")).toBeNull();
+    await click("返回工作台");
     await click("打开");
     expect(host.querySelector('[data-testid="preview"]')?.textContent).toBe("Report.DOCX");
     await click("质量检查");

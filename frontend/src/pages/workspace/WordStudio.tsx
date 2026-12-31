@@ -175,6 +175,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     setDirty(false);
     setRevision((n) => n + 1);
   }
+  const [writing, setWriting] = useState(Boolean(initial));
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
   const [showExpert, setShowExpert] = useState(Boolean(id));
@@ -486,12 +487,25 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       <Button onClick={() => setCursor({...cursor})}>{t("重试")}</Button>
     </div>
   );
-  const options = wordTaskPrompts(t, activeTemplate === undefined ? "common" : category);
-  const gallery = (
-    <div className="ws-box ws-templates">
-      <div className="ws-actions">
-        <strong>{t("企业模板中心")}</strong>
-        {activeTemplate !== undefined && (
+  if (writing && !id && !file) {
+    return (
+      <div key="writing" className="workspace-page word-studio">
+        <div className="ws-actions">
+          <Button disabled={busy} icon={<ArrowLeft size={16} />} onClick={() => setWriting(false)}>
+            {t("返回工作台")}
+          </Button>
+          <strong>{t("AI 写作")}</strong>
+        </div>
+        <div className="ws-compose">{assistant}</div>
+      </div>
+    );
+  }
+  if (activeTemplate !== undefined) {
+    const options = wordTaskPrompts(t, category);
+    const gallery = (
+      <div className="ws-box ws-templates">
+        <div className="ws-actions">
+          <strong>{t("企业模板中心")}</strong>
           <TemplateCategories
             value={category}
             onChange={(next) => {
@@ -499,28 +513,26 @@ function Studio({id, initial}: {id?: string; initial: string}) {
               setActiveTemplate(wordTaskPrompts(t, next)[0][0]);
             }}
           />
-        )}
+        </div>
+        <div className="ws-template-grid">
+          {options.map(([key, label]) => {
+            const Icon = templateIcons[key] ?? FileText;
+            return (
+              <Button
+                key={key}
+                icon={<Icon size={20} />}
+                disabled={busy}
+                aria-pressed={activeTemplate === key}
+                type={activeTemplate === key ? "primary" : "default"}
+                onClick={() => setActiveTemplate(key)}
+              >
+                {label}
+              </Button>
+            );
+          })}
+        </div>
       </div>
-      <div className="ws-template-grid">
-        {options.map(([key, label, text]) => {
-          const Icon = templateIcons[key] ?? FileText;
-          return (
-            <Button
-              key={key}
-              icon={<Icon size={20} />}
-              disabled={busy}
-              aria-pressed={(activeTemplate ?? selected) === key}
-              type={(activeTemplate ?? selected) === key ? "primary" : "default"}
-              onClick={() => (activeTemplate === undefined ? choose(text, key) : setActiveTemplate(key))}
-            >
-              {label}
-            </Button>
-          );
-        })}
-      </div>
-    </div>
-  );
-  if (activeTemplate !== undefined) {
+    );
     const template = options.find(([key]) => key === activeTemplate);
     const content = templateDrafts[activeTemplate] ?? template?.[2] ?? "";
     return (
@@ -540,6 +552,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
                 disabled={!content.trim()}
                 onClick={() => {
                   setActiveTemplate(undefined);
+                  setWriting(true);
                   choose(content, activeTemplate);
                   requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
                 }}
@@ -664,15 +677,31 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     <div className="workspace-page word-studio ws-home">
       <div className="word-studio-row">
         <h2>{t("Word 工作台")}</h2>
-        <Button
-          type="primary"
-          icon={<FilePlus2 size={16} />}
-          disabled={busy}
-          aria-haspopup="dialog"
-          onClick={() => setCreating(true)}
-        >
-          {t("新建文档")}
-        </Button>
+        <div className="ws-actions">
+          <Button
+            disabled={busy}
+            onClick={() => {
+              const group =
+                (["common", "project", "business"] as const).find((group) =>
+                  wordTaskPrompts(t, group).some(([key]) => key === selected),
+                ) ?? "common";
+              setCategory(group);
+              setActiveTemplate(selected || "minutes");
+            }}
+          >
+            <LayoutTemplate size={16} />
+            {t("模板中心")}
+          </Button>
+          <Button
+            type="primary"
+            icon={<FilePlus2 size={16} />}
+            disabled={busy}
+            aria-haspopup="dialog"
+            onClick={() => setCreating(true)}
+          >
+            {t("新建文档")}
+          </Button>
+        </div>
       </div>
       {creating && (
         <CreateWordDialog
@@ -685,6 +714,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
                 replaceFile(result.file);
               } else {
                 replaceFile();
+                setWriting(true);
                 choose(result.text, result.template);
                 requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
               }
@@ -692,58 +722,6 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           }}
         />
       )}
-      <div className="ws-launch">
-        <Button disabled={busy} onClick={() => editor.current?.querySelector("textarea")?.focus()}>
-          <Sparkles />
-          {t("AI 写作")}
-        </Button>
-        <Button
-          disabled={busy}
-          onClick={() => {
-            guard(() => {
-              replaceFile(blankWord(t("空白文档.docx")));
-            });
-          }}
-        >
-          <FileText />
-          {t("空白文档")}
-        </Button>
-        <FilePicker
-          accept=".docx"
-          disabled={busy}
-          onFiles={(files) => {
-            const f = files[0];
-            if (!f) return;
-            if (!isDoc(f.name)) {
-              useUi.getState().setError(t("只支持 DOCX 文件。"));
-              return;
-            }
-            guard(() => {
-              replaceFile(f);
-            });
-          }}
-        >
-          {t("导入文档")}
-        </FilePicker>
-        <Button
-          disabled={busy}
-          onClick={() => {
-            const group =
-              (["common", "project", "business"] as const).find((group) =>
-                wordTaskPrompts(t, group).some(([key]) => key === selected),
-              ) ?? "common";
-            setCategory(group);
-            setActiveTemplate(selected || "minutes");
-          }}
-        >
-          <LayoutTemplate />
-          {t("模板中心")}
-        </Button>
-      </div>
-      <div className="ws-compose">
-        {assistant}
-        {gallery}
-      </div>
       <section className="ws-box ws-recent" ref={recent} aria-busy={fetching}>
         <div className="word-studio-row">
           <h3>{t("最近文档")}</h3>

@@ -241,10 +241,12 @@
 .ws-home h2 {
   font-size: 20px;
 }
+.ws-home > .word-studio-row > .ws-actions {
+  max-width: none;
+}
 .ws-compose {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  gap: 14px;
+  width: min(100%, 900px);
+  margin-inline: auto;
 }
 .ws-compose .ws-write {
   align-self: stretch;
@@ -358,58 +360,15 @@
 .ws-recent .ws-item:focus-within {
   background: color-mix(in srgb, var(--accent) 5%, var(--surface));
 }
-@container (max-width: 850px) {
-  .ws-compose {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 @container (max-width: 460px) {
   .ws-template-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
-.ws-launch {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.ws-launch button {
-  --launch-tone: #13a899;
-  height: 62px;
-  font-weight: 600;
-  gap: 12px;
-  border-radius: 12px;
-  color: var(--ink);
-  background: color-mix(in srgb, var(--launch-tone) 12%, var(--surface));
-  border-color: color-mix(in srgb, var(--launch-tone) 30%, var(--surface));
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-.ws-launch button:nth-of-type(2) {
-  --launch-tone: #4485ea;
-}
-.ws-launch button:nth-of-type(3) {
-  --launch-tone: #e99a36;
-}
-.ws-launch button:nth-of-type(4) {
-  --launch-tone: #9571e9;
-}
-.ws-launch button:enabled:is(:hover, :focus-visible) {
-  background: color-mix(in srgb, var(--launch-tone) 19%, var(--surface));
-  border-color: color-mix(in srgb, var(--launch-tone) 62%, var(--surface));
-}
 .ws-item > svg,
 .ws-write strong svg {
   color: var(--accent);
   vertical-align: middle;
-}
-.ws-launch button svg {
-  color: color-mix(in srgb, var(--launch-tone) 52%, var(--ink));
-  vertical-align: middle;
-  width: 21px;
-  height: 21px;
-  margin-inline-end: 8px;
 }
 .ws-box {
   min-width: 0;
@@ -478,8 +437,8 @@
   width: 100%;
 }
 .word-studio.ws-detail {
-  gap: 12px;
-  padding: 12px;
+  row-gap: 6px;
+  padding: 6px 12px 12px;
 }
 .ws-detail.ws-immersive {
   position: fixed;
@@ -493,7 +452,7 @@
   padding: 12px;
 }
 .ws-detail-head {
-  min-height: 48px;
+  min-height: 32px;
   flex-shrink: 0;
 }
 .ws-detail .ws-editor {
@@ -503,18 +462,38 @@
   grid-template-columns: 160px minmax(0, 1fr);
   gap: 12px;
 }
-.ws-detail .ws-pages button {
-  flex-direction: column;
-  align-items: center;
-  max-width: 100%;
-  gap: 4px;
+.ws-detail .ws-pages {
+  scrollbar-width: thin;
+  padding-inline-end: 8px;
 }
-.ws-detail .ws-pages button span {
+.ws-detail .ws-pages button {
   max-width: 100%;
+  border-radius: 10px;
+  padding: 10px 6px;
+}
+.ws-detail .ws-pages button > span {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  width: 100%;
+  gap: 3px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.ws-detail .ws-pages button > span > span:last-child {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 400;
 }
 .ws-thumb {
   display: block;
   width: 84px;
+  margin-bottom: 5px;
+  border-radius: 2px;
   background: white;
   box-shadow: 0 1px 5px #102d3526;
 }
@@ -532,7 +511,7 @@
 .ws-detail .ws-viewer .ws-tools {
   min-height: 36px;
 }
-.ws-detail .ws-pages button > span:last-child:empty {
+.ws-detail .ws-pages button > span > span:last-child:empty {
   display: none;
 }
 .ws-detail .ws-viewer > pre {
@@ -636,8 +615,15 @@
 }
 @container (max-width: 720px) {
   .ws-detail .ws-pages button {
-    flex-direction: row;
     max-width: 180px;
+  }
+  .ws-detail .ws-pages button > span {
+    display: flex;
+    gap: 6px;
+  }
+  .ws-detail .ws-pages button > span > span:last-child {
+    display: block;
+    white-space: nowrap;
   }
   .ws-detail .ws-thumb {
     display: none;
@@ -850,9 +836,12 @@
   padding: 8px;
 }
 .ws-pages button[aria-current="page"] {
-  background: color-mix(in srgb, var(--accent) 11%, var(--surface));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
   color: var(--accent);
-  box-shadow: inset 3px 0 var(--accent);
+  box-shadow: none;
+}
+.ws-pages button[aria-current="page"] .ws-thumb {
+  outline: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
 }
 .ws-pages button span:first-child {
   flex-shrink: 0;
@@ -876,9 +865,6 @@
 @container (max-width: 960px) {
   .ws-editor {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .ws-launch {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 @container (max-width: 720px) {
@@ -907,10 +893,6 @@
   }
   .ws-item > svg {
     display: none;
-  }
-  .ws-launch button {
-    gap: 6px;
-    height: 60px;
   }
   .ws-box {
     padding: 10px;
