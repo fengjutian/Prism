@@ -1,7 +1,18 @@
 import {VisioFlow} from "./VisioFlow";
 import "./visioDrawing.css";
-import {Button, Textarea} from "@prism/ui";
-import {ArrowLeft, ZoomIn, ZoomOut} from "lucide-react";
+import {Button, Select, Textarea} from "@prism/ui";
+import {
+  ArrowLeft,
+  PanelRightClose,
+  PanelRightOpen,
+  LayoutGrid,
+  Route,
+  ListChecks,
+  Palette,
+  Undo2,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import {useEffect, useState, useRef} from "react";
 import {useNavigate} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
@@ -119,6 +130,29 @@ export function VisioDrawing({
     };
   }, [source, name]);
   const current = pages?.[page];
+  const [collapsed, setCollapsed] = useState(false);
+  const [previous, setPrevious] = useState<string>();
+  const references =
+    current?.flow?.nodes.map((n) => ({id: n.id, text: n.text})) ??
+    current?.nodes.map((n) => ({id: n.id, text: n.label})) ??
+    [];
+  const options = references
+    .filter((n) => n.text && n.id)
+    .map((n) => ({
+      value: String(n.id),
+      label: t("第 {0} 页 · {1}（ID {2}）", page + 1, n.text, String(n.id)),
+    }));
+  const suggestions = [
+    [LayoutGrid, t("整理布局"), t("对齐节点并均匀分布，消除重叠，保留泳道归属。")],
+    [Route, t("优化连线"), t("整理连线路径，减少交叉，错开分支标签和退回线。")],
+    [ListChecks, t("检查流程"), t("检查遗漏的分支、断开的连线和无法到达的节点，列出待确认项。")],
+    [Palette, t("统一样式"), t("统一字体、形状尺寸和配色，保留原有流程逻辑。")],
+  ] as const;
+  function append(text: string) {
+    setPrevious(prompt);
+    setPrompt([prompt.trimEnd(), text].filter(Boolean).join("\n"));
+  }
+
   return (
     <div className="workspace-page word-studio visio-detail">
       <div className="word-studio-row">
@@ -132,10 +166,15 @@ export function VisioDrawing({
           </Button>
         )}
       </div>
-      <div className="visio-columns">
+      <div className="visio-columns" data-collapsed={collapsed}>
         <section className="ws-box ws-write">
           <div className="word-studio-row">
             <h3>{t("结构预览")}</h3>
+            {collapsed && (
+              <Button icon={<PanelRightOpen size={16} />} onClick={() => setCollapsed(false)}>
+                {t("展开修改面板")}
+              </Button>
+            )}
             {pages && (
               <div className="visio-tools">
                 {pages.length > 1 && (
@@ -237,19 +276,114 @@ export function VisioDrawing({
           )}
           <small>{t("仅示意形状位置和连线，样式及分组请以原图为准。")}</small>
         </section>
-        <section className="ws-box ws-write">
-          <h3>{t("修改图纸")}</h3>
-          <Textarea
-            rows={7}
-            disabled={busy}
-            aria-label={t("修改图纸")}
-            placeholder={t("说明要修改的页面、节点或连线")}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-          />
-          <small>{t("提交时将附上原图，由 {0} 生成修改版。", agent?.name ?? t("Visio 制图专家"))}</small>
-          <VisioSubmit agent={agent} file={file} prompt={prompt} disabled={busy || !file} onBusy={setBusy} />
-        </section>
+        {!collapsed && (
+          <section className="ws-box ws-write visio-edit">
+            <div className="visio-edit-row">
+              <h3>{t("修改图纸")}</h3>
+              <Button
+                type="text"
+                size="small"
+                aria-label={t("收起修改面板")}
+                title={t("收起修改面板")}
+                icon={<PanelRightClose size={17} />}
+                onClick={() => setCollapsed(true)}
+              />
+            </div>
+            {current?.flow && (
+              <small>
+                {t(
+                  "{0} 个泳道 · {1} 个节点 · {2} 条连线",
+                  current.flow.lanes.length,
+                  current.flow.nodes.length,
+                  current.flow.edges.length,
+                )}
+              </small>
+            )}
+            {options.length > 0 && (
+              <div className="visio-field">
+                <strong>{t("插入节点引用")}</strong>
+                <Select
+                  label={t("插入节点引用")}
+                  disabled={busy}
+                  value=""
+                  placeholder={t("选择当前页节点")}
+                  options={options}
+                  onChange={(id: string) => {
+                    const item = options.find((o) => o.value === id);
+                    if (item) append(item.label);
+                  }}
+                />
+              </div>
+            )}
+            <div className="visio-field">
+              <strong>{t("快捷修改")}</strong>
+              <div className="visio-presets">
+                {suggestions.map(([Icon, label, text]) => (
+                  <Button
+                    key={label}
+                    title={text}
+                    disabled={busy || prompt.includes(text)}
+                    icon={<Icon size={15} />}
+                    onClick={() => append(text)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            <div className="visio-edit-row">
+              <strong>{t("修改要求")}</strong>
+              <div>
+                {previous !== undefined && (
+                  <Button
+                    type="text"
+                    size="small"
+                    disabled={busy}
+                    icon={<Undo2 size={15} />}
+                    aria-label={t("撤销输入")}
+                    title={t("撤销输入")}
+                    onClick={() => {
+                      setPrompt(previous);
+                      setPrevious(undefined);
+                    }}
+                  />
+                )}
+                <Button
+                  type="text"
+                  size="small"
+                  disabled={!prompt || busy}
+                  onClick={() => {
+                    setPrevious(prompt);
+                    setPrompt("");
+                  }}
+                >
+                  {t("清空要求")}
+                </Button>
+              </div>
+            </div>
+            <Textarea
+              rows={7}
+              disabled={busy}
+              aria-label={t("修改图纸")}
+              placeholder={t("说明要修改的页面、节点或连线")}
+              value={prompt}
+              onChange={(e) => {
+                setPrevious(undefined);
+                setPrompt(e.target.value);
+              }}
+            />
+            <small className="visio-note">
+              {t("提交时将附上原图，由 {0} 生成修改版。", agent?.name ?? t("Visio 制图专家"))}
+            </small>
+            <VisioSubmit
+              agent={agent}
+              file={file}
+              prompt={prompt}
+              disabled={busy || !file}
+              onBusy={setBusy}
+            />
+          </section>
+        )}
       </div>
     </div>
   );

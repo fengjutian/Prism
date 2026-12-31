@@ -9,9 +9,33 @@ export function VisioFlow({flow, zoom, name}: {flow: DrawingFlow; zoom: number; 
     counts.set(value, occurrence);
     return JSON.stringify([value, occurrence]);
   }
-  const width = flow.lanes.length * 230,
-    height = flow.nodes.length * 96 + 60;
-  const nodes = flow.nodes.map((node, i) => ({...node, x: (node.lane - 0.5) * 230, y: 100 + i * 96}));
+  const laneWidth = 336;
+  const width = flow.lanes.length * laneWidth;
+  const outgoing = new Map<string, DrawingFlow["edges"]>();
+  for (const edge of flow.edges) {
+    const list = outgoing.get(edge.from) ?? [];
+    list.push(edge);
+    outgoing.set(edge.from, list);
+  }
+  // Keep simple handoffs on one row. Reserve a full row for each branch.
+  let y = 100;
+  const nodes = flow.nodes.map((node, i) => {
+    const prev = flow.nodes[i - 1];
+    const links = prev ? outgoing.get(prev.id) : undefined;
+    const handoff =
+      prev &&
+      node.lane === prev.lane + 1 &&
+      links?.length === 1 &&
+      links[0].to === node.id &&
+      !outgoing.get(node.id)?.some((e) => e.to === prev.id);
+    if (prev && !handoff) y += prev.kind === "decision" || node.kind === "decision" ? 119 : 90;
+    const chars = Array.from(node.text.trim());
+    const limit = node.kind === "decision" ? 7 : 11;
+    const split = chars.length > limit ? Math.ceil(chars.length / 2) : chars.length;
+    const rows = [chars.slice(0, split).join(""), chars.slice(split).join("")].filter(Boolean);
+    return {...node, x: (node.lane - 0.5) * laneWidth, y, rows, half: node.kind === "decision" ? 46 : 30};
+  });
+  const height = y + 60;
   const lookup = new Map(nodes.map((n) => [n.id, n]));
   return (
     <svg
@@ -36,13 +60,21 @@ export function VisioFlow({flow, zoom, name}: {flow: DrawingFlow; zoom: number; 
       </defs>
       {flow.lanes.map((label, i) => (
         <g key={distinctKey(label)}>
-          <rect x={230 * i} width="230" height={height} fill="none" stroke="var(--border)" />
-          <rect x={230 * i} width="230" height="44" fill="var(--accent)" fillOpacity=".1" />
+          <rect
+            x={laneWidth * i}
+            width={laneWidth}
+            height={height}
+            fill="var(--accent)"
+            fillOpacity={i % 2 ? ".035" : "0"}
+            stroke="var(--line)"
+            strokeWidth="1.4"
+          />
+          <rect x={laneWidth * i} width={laneWidth} height="44" fill="var(--accent)" fillOpacity=".1" />
           <text
-            x={230 * i + 115}
+            x={laneWidth * (i + 0.5)}
             y="28"
             textAnchor="middle"
-            fontSize={Math.min(17, 210 / Math.max(1, label.length))}
+            fontSize={Math.min(21, 300 / Math.max(1, label.length))}
             fontWeight="600"
             fill="currentColor"
           >
@@ -54,30 +86,76 @@ export function VisioFlow({flow, zoom, name}: {flow: DrawingFlow; zoom: number; 
         const a = lookup.get(edge.from),
           b = lookup.get(edge.to);
         if (!a || !b) return null;
-        const forward = b.y > a.y;
-        const direction = forward ? 1 : -1;
-        const mid = a.y + direction * 48;
-        const adjacent = b.y - a.y === 96;
-        const gutter = b.x + (b.x > a.x ? -101 : 101);
-        const path = adjacent
-          ? `M${a.x} ${a.y + 28} V${mid} H${b.x} V${b.y - 29}`
-          : `M${a.x} ${a.y + direction * 28} V${mid} H${gutter} V${b.y} H${b.x + Math.sign(gutter - b.x) * 81}`;
+        const back = b.y < a.y || (a.y === b.y && b.x <= a.x);
+        const side = Math.sign(b.x - a.x) || 1;
+        const straight = a.x === b.x && b.y > a.y && b.y - a.y <= 119;
+        const mid = (a.y + b.y) / 2;
+        let path: string;
+        let lx = a.x + 16,
+          ly = mid;
+        let anchor: "start" | "middle" | "end" = "start";
+        if (back) {
+          // Rejections leave from the side, away from the downward approval path.
+          const longReturn = Math.abs(a.lane - b.lane) > 1;
+          const rail = b.x + (a.x === b.x ? -145 : -side * (longReturn ? 128 : 150));
+          const exit = a.x === b.x ? -1 : side;
+          path =
+            a === b
+              ? `M${a.x + 114} ${a.y} h30 v-52 H${a.x} V${a.y - a.half - 2}`
+              : `M${a.x + exit * 114} ${a.y} H${rail} V${b.y} H${b.x + Math.sign(rail - b.x) * 116}`;
+          lx = a.x + exit * 130;
+          ly = a.y - 16;
+          anchor = exit < 0 ? "end" : "start";
+          if (longReturn) {
+            const track = a.y + a.half + 15;
+            path = `M${a.x + exit * 114} ${a.y} h${exit * 20} V${track} H${rail} V${b.y} H${b.x - side * 116}`;
+            lx = (a.x + exit * 134 + rail) / 2;
+            ly = track - 13;
+            anchor = "middle";
+          }
+          if (a.x === b.x) {
+            lx = rail + 8;
+            ly = mid;
+            anchor = "start";
+          }
+        } else if (a.y === b.y) {
+          path = `M${a.x + 114} ${a.y} H${b.x - 116}`;
+          lx = (a.x + b.x) / 2;
+          ly = a.y - 16;
+          anchor = "middle";
+        } else if (straight) {
+          path = `M${a.x} ${a.y + a.half} V${b.y - b.half - 2}`;
+        } else if (a.x !== b.x && b.y - a.y <= 119) {
+          path = `M${a.x} ${a.y + a.half} V${b.y} H${b.x - side * 116}`;
+          lx = (a.x + b.x - side * 114) / 2;
+          ly = b.y - 16;
+          anchor = "middle";
+        } else {
+          const rail = b.x - side * 143;
+          path = `M${a.x + side * 114} ${a.y} H${rail} V${b.y} H${b.x - side * 116}`;
+          lx = (a.x + side * 114 + rail) / 2;
+          ly = a.y - 16;
+          anchor = "middle";
+        }
         return (
           <g key={distinctKey(JSON.stringify([edge.from, edge.to, edge.label]))}>
             <path
               d={path}
               stroke="var(--accent)"
-              strokeWidth="2"
+              strokeWidth="2.2"
+              strokeDasharray={back ? "7 5" : undefined}
               strokeLinejoin="round"
               fill="none"
               markerEnd={`url(#${arrow})`}
             />
             {edge.label && (
               <text
-                x={a.x === b.x ? a.x + 10 : (a.x + (adjacent ? b.x : gutter)) / 2}
-                y={mid - 6}
-                textAnchor={a.x === b.x ? "start" : "middle"}
-                fontSize="14"
+                x={lx}
+                y={ly}
+                dominantBaseline="central"
+                textAnchor={anchor}
+                fontSize="17"
+                fontWeight="500"
                 fill="currentColor"
                 stroke="var(--surface)"
                 strokeWidth="4"
@@ -99,14 +177,14 @@ export function VisioFlow({flow, zoom, name}: {flow: DrawingFlow; zoom: number; 
         >
           <title>{n.text}</title>
           {n.kind === "decision" ? (
-            <path d="M-80 0L0 -28L80 0L0 28Z" />
+            <path d="M-114 0L0 -46L114 0L0 46Z" />
           ) : (
             <rect
-              x="-80"
-              y="-28"
-              width="160"
-              height="56"
-              rx={n.kind === "start" || n.kind === "end" ? 28 : 7}
+              x="-114"
+              y="-30"
+              width="228"
+              height="60"
+              rx={n.kind === "start" || n.kind === "end" ? 30 : 8}
             />
           )}
           <text
@@ -114,9 +192,16 @@ export function VisioFlow({flow, zoom, name}: {flow: DrawingFlow; zoom: number; 
             stroke="none"
             textAnchor="middle"
             dominantBaseline="central"
-            fontSize={Math.min(16, (n.kind === "decision" ? 110 : 146) / Math.max(1, n.text.length))}
+            fontSize={Math.min(
+              20,
+              (n.kind === "decision" ? 134 : 208) / Math.max(1, Array.from(n.rows[0] ?? "").length),
+            )}
           >
-            {n.text}
+            {n.rows.map((row, index) => (
+              <tspan key={distinctKey(row)} x="0" y={(index - (n.rows.length - 1) / 2) * 21}>
+                {row}
+              </tspan>
+            ))}
           </text>
         </g>
       ))}
