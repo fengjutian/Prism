@@ -3,6 +3,7 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {downloadArtifact, downloadWordPdf, request, renderWordDraft, saveResultBlob} from "../../api";
 import {WordPreview} from "./WordPreview";
+import * as pdfExport from "./browserPdf";
 import {fetchArtifactBlob} from "../../api";
 import {blankWord} from "./docxEditing";
 
@@ -97,6 +98,12 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
       expect(container.querySelector("iframe")?.getAttribute("sandbox")).toBe("");
     });
     expect(container.textContent).toContain("浏览器版仅供阅读");
+    const localPdf = new Blob(["%PDF-"], {type: "application/pdf"});
+    const exportLocal = vi.spyOn(pdfExport, "browserPdf").mockResolvedValue(localPdf);
+    await click("下载 PDF");
+    expect(exportLocal).toHaveBeenCalledWith(expect.stringContaining("Content-Security-Policy"));
+    expect(saveResultBlob).toHaveBeenLastCalledWith(localPdf, "offline.pdf");
+    expect(downloadWordPdf).toHaveBeenCalledTimes(1);
   } finally {
     act(() => root.unmount());
     vi.restoreAllMocks();

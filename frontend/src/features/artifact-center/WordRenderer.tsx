@@ -68,7 +68,7 @@ export function WordRenderer({draft, engine}: {draft: File; engine: Engine}) {
   const [pdf, setPdf] = useState<Blob>();
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
-  const [saving,setSaving]=useState(false);
+  const [saving, setSaving] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
     const {signal} = controller;
@@ -91,6 +91,7 @@ export function WordRenderer({draft, engine}: {draft: File; engine: Engine}) {
   return (
     <div>
       <strong role="status">{t("渲染引擎 · {0}", labels[current])}</strong>
+      {current === "word" && pdf && <p>{t("Word 已完成分页。PDF 按页保存为图片，文字不可选。")}</p>}
       {failed ? (
         <p role="alert">{t("此引擎无法预览该文档，请返回编辑并切换引擎。")}</p>
       ) : pdf ? (
@@ -98,11 +99,22 @@ export function WordRenderer({draft, engine}: {draft: File; engine: Engine}) {
       ) : html ? (
         <div>
           <p>{t("浏览器版仅供阅读，分页和浮动对象可能有差异。PDF 在本机生成，文字以图片保存。")}</p>
-          <Button disabled={saving} onClick={async()=>{
-            setSaving(true);setSaveFailed(false);
-            try{await saveResultBlob(await browserPdf(html),draft.name.replace(/\.docx$/i,".pdf"))}
-            catch{setSaveFailed(true)}finally{setSaving(false)}
-          }}>{saving?t("正在生成 PDF…"):t("下载 PDF")}</Button>
+          <Button
+            disabled={saving}
+            onClick={async () => {
+              setSaving(true);
+              setSaveFailed(false);
+              try {
+                await saveResultBlob(await browserPdf(html), draft.name.replace(/\.docx$/i, ".pdf"));
+              } catch {
+                setSaveFailed(true);
+              } finally {
+                setSaving(false);
+              }
+            }}
+          >
+            {saving ? t("正在生成 PDF…") : t("下载 PDF")}
+          </Button>
           <Button onClick={() => void saveResultBlob(draft, draft.name).catch(() => setSaveFailed(true))}>
             {t("下载 Word")}
           </Button>

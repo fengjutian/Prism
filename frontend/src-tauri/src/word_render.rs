@@ -91,12 +91,17 @@ pub async fn render_word_local(
         let dir = tempfile::tempdir().map_err(|_| "NO_TEMP")?;
         fs::write(dir.path().join("draft.docx"), bytes).map_err(|_| "WRITE_FAILED")?;
         office(engine, dir.path())?;
-        let path = dir.path().join("draft.pdf");
+        let (file, signature): (&str, &[u8]) = if engine == "word" {
+            ("pages.bin", b"PWR1")
+        } else {
+            ("draft.pdf", b"%PDF-")
+        };
+        let path = dir.path().join(file);
         if fs::metadata(&path).map_err(|_| "NO_PDF")?.len() > 128 * 1024 * 1024 {
             return Err("PDF_SIZE".to_string());
         }
         let pdf = fs::read(path).map_err(|_| "NO_PDF")?;
-        if !pdf.starts_with(b"%PDF-") {
+        if !pdf.starts_with(signature) {
             return Err("INVALID_PDF".to_string());
         }
         Ok(tauri::ipc::Response::new(pdf))

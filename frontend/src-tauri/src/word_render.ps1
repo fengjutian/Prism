@@ -55,7 +55,51 @@ try {
     $app.AutomationSecurity = 3
     $app.DisplayAlerts = 0
     $doc = $app.Documents.Open($source,$false,$true,$false)
-    $doc.ExportAsFixedFormat($target,17)
+    if ($mode -eq 'word') {
+        # ExportAsFixedFormat can hang in the print subsystem. Read Word's paginated
+        # page images directly. PWR1 = count:u32, then width/height:f64 (pt),
+        # size:u32 and JPEG bytes per page, all little endian.
+        $doc.ActiveWindow.View.Type = 3
+        $doc.Repaginate()
+        $pages = $doc.ActiveWindow.Panes.Item(1).Pages
+        if ($pages.Count -lt 1 -or $pages.Count -gt 500) { throw 'PAGE_LIMIT' }
+        Add-Type -AssemblyName System.Drawing
+        $writer = [IO.BinaryWriter]::new([IO.File]::Create((Join-Path $root 'pages.bin')))
+        try {
+            $writer.Write([Text.Encoding]::ASCII.GetBytes('PWR1'))
+            $writer.Write([int]$pages.Count)
+            for ($i=1; $i -le $pages.Count; $i++) {
+                $page = $pages.Item($i)
+                $width = [double]$page.Width
+                $height = [double]$page.Height
+                if ($width -le 0 -or $height -le 0) { throw 'PAGE_SIZE' }
+                $scale = [Math]::Min(2.5, 3600 / [Math]::Max($width,$height))
+                $emf = [IO.MemoryStream]::new([byte[]]$page.EnhMetaFileBits)
+                $art = [Drawing.Imaging.Metafile]::new($emf)
+                $bitmap = [Drawing.Bitmap]::new([int]($width*$scale),[int]($height*$scale))
+                $graphics = [Drawing.Graphics]::FromImage($bitmap)
+                $jpeg = [IO.MemoryStream]::new()
+                try {
+                    $graphics.Clear([Drawing.Color]::White)
+                    $graphics.DrawImage($art,0,0,$bitmap.Width,$bitmap.Height)
+                    $bitmap.Save($jpeg,[Drawing.Imaging.ImageFormat]::Jpeg)
+                    $writer.Write($width)
+                    $writer.Write($height)
+                    $writer.Write([int]$jpeg.Length)
+                    $writer.Write($jpeg.ToArray())
+                    if ($writer.BaseStream.Length -gt 128MB) { throw 'SIZE_LIMIT' }
+                } finally {
+                    $graphics.Dispose()
+                    $bitmap.Dispose()
+                    $jpeg.Dispose()
+                    $art.Dispose()
+                    $emf.Dispose()
+                }
+            }
+        } finally { $writer.Dispose() }
+    } else {
+        $doc.ExportAsFixedFormat($target,17)
+    }
 } finally {
     try {
         if ($doc) { $doc.Close(0); [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($doc) }

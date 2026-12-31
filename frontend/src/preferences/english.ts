@@ -5746,7 +5746,11 @@ export const english = new Map<string, string>([
   ["Word", "Word"],
   ["Word 工作台", "Word Studio"],
   ["段落编辑", "Edit paragraphs"],
-  ["正在生成 PDF…","Generating PDF…"],
+  [
+    "Word 已完成分页。PDF 按页保存为图片，文字不可选。",
+    "Word pagination complete. PDF pages are images with no selectable text.",
+  ],
+  ["正在生成 PDF…", "Generating PDF…"],
   ["自动选择渲染引擎", "Automatic renderer"],
   ["本机 LibreOffice", "Local LibreOffice"],
   ["Prism 服务端 LibreOffice", "Prism server LibreOffice"],

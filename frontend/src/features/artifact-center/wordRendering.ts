@@ -1,5 +1,6 @@
 import {renderWordDraft} from "../../api";
 import {isTauri} from "../../desktop/runtime";
+import {wordPagesPdf} from "./browserPdf";
 
 export type NativeEngine = "word" | "wps" | "libre";
 export type Engine = NativeEngine | "server" | "browser" | "auto";
@@ -22,7 +23,7 @@ async function localPdf(engine: NativeEngine, file: File) {
   const pdf = await invoke<ArrayBuffer>("render_word_local", await file.arrayBuffer(), {
     headers: {"x-prism-engine": engine},
   });
-  return new Blob([pdf], {type: "application/pdf"});
+  return engine === "word" ? wordPagesPdf(pdf) : new Blob([pdf], {type: "application/pdf"});
 }
 export async function resolveRender(
   file: File,

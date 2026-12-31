@@ -154,7 +154,8 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     setSaving(true);
     setDownloadFailed(false);
     try {
-      if(asPdf&&localPage)await saveResultBlob(await browserPdf(localPage),filename.replace(/\.docx$/i,".pdf"));
+      if (asPdf && localPage)
+        await saveResultBlob(await browserPdf(localPage), filename.replace(/\.docx$/i, ".pdf"));
       else if (draft) {
         if (asPdf && snapshot) await saveResultBlob(snapshot, filename.replace(/\.docx$/i, ".pdf"));
         if (!asPdf) await saveResultBlob(draft, filename);
