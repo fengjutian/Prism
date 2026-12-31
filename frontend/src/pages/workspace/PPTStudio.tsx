@@ -29,6 +29,8 @@ import {usePreferences} from "../../preferences/Preferences";
 import {artifactFilename} from "../../shared/artifactMedia";
 import {fileSize} from "../../shared/format";
 import {useChat} from "../../stores/chat";
+import {useAuth} from "../../stores/auth";
+import {getApiBase} from "../../client/config";
 import {useUi} from "../../stores/ui";
 import {useWorkspace} from "../../stores/workspace";
 import type {Artifact} from "../../types";
@@ -39,6 +41,11 @@ import "./PPTStudio.css";
 const blank = {title: "", body: ""};
 type Snapshot = {slides: PPTSlide[]; index: number; theme: number};
 export default function PPTStudio() {
+  const me = useAuth((state) => state.me);
+  return <PPTWorkspace key={JSON.stringify([getApiBase(), me?.key_id, me?.impersonator])} />;
+}
+
+function PPTWorkspace() {
   const {t} = usePreferences();
   const navigate = useNavigate();
   const location = useLocation();
@@ -242,7 +249,11 @@ export default function PPTStudio() {
       const filename = (name.trim() || t("未命名演示文稿"))
         .replace(/[\\/:*?"<>|]/g, "-")
         .replace(/\.pptx$/i, "");
-      await saveResultBlob((await deck.write({outputType: "blob"})) as Blob, `${filename}.pptx`);
+      const output =
+        original?.name.toLowerCase() === `${filename}.pptx`.toLowerCase()
+          ? `${filename}_${t("编辑稿")}.pptx`
+          : `${filename}.pptx`;
+      await saveResultBlob((await deck.write({outputType: "blob"})) as Blob, output);
     } catch (e) {
       handle(e);
     } finally {

@@ -797,6 +797,10 @@ class Settings(BaseSettings):
     # 未配置 base_url / api_key 时对应接口返回 503，不注册语音工具。
     voice_base_url: str = ""
     voice_api_key: str = ""
+    voice_stt_base_url: str = ""
+    voice_stt_api_key: str = ""
+    voice_tts_base_url: str = ""
+    voice_tts_api_key: str = ""
     voice_stt_model: str = "whisper-1"
     voice_tts_model: str = "tts-1"
     voice_tts_voice: str = "alloy"

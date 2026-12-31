@@ -3,7 +3,7 @@ import {buildPPT, readPPT} from "./PPTDocument";
 
 it("exports editable slides with Chinese text in presentation order", async () => {
   const slides = [
-    {title: "项目提案", body: "第一行\n第二行"},
+    {title: "项目提案", body: "第一行\n第二行", notes: "第一段\n第二段"},
     {title: "Next steps", body: ""},
   ];
   const deck = await buildPPT(slides, 1);

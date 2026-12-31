@@ -25,24 +25,31 @@ _MEDIA_TYPES = {
 }
 
 
+def _provider(*, stt: bool) -> tuple[str, str]:
+    # Never send a shared credential to an overridden host.
+    if stt:
+        url, key = settings.voice_stt_base_url, settings.voice_stt_api_key
+    else:
+        url, key = settings.voice_tts_base_url, settings.voice_tts_api_key
+    if url.strip() or key.strip():
+        return url.strip(), key.strip()
+    return settings.voice_base_url.strip(), settings.voice_api_key.strip()
+
+
 def stt_configured() -> bool:
-    return bool(
-        settings.voice_base_url.strip() and settings.voice_api_key.strip() and settings.voice_stt_model.strip()
-    )
+    return bool(all(_provider(stt=True)) and settings.voice_stt_model.strip())
 
 
 def tts_configured() -> bool:
-    return bool(
-        settings.voice_base_url.strip() and settings.voice_api_key.strip() and settings.voice_tts_model.strip()
-    )
+    return bool(all(_provider(stt=False)) and settings.voice_tts_model.strip())
 
 
 def configured() -> bool:
     return stt_configured() or tts_configured()
 
 
-def _endpoint(path: str) -> str:
-    base = settings.voice_base_url.strip().rstrip("/")
+def _endpoint(path: str, base: str) -> str:
+    base = base.rstrip("/")
     parsed = urlsplit(base)
     if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.query or parsed.fragment:
         raise AppError(
@@ -53,8 +60,8 @@ def _endpoint(path: str) -> str:
     return f"{base}{path}"
 
 
-def _headers() -> dict[str, str]:
-    return {"Authorization": f"Bearer {settings.voice_api_key.strip()}"}
+def _headers(key: str) -> dict[str, str]:
+    return {"Authorization": f"Bearer {key}"}
 
 
 def transcribe(
@@ -65,6 +72,7 @@ def transcribe(
     language: str = "",
     transport: httpx.BaseTransport | None = None,
 ) -> str:
+    base, key = _provider(stt=True)
     if not stt_configured():
         raise AppError(ErrorCode.INTERNAL_ERROR, "语音 STT provider 未配置", status_code=503)
     if not data:
@@ -81,8 +89,8 @@ def transcribe(
             transport=transport,
         ) as client:
             response = client.post(
-                _endpoint("/audio/transcriptions"),
-                headers=_headers(),
+                _endpoint("/audio/transcriptions", base),
+                headers=_headers(key),
                 data=form,
                 files={"file": (filename, data, content_type)},
             )
@@ -105,6 +113,7 @@ def synthesize(
     response_format: str = "mp3",
     transport: httpx.BaseTransport | None = None,
 ) -> tuple[bytes, str]:
+    base, key = _provider(stt=False)
     if not tts_configured():
         raise AppError(ErrorCode.INTERNAL_ERROR, "语音 TTS provider 未配置", status_code=503)
     if not text.strip():
@@ -125,8 +134,8 @@ def synthesize(
             transport=transport,
         ) as client:
             response = client.post(
-                _endpoint("/audio/speech"),
-                headers=_headers(),
+                _endpoint("/audio/speech", base),
+                headers=_headers(key),
                 json=payload,
             )
             response.raise_for_status()

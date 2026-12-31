@@ -42,7 +42,11 @@ export async function readPPT(data: ArrayBuffer): Promise<PPTSlide[]> {
   let size = 0;
   const files = unzipSync(new Uint8Array(data), {
     filter: (entry) => {
-      if (!/^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml)$/.test(entry.name))
+      if (
+        !/^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|slides\/slide\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|notesSlides\/notesSlide\d+\.xml)$/.test(
+          entry.name,
+        )
+      )
         return false;
       size += entry.originalSize;
       if (size > 16 * 1024 * 1024) throw new Error();
@@ -66,13 +70,33 @@ export async function readPPT(data: ArrayBuffer): Promise<PPTSlide[]> {
   return ids.map((id) => {
     const path = targets.get(id.getAttribute("r:id"));
     if (!path) throw new Error();
-    const doc = xml(path.startsWith("/") ? path.slice(1) : `ppt/${path}`);
+    const slidePath = path.startsWith("/") ? path.slice(1) : "ppt/".concat(path);
+    const doc = xml(slidePath);
     const paragraphs = Array.from(doc.getElementsByTagNameNS("*", "p"), (p) =>
       Array.from(p.getElementsByTagNameNS("*", "t"), (node) => node.textContent)
         .join("")
         .trim(),
     ).filter(Boolean);
-    return {title: paragraphs[0] ?? "", body: paragraphs.slice(1).join("\n")};
+    const result: PPTSlide = {title: paragraphs[0] ?? "", body: paragraphs.slice(1).join("\n")};
+    const rels = slidePath.replace("slides/", "slides/_rels/").concat(".rels");
+    if (files[rels]) {
+      const target = Array.from(xml(rels).getElementsByTagNameNS("*", "Relationship"))
+        .find((rel) => rel.getAttribute("Type")?.endsWith("/notesSlide"))
+        ?.getAttribute("Target");
+      const notesPath = target?.replace(/^(?:\.\.\/|\/ppt\/)/, "ppt/");
+      if (notesPath && files[notesPath]) {
+        const shape = Array.from(xml(notesPath).getElementsByTagNameNS("*", "sp")).find(
+          (sp) => sp.getElementsByTagNameNS("*", "ph")[0]?.getAttribute("type") === "body",
+        );
+        const notes =
+          shape &&
+          Array.from(shape.getElementsByTagNameNS("*", "p"), (p) => p.textContent?.trim())
+            .join("\n")
+            .trim();
+        if (notes) result.notes = notes;
+      }
+    }
+    return result;
   });
 }
 

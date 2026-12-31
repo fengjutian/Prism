@@ -43,6 +43,13 @@ it("opens the template gallery from recent presentations and edits slide order",
     expect(host.querySelectorAll(".ppt-mini")).toHaveLength(4);
     await click("大纲");
     expect(host.querySelector(".ppt-mini")).toBeNull();
+    await act(async () => {
+      const event = new Event("drop", {bubbles: true, cancelable: true});
+      Object.defineProperty(event, "dataTransfer", {value: {getData: () => "1"}});
+      host.querySelectorAll(".ppt-slides button")[3].dispatchEvent(event);
+    });
+    expect(host.querySelectorAll(".ppt-slides li")[3].textContent).toContain("核心指标");
+    await click("撤销编辑");
     await click("从当前页放映");
     const show = document.querySelector(".ppt-show");
     expect(show?.textContent).toContain("核心指标");
