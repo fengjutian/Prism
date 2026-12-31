@@ -675,63 +675,60 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     );
   return (
     <div className="workspace-page word-studio ws-home">
-      <div className="word-studio-row">
-        <h2>{t("Word 工作台")}</h2>
-        <div className="ws-actions">
-          <Button
-            disabled={busy}
-            onClick={() => {
-              const group =
-                (["common", "project", "business"] as const).find((group) =>
-                  wordTaskPrompts(t, group).some(([key]) => key === selected),
-                ) ?? "common";
-              setCategory(group);
-              setActiveTemplate(selected || "minutes");
-            }}
-          >
-            <LayoutTemplate size={16} />
-            {t("模板中心")}
-          </Button>
-          <Button
-            type="primary"
-            icon={<FilePlus2 size={16} />}
-            disabled={busy}
-            aria-haspopup="dialog"
-            onClick={() => setCreating(true)}
-          >
-            {t("新建文档")}
-          </Button>
-        </div>
-      </div>
-      {creating && (
-        <CreateWordDialog
-          initial={draft}
-          close={() => setCreating(false)}
-          confirm={(result) => {
-            setCreating(false);
-            guard(() => {
-              if ("file" in result) {
-                replaceFile(result.file);
-              } else {
-                replaceFile();
-                setWriting(true);
-                choose(result.text, result.template);
-                requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
-              }
-            });
-          }}
-        />
-      )}
       <section className="ws-box ws-recent" ref={recent} aria-busy={fetching}>
         <div className="word-studio-row">
-          <h3>{t("最近文档")}</h3>
-          <Input
-            aria-label={t("按文件名搜索")}
-            placeholder={t("按文件名搜索")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
+          <h2>{t("最近文档")}</h2>
+          <div className="ws-actions">
+            <Input
+              aria-label={t("按文件名搜索")}
+              placeholder={t("按文件名搜索")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            <Button
+              icon={<LayoutTemplate size={16} aria-hidden />}
+              disabled={busy}
+              onClick={() => {
+                const group =
+                  (["common", "project", "business"] as const).find((group) =>
+                    wordTaskPrompts(t, group).some(([key]) => key === selected),
+                  ) ?? "common";
+                setCategory(group);
+                setActiveTemplate(selected || "minutes");
+              }}
+            >
+              {t("模板中心")}
+            </Button>
+            <Button
+              type="primary"
+              icon={<FilePlus2 size={16} />}
+              disabled={busy}
+              aria-haspopup="dialog"
+              onClick={() => setCreating(true)}
+            >
+              {t("新建文档")}
+            </Button>
+          </div>
         </div>
+        {creating && (
+          <CreateWordDialog
+            initial={draft}
+            close={() => setCreating(false)}
+            confirm={(result) => {
+              setCreating(false);
+              guard(() => {
+                if ("file" in result) {
+                  replaceFile(result.file);
+                } else {
+                  replaceFile();
+                  setWriting(true);
+                  choose(result.text, result.template);
+                  requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
+                }
+              });
+            }}
+          />
+        )}
         {!fetching && !failed && items.length > 0 && (
           <div className="ws-documents">
             {items.map((a) => (
@@ -740,8 +737,8 @@ function Studio({id, initial}: {id?: string; initial: string}) {
                 <div className="ws-doc-info">
                   <strong title={artifactFilename(a.path)}>{artifactFilename(a.path)}</strong>
                   <small>
-                    <time dateTime={a.created_at}>{new Date(a.created_at).toLocaleString()}</time> ·{" "}
-                    {fileSize(a.size_bytes)}
+                    <time dateTime={a.created_at}>{new Date(a.created_at).toLocaleString()}</time>
+                    <span>{fileSize(a.size_bytes)}</span>
                   </small>
                 </div>
                 <Button
@@ -755,11 +752,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
                   type="text"
                   size="small"
                   title={t("下载 {0}", artifactFilename(a.path))}
+                  icon={<Download size={16} aria-hidden />}
                   aria-label={t("下载 {0}", artifactFilename(a.path))}
                   onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
-                >
-                  <Download size={16} />
-                </Button>
+                />
               </div>
             ))}
           </div>
@@ -778,7 +774,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             showTotal={(count) => t("共 {0} 条", count)}
             onChange={(page, limit) => {
               setCursor({...cursor, limit, offset: (page - 1) * limit});
-              recent.current?.scrollIntoView?.({block: "start"});
+              recent.current?.querySelector(".ws-documents")?.scrollTo?.(0, 0);
             }}
           />
         )}

@@ -241,8 +241,35 @@
 .ws-home h2 {
   font-size: 20px;
 }
-.ws-home > .word-studio-row > .ws-actions {
-  max-width: none;
+.ws-home .ws-recent .ws-actions {
+  max-width: 100%;
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.ws-home .ws-recent .ws-actions .ui-input-wrap {
+  width: clamp(180px, 22cqi, 280px);
+  height: 30px;
+  padding-inline: 9px;
+  border-radius: 7px;
+}
+@container (max-width: 640px) {
+  .ws-home .ws-recent .ws-actions {
+    width: 100%;
+  }
+  .ws-home .ws-recent .ws-actions .ui-input-wrap {
+    flex: 1 1 180px;
+  }
+}
+.ws-home .ws-recent {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 290px;
+  gap: 10px;
+}
+.ws-recent > :not(.ws-documents) {
+  flex-shrink: 0;
 }
 .ws-compose {
   width: min(100%, 900px);
@@ -314,16 +341,31 @@
 .ws-home .ws-recent > .word-studio-row {
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
 }
 .ws-documents {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  column-gap: 28px;
+  grid-auto-rows: minmax(48px, auto);
+  align-content: start;
+  overflow: auto;
+  flex: 1 1 0;
+  min-height: 0;
+  scrollbar-width: thin;
 }
-@container (min-width: 920px) {
-  .ws-documents {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.ws-doc-info small {
+  display: flex;
+  gap: 12px;
+}
+@container (min-width: 760px) {
+  .ws-doc-info {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 36%;
+    align-items: center;
+    gap: 16px;
+  }
+  .ws-doc-info small {
+    display: grid;
+    grid-template-columns: 1fr 28%;
   }
 }
 .ws-recent .ws-item {
@@ -331,13 +373,13 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   gap: 6px;
   align-items: center;
-  padding: 10px 6px;
+  padding: 6px 8px;
   border-bottom: 1px solid var(--border, #ccdada);
   font-size: 14px;
 }
 .ws-recent .ws-item > svg {
   box-sizing: content-box;
-  padding: 8px;
+  padding: 6px;
   margin-inline-end: 6px;
   border-radius: 9px;
   background: color-mix(in srgb, var(--accent) 9%, var(--surface));
