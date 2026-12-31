@@ -838,7 +838,6 @@ function PPTWorkspace() {
                 </>
               )}
             />
-            <small>{warning}</small>
             <Pagination
               current={page}
               pageSize={pageSize}

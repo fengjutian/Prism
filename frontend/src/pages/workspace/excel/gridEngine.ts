@@ -30,7 +30,7 @@ locales:{[LocaleType.ZH_CN]:mergeLocales(Core0,Filter0,Sort0,FindReplace0,Condit
 presets:[UniverSheetsCorePreset({container}),UniverSheetsFilterPreset(),UniverSheetsSortPreset(),UniverSheetsFindReplacePreset(),UniverSheetsConditionalFormattingPreset(),UniverSheetsDataValidationPreset()]})
 try{
 const book=univerAPI.createWorkbook(data)
-return {book, dispose:()=>univer.dispose(), watch:(cb:()=>void)=>univerAPI.onCommandExecuted(command=>{if(command.type===2)cb()})}
+return {book, dispose:()=>univer.dispose(), watch:(cb:()=>void)=>univerAPI.addEvent(univerAPI.Event.CommandExecuted,command=>{if(command.type===2)cb()})}
 }catch(error){univer.dispose();throw error}
 }
 export type Engine=ReturnType<typeof startGrid>

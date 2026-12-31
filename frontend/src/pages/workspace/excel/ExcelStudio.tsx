@@ -20,6 +20,8 @@ import {AssistantTools, TemplateCenter, bounds, type Selection} from "./ExcelToo
 import {workbookPreview} from "./workbookPreview";
 import {validateChange, editWorkbook, type CellChange} from "./workbookEdit";
 import "./excelStudio.css";
+import {lazy,Suspense} from "react";
+const GridStudio=lazy(()=>import("./GridStudio"));
 
 // Undo states share the source buffer and only retain the edits.
 type Revision = {changes: CellChange[]; source: Uint8Array};
@@ -688,11 +690,12 @@ export default function ExcelStudio() {
       live = false;
     };
   }, [workbookId, status]);
-  async function submit() {
-    if (busy || loading || reading || error || !draft.trim() || (workbookId && !file)) return;
+  const [advanced,setAdvanced]=useState<{source?:File}>();
+  async function submit(extra?:File, instruction=draft) {
+    if (busy || loading || reading || error || !instruction.trim() || (workbookId && !file)) return;
     setBusy(true);
     try {
-      const attachment = file && revision ? exportCopy(file, revision) : file;
+      const attachment = extra ?? (file && revision ? exportCopy(file, revision) : file);
       let agent = expert;
       if (!agent) {
         agent = (await api.instantiateAgentTemplate("excel-expert", {locale: language})).agent;
@@ -710,13 +713,13 @@ export default function ExcelStudio() {
         useUi.getState().setError(t("当前对话已变更，请重新发起任务。"));
         return;
       }
-      const focus = selection
+      const focus = !extra && selection
         ? t("优先处理工作表「{0}」中的 {1} 区域。", selection.sheet, bounds(selection).range)
         : "";
       chat.setInput(
-        file
-          ? [t("请先阅读附件，再按以下要求处理。保留原件。"), focus, draft].filter(Boolean).join("\n\n")
-          : draft,
+        attachment
+          ? [t("请先阅读附件，再按以下要求处理。保留原件。"), focus, instruction].filter(Boolean).join("\n\n")
+          : instruction,
       );
       const sent = chat.send(attachment ? [attachment] : []);
       navigate("/chat");
@@ -779,6 +782,7 @@ export default function ExcelStudio() {
       {t("打开本地工作簿")}
     </FilePicker>
   );
+  if(advanced)return <Suspense fallback={t("正在加载表格编辑器…")}><GridStudio source={advanced.source} busy={busy||loading} agentId={expert?.id} send={submit} close={()=>setAdvanced(undefined)}/></Suspense>
   if (home) {
     const matches = books.filter((book) =>
       artifactFilename(book.path).toLowerCase().includes(query.trim().toLowerCase()),
@@ -799,6 +803,7 @@ export default function ExcelStudio() {
                   setPage(1);
                 }}
               />
+              <Button onClick={()=>setAdvanced({})}>{t("新建空白工作簿")}</Button>
               {picker}
               <Button icon={<LayoutTemplate size={16} />} onClick={() => setDialog("templates")}>
                 {t("模板中心")}
@@ -897,6 +902,7 @@ export default function ExcelStudio() {
             <FileSpreadsheet size={22} />
             {t("Excel 工作台")}
           </h2>
+          {file&&<Button disabled={busy||!!editing} onClick={()=>{try{setAdvanced({source:revision?exportCopy(file,revision):file})}catch(e){handle(e)}}}>{t("专业编辑")}</Button>}
           {(workbookId || file) && (
             <Button
               disabled={busy || !!editing}
