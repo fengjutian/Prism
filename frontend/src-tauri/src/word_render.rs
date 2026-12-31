@@ -79,6 +79,19 @@ pub async fn render_word_local(
         Some("libre") => "libre",
         _ => return Err("INVALID_ENGINE".into()),
     };
+    render(request,engine,"docx").await
+}
+
+#[tauri::command]
+pub async fn export_office_pdf(request:tauri::ipc::Request<'_>)->Result<tauri::ipc::Response,String>{
+ let extension=match request.headers().get("x-prism-format").and_then(|v|v.to_str().ok()){
+ Some("docx")=>"docx",Some("xlsx")=>"xlsx",Some("pptx")=>"pptx",Some("vsdx")=>"vsdx",
+ _=>return Err("INVALID_FORMAT".into())
+ };
+ render(request,extension,extension).await
+}
+
+async fn render(request:tauri::ipc::Request<'_>,engine:&'static str,extension:&'static str)->Result<tauri::ipc::Response,String>{
     let tauri::ipc::InvokeBody::Raw(data) = request.body() else {
         return Err("INVALID_BODY".into());
     };
@@ -89,7 +102,7 @@ pub async fn render_word_local(
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = OFFICE.try_lock().map_err(|_| "OFFICE_BUSY")?;
         let dir = tempfile::tempdir().map_err(|_| "NO_TEMP")?;
-        fs::write(dir.path().join("draft.docx"), bytes).map_err(|_| "WRITE_FAILED")?;
+        fs::write(dir.path().join(format!("draft.{extension}")), bytes).map_err(|_| "WRITE_FAILED")?;
         office(engine, dir.path())?;
         let (file, signature): (&str, &[u8]) = if engine == "word" {
             ("pages.bin", b"PWR1")

@@ -1,11 +1,13 @@
-#[cfg(not(debug_assertions))]
-use std::sync::Mutex;
-
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+mod service;
+mod storage;
 mod word_render;
+use std::sync::Mutex;
 
-#[cfg(not(debug_assertions))]
+#[derive(Default)]
+struct KnowledgeGrant(Mutex<std::collections::HashSet<std::path::PathBuf>>);
+
 use std::process::{Child, Command, Stdio};
 
 #[derive(Serialize)]
@@ -168,6 +170,16 @@ async fn choose_knowledge_directory(
         &mut truncated,
     )?;
     files.sort_by(|left, right| left.relative_path.cmp(&right.relative_path));
+    let mut grants = app
+        .state::<KnowledgeGrant>()
+        .inner()
+        .0
+        .lock()
+        .map_err(|_| "GRANT_LOCK")?;
+    *grants = files
+        .iter()
+        .map(|item| path.join(&item.relative_path))
+        .collect();
     Ok(Some(LocalKnowledgeDirectory {
         path: path.to_string_lossy().to_string(),
         files,
@@ -178,7 +190,10 @@ async fn choose_knowledge_directory(
 }
 
 #[tauri::command]
-fn read_local_knowledge_file(request: ReadLocalKnowledgeFileRequest) -> Result<Vec<u8>, String> {
+fn read_local_knowledge_file(
+    grant: tauri::State<'_, KnowledgeGrant>,
+    request: ReadLocalKnowledgeFileRequest,
+) -> Result<Vec<u8>, String> {
     let root = std::path::PathBuf::from(request.root)
         .canonicalize()
         .map_err(|error| error.to_string())?;
@@ -195,6 +210,9 @@ fn read_local_knowledge_file(request: ReadLocalKnowledgeFileRequest) -> Result<V
         .map_err(|error| error.to_string())?;
     if !file.starts_with(&root) || !file.is_file() || !supported_knowledge_file(&file) {
         return Err("File is outside the selected directory or unsupported".into());
+    }
+    if !grant.0.lock().map_err(|_| "GRANT_LOCK")?.contains(&file) {
+        return Err("FILE_NOT_SELECTED".into());
     }
     let size = file.metadata().map_err(|error| error.to_string())?.len();
     if size > KNOWLEDGE_FILE_MAX_BYTES {
@@ -216,19 +234,7 @@ fn client_info() -> ClientInfo {
     }
 }
 
-#[cfg(not(debug_assertions))]
-struct BackendProcess(Mutex<Option<Child>>);
-
-#[cfg(not(debug_assertions))]
-fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::error::Error>> {
-    if std::env::var("OAOS_DESKTOP_EMBEDDED_BACKEND")
-        .ok()
-        .as_deref()
-        == Some("0")
-    {
-        return Ok(());
-    }
-
+fn start_embedded_backend(app: &tauri::AppHandle) -> Result<Child, Box<dyn std::error::Error>> {
     let data_dir = app.path().app_data_dir()?;
     let artifacts = data_dir.join("artifacts");
     let model_catalog = data_dir.join("model-catalog");
@@ -242,6 +248,7 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         "agent-platform-backend{}",
         std::env::consts::EXE_SUFFIX
     ));
+    service::rotate(&data_dir.join("backend.log"))?;
     let log = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
@@ -285,31 +292,7 @@ fn start_embedded_backend(app: &tauri::AppHandle) -> Result<(), Box<dyn std::err
         .env_remove("BOOTSTRAP_ADMIN_PASSWORD")
         .env_remove("BOOTSTRAP_ADMIN_PASSWORD_FILE");
 
-    let child = command.spawn()?;
-    app.manage(BackendProcess(Mutex::new(Some(child))));
-
-    Ok(())
-}
-
-#[cfg(not(debug_assertions))]
-fn stop_embedded_backend(app: &tauri::AppHandle) {
-    if let Some(state) = app.try_state::<BackendProcess>() {
-        if let Ok(mut child) = state.0.lock() {
-            if let Some(mut child) = child.take() {
-                if let Some(mut stdin) = child.stdin.take() {
-                    use std::io::Write;
-                    let _ = stdin.write_all(b"\n");
-                }
-                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);
-                while std::time::Instant::now() < deadline {
-                    match child.try_wait() {
-                        Ok(None) => std::thread::sleep(std::time::Duration::from_millis(50)),
-                        _ => break,
-                    }
-                }
-            }
-        }
-    }
+    Ok(command.spawn()?)
 }
 
 fn prepare_default_directory(path: &std::path::Path) -> std::io::Result<()> {
@@ -361,7 +344,7 @@ fn artifact_directory(app: &tauri::AppHandle) -> Result<String, String> {
     if let Some(config) = file.parent() {
         std::fs::create_dir_all(config).map_err(|error| error.to_string())?;
     }
-    std::fs::write(file, &path).map_err(|error| error.to_string())?;
+    storage::atomic_write(&file, path.as_bytes()).map_err(|error| error.to_string())?;
     Ok(path)
 }
 
@@ -426,7 +409,7 @@ async fn choose_artifact_directory(app: tauri::AppHandle) -> Result<Option<Strin
         .app_config_dir()
         .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
-    std::fs::write(config.join("artifact-directory.txt"), &path)
+    storage::atomic_write(&config.join("artifact-directory.txt"), path.as_bytes())
         .map_err(|error| error.to_string())?;
     Ok(Some(path))
 }
@@ -463,16 +446,23 @@ fn reveal_result_file(
     };
     let relative = Path::new(&path);
     if !Path::new(&root).is_absolute()
-        || !relative.components().all(|c| matches!(c, Component::Normal(_)))
+        || !relative
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
     {
         return Err("Invalid result path".into());
     }
     let root = std::fs::canonicalize(root).map_err(|e| e.to_string())?;
-    let file = root.join(relative).canonicalize().map_err(|e| e.to_string())?;
+    let file = root
+        .join(relative)
+        .canonicalize()
+        .map_err(|e| e.to_string())?;
     if !file.starts_with(&root) || !file.is_file() {
         return Err("Invalid result file".into());
     }
-    app.opener().reveal_item_in_dir(file).map_err(|e| e.to_string())
+    app.opener()
+        .reveal_item_in_dir(file)
+        .map_err(|e| e.to_string())
 }
 
 // The backend reads only string entries. Keep selection metadata separate from grants.
@@ -536,7 +526,8 @@ fn save_agent_directories(
         .map_err(|error| error.to_string())?;
     std::fs::create_dir_all(&config).map_err(|error| error.to_string())?;
     let text = serde_json::to_string_pretty(directories).map_err(|error| error.to_string())?;
-    std::fs::write(config.join("local-directory.txt"), text).map_err(|error| error.to_string())
+    storage::atomic_write(&config.join("local-directory.txt"), text.as_bytes())
+        .map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -649,6 +640,17 @@ async fn show_approval_notification(
     title: String,
     body: String,
 ) -> Result<(), String> {
+    static LAST: Mutex<Option<(String, String, std::time::Instant)>> = Mutex::new(None);
+    {
+        let mut last = LAST.lock().map_err(|_| "NOTIFICATION_LOCK")?;
+        if last
+            .as_ref()
+            .is_some_and(|(t, b, at)| t == &title && b == &body && at.elapsed().as_secs() < 5)
+        {
+            return Ok(());
+        }
+        *last = Some((title.clone(), body.clone(), std::time::Instant::now()));
+    }
     if let Some(window) = app.get_webview_window("main") {
         if !window.is_focused().unwrap_or(false) {
             let _ = window.request_user_attention(Some(tauri::UserAttentionType::Informational));
@@ -729,7 +731,10 @@ async fn save_result_file(
     let tauri::ipc::InvokeBody::Raw(payload) = request.body() else {
         return Err("Expected binary download".into());
     };
-    let end = payload.iter().position(|&b| b == 0).ok_or("Missing filename")?;
+    let end = payload
+        .iter()
+        .position(|&b| b == 0)
+        .ok_or("Missing filename")?;
     let name = std::str::from_utf8(&payload[..end]).map_err(|e| e.to_string())?;
     if name.is_empty() || matches!(name, "." | "..") || name.contains(['/', '\\', ':']) {
         return Err("Invalid filename".into());
@@ -741,7 +746,7 @@ async fn save_result_file(
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
+        storage::atomic_write(&path, &bytes).map_err(|e| e.to_string())?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
     .await
@@ -772,7 +777,7 @@ async fn save_word_document(
         {
             return Err("Expected a .docx file".to_string());
         }
-        std::fs::write(&path, bytes).map_err(|error| error.to_string())?;
+        storage::atomic_write(&path, &bytes).map_err(|error| error.to_string())?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
     .await
@@ -781,7 +786,22 @@ async fn save_word_document(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    use tauri_plugin_window_state::StateFlags;
     let app = tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            if let Some(window) = app.get_webview_window("main") {
+                let _ = window.show();
+                let _ = window.unminimize();
+                let _ = window.set_focus();
+            }
+        }))
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .build(),
+        )
+        .manage(KnowledgeGrant::default())
+        .manage(service::Supervisor::default())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -794,16 +814,16 @@ pub fn run() {
             if let Err(error) = artifact_directory(_app.handle()) {
                 eprintln!("failed to initialize the Prism artifact folder: {error}");
             }
-            #[cfg(not(debug_assertions))]
-            if let Err(error) = start_embedded_backend(_app.handle()) {
-                eprintln!("failed to start embedded Agent Core: {error}");
-            }
+            service::watch(_app.handle().clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
             client_info,
+            service::desktop_service,
+            service::open_log_folder,
             save_word_document,
             word_render::word_renderers,
+            word_render::export_office_pdf,
             word_render::render_word_local,
             save_result_file,
             show_approval_notification,
@@ -822,11 +842,8 @@ pub fn run() {
         .expect("error while building Prism Desktop");
 
     app.run(|app_handle, event| {
-        #[cfg(not(debug_assertions))]
         if let tauri::RunEvent::Exit = event {
-            stop_embedded_backend(app_handle);
+            service::shutdown(app_handle);
         }
-        #[cfg(debug_assertions)]
-        let _ = (app_handle, event);
     });
 }

@@ -15,7 +15,7 @@
 | 后端 Python 文件 | 804 | 701 |
 | 后端代码行 | 218,934 | 146,337 |
 | API 端点 | 722（103 个路由文件） | 583（149 个文件、98 个 router） |
-| 前端 | dashboard（React）+ desktop + mobile | 529 个 ts/tsx、159,132 行、34 个视图 |
+| 前端 | dashboard（React）+ desktop + mobile | 529 个 ts/tsx、159,267 行、34 个视图 |
 | 内建工具 | 主仓 6 个插件目录（26 个内置插件已移出主仓） | 65 个（artifact.list / artifact.read / browser.capture_layout / browser.capture_state / browser.click / browser.dom_tree / browser.eval_js / browser.explain_click / browser.fill / browser.go_back / browser.go_forward / browser.hover / browser.inspect_assets / browser.navigate / browser.network_summary / browser.press / browser.reload / browser.screenshot / browser.scroll / browser.select / browser.set_viewport / browser.type / browser.wait / browser.wait_for_stable / code_mode.run / computer.analyze / computer.authorize / computer.click / computer.key / computer.list_windows / computer.revoke / computer.screenshot / computer.type / current_time / desktop.backend_status / echo / knowledge_search / local_directory.create / local_directory.download / local_directory.edit / local_directory.glob / local_directory.grep / local_directory.list / local_directory.mkdir / local_directory.modify / local_directory.move / local_directory.read_document / local_directory.stat / office.exec / spawn_subagent / spawn_subagents / workspace.check_links / workspace.export_zip / skill.* 5 个 / git.* 7 个） |
 | 测试 | 721 个测试文件、6,537 个用例函数、163,695 行（`Octop/tests/`，不计入上面的后端行数） | 409 个测试文件、4,239 个用例函数（参数化展开前）+ 97 条 Rust 单测 |
 
@@ -198,13 +198,13 @@
 
 | 能力 | Octop 位置 | 本项目 |
 |---|---|---|
-| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | 🟡 基础接口、工具、聊天录音入口、WebSocket 实时滚动转写与租户音色管理已做；多供应商语音 provider 管理仍未做 |
+| 语音 STT / TTS | `infra/voice`、`api/routers/voice` | 🟡 基础接口、工具、聊天录音入口、WebSocket 实时滚动转写与租户音色管理已做；已支持主备供应商路由与自动切换，凭据仍由部署端配置 |
 | 媒体生成（图片等） | `api/routers/media_generation`、`agents/settings/media_generation.py` | ✅ `media.generate_image`（图片）、异步 `media.generate_video`（视频）、`media.generate_audio`（语音）均已实现；未配置 provider 时不注册；见 [visual-and-video.md](../tasks/visual-and-video.md) |
 | 文件上传 / 附件 | `api/routers/uploads`、`api/common/attachments.py` | ✅ 支持[聊天文档、视觉图片与任意二进制附件](../conversations/chat-attachments.md)，**原件默认保留**并可随会话权限下载；非文本附件在开启原件保留时以原件形式保存；**知识库文档原件保留已做**（保留 / 按权限下载 / 删除清理 / 重新索引时回灌，见 [knowledge-originals.md](../knowledge/knowledge-originals.md)） |
 | 工作区文件系统 / 终端 | `api/routers/workspace`、`filesystem`、`terminal`、`infra/agents/workspace` | ✅ 隔离执行器 + [受控命令控制台与终端会话](../tools/terminal.md)（白名单命令、逐条审计、会话工作区有 TTL；不是任意 shell） |
 | 远程桌面 | `infra/desktop`、`api/routers/internal` 相关 | ❌ |
 | 远程 Android | `infra/mobile`（adb / probe） | ❌ |
-| 浏览器环境 | `infra/browser` | 🟡 [浏览器自动化](../tools/browser-automation.md)：装 `octop-browser==1.0.1` 独立库（不搬 Octop 的 1262 行路由胶水），P0/P1/P2 已落地（11 个工具 + 跳转守卫 + 会话面板 `/browser`），默认关闭；**P3 的 record-replay 与代理出口未做**（`eval_js` 已带双开关 + 强制审批） |
+| 浏览器环境 | `infra/browser` | 🟡 [浏览器自动化](../tools/browser-automation.md)：装 `octop-browser==1.0.1` 独立库（不搬 Octop 的 1262 行路由胶水），P0/P1/P2 已落地（11 个工具 + 跳转守卫 + 会话面板 `/browser`），默认关闭；**已支持会话内录制回放和本地 Chrome 代理，尚无跨会话脚本库**（`eval_js` 已带双开关 + 强制审批） |
 | 搜索 | `api/routers/search` | ✅ [工作区搜索](../knowledge/workspace-search.md)覆盖 Agent、会话、消息、记忆、知识库文档与产物元数据 + **产物内容检索与全文索引**（见 [artifact-search.md](../execution/artifact-search.md)） |
 | ACP（IDE 协议） | `api/routers/acp`、`agents/settings/acp.py` | ❌ |
 

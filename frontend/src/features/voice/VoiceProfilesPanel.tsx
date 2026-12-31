@@ -1,22 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
-import { Mic, Plus, Volume2 } from "lucide-react";
-import {
-  App,
-  Button,
-  Card,
-  Empty,
-  FormItem,
-  Input,
-  Popconfirm,
-  Switch,
-  Tag,
-  Text,
-} from "@prism/ui";
-import { api } from "../../api";
-import type { VoiceProfile } from "../../api";
-import { usePreferences } from "../../preferences/Preferences";
-import { useUi } from "../../stores/ui";
-import { request } from "../../client/transport";
+import {useCallback, useEffect, useState} from "react";
+import {Mic, Plus, Volume2} from "lucide-react";
+import {App, Button, Card, Empty, FormItem, Input, Popconfirm, Switch, Tag, Text} from "@prism/ui";
+import {api} from "../../api";
+import type {VoiceProfile} from "../../api";
+import {usePreferences} from "../../preferences/Preferences";
+import {useUi} from "../../stores/ui";
+import {request} from "../../client/transport";
 import "./voice.css";
 
 type Provider = {
@@ -28,21 +17,18 @@ type Provider = {
 };
 
 function ProviderRoutes() {
-  const { t } = usePreferences();
+  const {t} = usePreferences();
   const handle = useUi((state) => state.handle);
   const [routes, setRoutes] = useState<Provider[]>([]);
   const [busy, setBusy] = useState(false);
-  const reload = useCallback(
-    async () => setRoutes(await request<Provider[]>("/voice/providers")),
-    [],
-  );
+  const reload = useCallback(async () => setRoutes(await request<Provider[]>("/voice/providers")), []);
   useEffect(() => {
     void reload().catch(handle);
   }, [reload, handle]);
   async function change(item: Provider, route: string) {
     setBusy(true);
     try {
-      await api.saveRuntimeSetting("voice_" + item.service + "_route", route);
+      await api.saveRuntimeSetting(`voice_${item.service}_route`, route);
       await reload();
     } catch (error) {
       handle(error);
@@ -55,15 +41,9 @@ function ProviderRoutes() {
     <Card>
       <h3>{t("语音供应商")}</h3>
       {routes.map((item) => (
-        <section key={item.service} style={{ marginBlock: 12 }}>
+        <section key={item.service} style={{marginBlock: 12}}>
           <strong>{item.service.toUpperCase()}</strong>
-          <p>
-            {t(
-              "主服务 {0} · 备用服务 {1}",
-              item.primary || t("未配置"),
-              item.backup || t("未配置"),
-            )}
-          </p>
+          <p>{t("主服务 {0} · 备用服务 {1}", item.primary || t("未配置"), item.backup || t("未配置"))}</p>
           {[
             ["primary", t("仅主服务")],
             ["backup", t("仅备用服务")],
@@ -80,7 +60,7 @@ function ProviderRoutes() {
                 (value !== "primary" && !item.backup) ||
                 (value !== "backup" && !item.primary)
               }
-              onClick={() => void change(item, value!)}
+              onClick={() => void change(item, value ?? item.route)}
             >
               {label}
             </Button>
@@ -94,8 +74,8 @@ function ProviderRoutes() {
 }
 
 export function VoiceProfilesPanel() {
-  const { t } = usePreferences();
-  const { message } = App.useApp();
+  const {t} = usePreferences();
+  const {message} = App.useApp();
   const handleError = useUi((state) => state.handle);
   const [items, setItems] = useState<VoiceProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -143,7 +123,7 @@ export function VoiceProfilesPanel() {
   async function makeDefault(item: VoiceProfile) {
     setBusy(`default:${item.id}`);
     try {
-      await api.updateVoiceProfile(item.id, { is_default: true });
+      await api.updateVoiceProfile(item.id, {is_default: true});
       await reload();
     } catch (error) {
       handleError(error);
@@ -174,11 +154,7 @@ export function VoiceProfilesPanel() {
         </span>
         <div>
           <h2>{t("语音音色")}</h2>
-          <p>
-            {t(
-              "音色是 provider 的 voice 名称；设为默认后，TTS 未显式指定音色时使用它。",
-            )}
-          </p>
+          <p>{t("音色是 provider 的 voice 名称；设为默认后，TTS 未显式指定音色时使用它。")}</p>
         </div>
       </div>
 
@@ -252,8 +228,7 @@ export function VoiceProfilesPanel() {
                     </div>
                     <div className="voice-item-meta">
                       <span>
-                        {t("provider voice")}:{" "}
-                        <code>{item.provider_voice}</code>
+                        {t("provider voice")}: <code>{item.provider_voice}</code>
                       </span>
                       {item.language && (
                         <span>
@@ -278,11 +253,7 @@ export function VoiceProfilesPanel() {
                       cancelText={t("取消")}
                       onConfirm={() => void remove(item)}
                     >
-                      <Button
-                        size="small"
-                        danger
-                        loading={busy === `delete:${item.id}`}
-                      >
+                      <Button size="small" danger loading={busy === `delete:${item.id}`}>
                         {t("删除")}
                       </Button>
                     </Popconfirm>

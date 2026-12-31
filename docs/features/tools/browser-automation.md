@@ -6,7 +6,11 @@
 对列表末尾等采样范围外的内容，建议明确指定目标元素。
 
 > 状态：**P0 / P1 / P2 已实现，P3 部分**（默认关闭：需 `BROWSER_ENABLED=true` + allow 规则）；
-> `eval_js` 已做成双开关 + 强制审批；P3 余项（record-replay、代理出口）待做
+> `eval_js` 已做成双开关 + 强制审批；支持会话内录制回放和本地 Chrome 代理出口。
+
+在实时预览启用交互后，点击「开始录制」，操作完成后停止。最多保存 100 次成功的点击、滚动和控制键操作。文字输入会停止录制，需重新输入。回放会真实执行操作，请先恢复初始画面。每步比对截图版本，约 3 秒内无法匹配则中止。退出交互会清空记录。
+
+在后端配置 BROWSER_PROXY_SERVER=http://proxy.example:3128 后重启。支持 HTTP、HTTPS 和 SOCKS5 地址，须含端口，不接受内嵌凭据或远程 CDP。代理仅用于本地 Chrome 的代理流量，Chrome 本地地址绕行规则仍然适用。
 > 对标：[octop-browser](https://github.com/TencentCloud/octop-browser) v1.0.1（TencentCloud，MIT）
 > 同构先例：[git-integration.md](git-integration.md)（默认关闭的 builtin 工具集）、
 > [memory-library.md](../knowledge/memory-library.md)（整包 vendor，**本文件不走这条路**，理由见 §4）

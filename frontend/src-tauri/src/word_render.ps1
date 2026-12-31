@@ -20,11 +20,23 @@ if ($mode -eq 'detect') {
     [IO.File]::WriteAllLines((Join-Path $root 'engines.txt'),[string[]]$found,[Text.Encoding]::ASCII)
     exit 0
 }
-if ($mode -notin 'word','wps','libre') { throw 'INVALID_ENGINE' }
+$parts = @{docx='word/document.xml'; xlsx='xl/workbook.xml'; pptx='ppt/presentation.xml'; vsdx='visio/document.xml'}
+$extension = 'docx'
+if ($parts.ContainsKey($mode)) {
+    $extension = $mode
+    $source = Join-Path $root ('draft.' + $extension)
+    $ids = @{docx='Word.Application'; xlsx='Excel.Application'; pptx='PowerPoint.Application'; vsdx='Visio.InvisibleApp'}
+    $native = [type]::GetTypeFromProgID($ids[$extension])
+    if (!$native) {
+        if ($extension -eq 'docx' -and $wps) { $mode = 'wps' }
+        elseif ($lo) { $mode = 'libre' }
+        else { throw 'NO_ENGINE' }
+    }
+} elseif ($mode -notin 'word','wps','libre') { throw 'INVALID_ENGINE' }
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 $zip = [IO.Compression.ZipFile]::OpenRead($source)
 try {
-    if (!$zip.GetEntry('word/document.xml') -or !$zip.GetEntry('[Content_Types].xml') -or $zip.Entries.Count -gt 2000) { throw 'INVALID_DOCX' }
+    if (!$zip.GetEntry($parts[$extension]) -or !$zip.GetEntry('[Content_Types].xml') -or $zip.Entries.Count -gt 2000) { throw 'INVALID_DOCX' }
     $size = 0L
     foreach ($entry in $zip.Entries) {
         $size += $entry.Length
@@ -44,7 +56,45 @@ if ($mode -eq 'libre') {
     if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $target)) { throw 'NO_PDF' }
     exit 0
 }
-$com = if ($mode -eq 'word') { $word } else { $wps }
+if ($mode -in 'xlsx','pptx','vsdx') {
+    $app = [Activator]::CreateInstance($native)
+    $doc = $null
+    $owned = $false
+    try {
+        $collection = switch ($mode) { 'xlsx' {'Workbooks'} 'pptx' {'Presentations'} 'vsdx' {'Documents'} }
+        if ($app.$collection.Count -or $app.Visible) { throw 'IN_USE' }
+        $owned = $true
+        if ($mode -eq 'vsdx') {
+            # Read only, macros disabled, silent and hidden.
+            $doc = $app.Documents.OpenEx($source, 2 + 8 + 64 + 128)
+            $doc.ExportAsFixedFormat(1,$target,1,0)
+        } else {
+            $app.AutomationSecurity = 3
+            if ($mode -eq 'xlsx') {
+                $app.DisplayAlerts = $false
+                $app.EnableEvents = $false
+                $doc = $app.Workbooks.Open($source,0,$true)
+                $doc.ExportAsFixedFormat(0,$target)
+            } else {
+                $app.DisplayAlerts = 1
+                $doc = $app.Presentations.Open($source,-1,0,0)
+                $doc.SaveAs($target,32)
+            }
+        }
+    } finally {
+        try {
+            if ($doc) {
+                if ($mode -eq 'xlsx') { $doc.Close($false) } else { $doc.Close() }
+                [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($doc)
+            }
+        } finally {
+            if ($owned -and !$app.$collection.Count) { $app.Quit() }
+            [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($app)
+        }
+    }
+    exit 0
+}
+$com = if ($mode -in 'word','docx') { $word } else { $wps }
 if (!$com) { throw 'NO_COM' }
 $app = [Activator]::CreateInstance($com)
 $owned = $false

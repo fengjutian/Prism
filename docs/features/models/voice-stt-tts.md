@@ -37,6 +37,12 @@ VOICE_STREAM_PARTIAL_INTERVAL_SECONDS=1.5
 例如，仅为转写设置 `VOICE_STT_BASE_URL` 和 `VOICE_STT_API_KEY`，合成仍使用共享配置。
 修改后重启后端，通过 `GET /api/v1/voice/status` 检查配置状态。
 
+## 主备切换
+
+在后端分别设置 `VOICE_STT_BACKUP_BASE_URL`、`VOICE_STT_BACKUP_API_KEY`、`VOICE_STT_BACKUP_MODEL`。合成使用相同的三个字段，将 STT 换成 TTS。备用服务必须支持相同的音频格式和音色标识。重启后，在设置的语音页选择主服务、备用服务或自动切换。
+
+默认仅使用主服务。在线修改需要启用 `RUNTIME_SETTINGS_ENABLED` 和策略写权限。环境变量 `VOICE_STT_ROUTE` 和 `VOICE_TTS_ROUTE` 可分别锁定为 `primary`、`backup` 或 `auto`。自动模式会在网络错误、408、429、5xx 时向备用服务重发一次，请确认两个服务都获准接收数据。每次新请求仍然先尝试主服务。
+
 实时流用 WebSocket 接收 `MediaRecorder` 的二进制块，按间隔用当前 STT 对累计音频做滚动转写：
 `partial` 帧给实时预览，客户端发送 `{"type":"stop"}` 后返回 `final`。当前实现不是 provider
 原生流式协议，而是“滚动整段转写”；需要 `VOICE_STREAM_ENABLED=true` 且 STT 已配置。
