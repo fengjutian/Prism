@@ -27,3 +27,33 @@ def test_design_preserves_body_text_and_existing_chapters():
         word_studio.design(doc, doc.styles["Heading 1"].font.color.rgb)
     assert [p.text for p in doc.paragraphs] == before
     assert [p.style.name for p in doc.paragraphs] == ["Body Text", "Heading 1", "Heading 2", "Body Text"]
+
+
+def test_design_places_referenced_table_once():
+    doc = Document()
+    ref = doc.add_paragraph("下表列出行动项。")
+    doc.add_heading("后续计划", 1)
+    table = doc.add_table(rows=2, cols=5)
+    for cell, label in zip(table.rows[0].cells, ["行动项", "责任人", "期限", "状态", "说明"], strict=True):
+        cell.text = label
+    word_quality.apply_theme(doc, {"theme": "blue", "family": "宋体", "points": 11, "margin": 20})
+    for _ in range(2):
+        word_studio.design(doc, doc.styles["Heading 1"].font.color.rgb)
+    assert ref._p.getnext() is table._tbl
+    assert ref.paragraph_format.keep_with_next
+    assert len(table._tbl.xpath("./w:tr/w:trPr/w:tblHeader")) == 1
+    assert len(table._tbl.xpath("./w:tr/w:trPr/w:cantSplit")) == 2
+    assert table.cell(0, 0).paragraphs[0].runs[0].font.size.pt == 10
+
+
+def test_design_leaves_unrelated_table_in_place():
+    doc = Document()
+    doc.add_paragraph("下表列出行动项。")
+    heading = doc.add_heading("附录", 1)
+    table = doc.add_table(rows=2, cols=3)
+    for cell, label in zip(table.rows[0].cells, ["月份", "收入", "成本"], strict=True):
+        cell.text = label
+    word_quality.apply_theme(doc, {"theme": "blue", "family": "宋体", "points": 11, "margin": 20})
+    word_studio.design(doc, doc.styles["Heading 1"].font.color.rgb)
+    assert heading._p.getnext() is table._tbl
+    assert not table._tbl.xpath("./w:tr/w:trPr/w:tblHeader")

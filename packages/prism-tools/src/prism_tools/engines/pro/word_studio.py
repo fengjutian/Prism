@@ -70,7 +70,36 @@ def edit(doc, args):
         pos = end
 
 
+def _place_trailing_table(doc):
+    """Repair an appended table only when a single empty reference identifies it."""
+    if len(doc.sections) != 1 or len(doc.tables) != 1:
+        return
+    table = doc.tables[0]
+    if len(table.rows) < 2 or table._tbl.xpath("following-sibling::*[not(self::w:sectPr)]"):
+        return
+    refs = [p for p in doc.paragraphs if p.text.strip().startswith("下表")]
+    if len(refs) != 1:
+        return
+    ref = refs[0]
+    if not ref._p.xpath("following-sibling::*[1][self::w:p]/w:pPr/w:pStyle[starts-with(@w:val,'Heading')]"):
+        return
+    labels = [cell.text.strip() for cell in table.rows[0].cells]
+    if len(set(labels)) < 3 or not all(0 < len(label) <= 12 for label in labels):
+        return
+    if not any(len(label) >= 2 and label in ref.text for label in labels):
+        return
+    ref._p.addnext(table._tbl)
+    ref.paragraph_format.keep_with_next = True
+    props = table.rows[0]._tr.get_or_add_trPr()
+    if props.find(qn("w:tblHeader")) is None:
+        props.append(OxmlElement("w:tblHeader"))
+
+
 def design(doc, accent):
+    for name in ("Normal", "Body Text"):
+        fmt = doc.styles[name].paragraph_format
+        fmt.line_spacing = 1.25
+        fmt.space_after = Pt(4)
     in_chapter = False
     for paragraph in doc.paragraphs:
         style = paragraph.style.style_id
@@ -97,10 +126,14 @@ def design(doc, accent):
         else:
             s.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
             s.font.size = Pt(10)
+    _place_trailing_table(doc)
     for table in doc.tables:
         for i, row in enumerate(table.rows):
-            # Do not infer that the first row of a raw data table is a header.
-            header = bool(row._tr.xpath("./w:trPr/w:tblHeader"))
+            props = row._tr.get_or_add_trPr()
+            if props.find(qn("w:cantSplit")) is None:
+                props.insert_element_before(OxmlElement("w:cantSplit"), "w:trHeight", "w:tblHeader")
+            flag = props.find(qn("w:tblHeader"))
+            header = flag is not None and flag.get(qn("w:val")) not in {"0", "false", "off"}
             for cell in row.cells:
                 props = cell._tc.get_or_add_tcPr()
                 for old in props.findall(qn("w:shd")):
@@ -109,8 +142,13 @@ def design(doc, accent):
                 shade.set(qn("w:fill"), str(accent) if header else ("F1F5F9" if i % 2 else "FFFFFF"))
                 props.append(shade)
                 for p in cell.paragraphs:
+                    p.paragraph_format.line_spacing = 1.1
+                    if header:
+                        p.paragraph_format.keep_with_next = True
                     p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(4)
                     for run in p.runs:
+                        if run.font.size is None and len(table.columns) >= 5:
+                            run.font.size = Pt(10)
                         if header:
                             run.bold = True
                             run.font.color.rgb = RGBColor.from_string("FFFFFF")

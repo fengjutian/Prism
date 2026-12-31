@@ -3,7 +3,6 @@ import {usePolling} from "../../shared/usePolling";
 import {
   Alert,
   Button,
-  Card,
   Checkbox,
   Drawer,
   Empty,
@@ -700,18 +699,16 @@ export function CrawlerPanel({onError}: {onError: (err: unknown) => void}) {
         </div>
       </Modal>
 
-      <Card title={t("任务记录")} extra={<span className="muted">{t("共 {0} 个", jobs.length)}</span>}>
-        <Table
-          columns={jobColumns}
-          dataSource={jobs}
-          rowKey="id"
-          loading={loading}
-          scroll={{x: 680}}
-          locale={{emptyText: <Empty description={t("还没有抓取任务")} />}}
-          onRow={(job) => ({onClick: () => viewJob(job.id)})}
-          rowClassName={(job) => (job.id === selectedId ? "crawler-row-active" : "")}
-        />
-      </Card>
+      <Table
+        columns={jobColumns}
+        dataSource={jobs}
+        rowKey="id"
+        loading={loading}
+        scroll={{x: 680}}
+        locale={{emptyText: <Empty description={t("还没有抓取任务")} />}}
+        onRow={(job) => ({onClick: () => viewJob(job.id)})}
+        rowClassName={(job) => (job.id === selectedId ? "crawler-row-active" : "")}
+      />
 
       <Drawer
         placement="right"
