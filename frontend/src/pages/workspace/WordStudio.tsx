@@ -2,6 +2,7 @@ import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui"
 import {
   ArrowLeft,
   Download,
+  Upload,
   FilePlus2,
   FileText,
   LayoutTemplate,
@@ -110,6 +111,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     setRevision((n) => n + 1);
   }
   const [selected, setSelected] = useState("");
+  const [creating, setCreating] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
   const templates = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
@@ -391,16 +393,31 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           type="primary"
           icon={<FilePlus2 size={16} />}
           disabled={busy}
-          onClick={() => {
-            guard(() => {
-              replaceFile();
-              choose("");
-            });
-          }}
+          aria-haspopup="dialog"
+          onClick={() => setCreating(true)}
         >
           {t("新建文档")}
         </Button>
       </div>
+      {creating && (
+        <CreateWordDialog
+          initial={draft}
+          close={() => setCreating(false)}
+          confirm={(result) => {
+            setCreating(false);
+            guard(() => {
+              if ("file" in result) {
+                replaceFile(result.file);
+                setSelected("");
+              } else {
+                replaceFile();
+                choose(result.text, result.template);
+                requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
+              }
+            });
+          }}
+        />
+      )}
       <div className="ws-launch">
         <Button disabled={busy} onClick={() => editor.current?.querySelector("textarea")?.focus()}>
           <Sparkles />
@@ -513,5 +530,141 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         )}
       </section>
     </div>
+  );
+}
+
+type CreationResult = {file: File} | {text: string; template: string};
+function CreateWordDialog({
+  initial,
+  close,
+  confirm,
+}: {
+  initial: string;
+  close: () => void;
+  confirm: (result: CreationResult) => void;
+}) {
+  const {t} = usePreferences();
+  const [mode, setMode] = useState<"blank" | "ai" | "template" | "import">("blank");
+  const [name, setName] = useState("");
+  const [draft, setDraft] = useState(initial);
+  const [file, setFile] = useState<File>();
+  const [invalid, setInvalid] = useState(false);
+  const [selected, setSelected] = useState("");
+  const [edits, setEdits] = useState<Record<string, string>>({});
+  const templates = wordTaskPrompts(t);
+  const text =
+    mode === "ai" ? draft : (edits[selected] ?? templates.find(([key]) => key === selected)?.[2] ?? "");
+  const stem = name
+    .trim()
+    .replace(/\.docx$/i, "")
+    .replace(/[\\/:*?"<>|]/g, "_")
+    .trim();
+  const filename = stem ? stem + ".docx" : t("空白文档.docx");
+  const modes = [
+    ["blank", FileText, t("空白文档"), t("创建空白文档")],
+    ["ai", Sparkles, t("AI 写作"), t("继续写作")],
+    ["template", LayoutTemplate, t("模板中心"), t("套用模板")],
+    ["import", Upload, t("导入文档"), t("导入文档")],
+  ] as const;
+  function accept() {
+    if (mode === "blank") confirm({file: blankWord(filename)});
+    else if (mode === "import") {
+      if (file) confirm({file});
+    } else if (text.trim()) confirm({text, template: mode === "template" ? selected : ""});
+  }
+  return (
+    <Modal
+      open
+      width={620}
+      title={t("新建文档")}
+      onCancel={close}
+      footer={
+        <>
+          <Button onClick={close}>{t("取消")}</Button>
+          <Button
+            type="primary"
+            disabled={mode === "import" ? !file : mode !== "blank" && !text.trim()}
+            onClick={accept}
+          >
+            {modes.find(([key]) => key === mode)?.[3]}
+          </Button>
+        </>
+      }
+    >
+      <div className="ws-create">
+        <div className="ws-create-modes">
+          {modes.map(([key, Icon, label]) => (
+            <Button
+              key={key}
+              icon={<Icon size={19} />}
+              aria-pressed={mode === key}
+              onClick={() => setMode(key)}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        {mode === "blank" ? (
+          <>
+            <strong>{t("文档名称")}</strong>
+            <Input
+              aria-label={t("文档名称")}
+              maxLength={80}
+              placeholder={t("空白文档.docx")}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) accept();
+              }}
+            />
+            <small>{t("将在本地编辑 {0}，完成后可另存副本。", filename)}</small>
+          </>
+        ) : mode === "import" ? (
+          <>
+            <FilePicker
+              accept=".docx"
+              onFiles={(files) => {
+                const next = files[0];
+                if (!next) return;
+                const valid = isDoc(next.name);
+                setInvalid(!valid);
+                setFile(valid ? next : undefined);
+              }}
+            >
+              {t("选择文件")}
+            </FilePicker>
+            {invalid ? (
+              <span role="alert">{t("只支持 DOCX 文件。")}</span>
+            ) : (
+              <small role="status">{file ? file.name : t("选择本地 DOCX 文件，原稿保留。")}</small>
+            )}
+          </>
+        ) : (
+          <>
+            {mode === "template" && (
+              <div className="ws-create-templates">
+                {templates.map(([key, label]) => (
+                  <Button key={key} aria-pressed={key === selected} onClick={() => setSelected(key)}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            )}
+            {(mode === "ai" || selected) && (
+              <Textarea
+                rows={6}
+                aria-label={t("任务内容")}
+                placeholder={t("输入文档主题、读者和交付要求。")}
+                value={text}
+                onChange={(e) =>
+                  mode === "ai" ? setDraft(e.target.value) : setEdits({...edits, [selected]: e.target.value})
+                }
+              />
+            )}
+            <small>{t("确认后将要求填入 Word 专家写作区，由你检查并发送。")}</small>
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }

@@ -1,3 +1,40 @@
+.ws-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  container-type: inline-size;
+}
+.ws-create small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.ws-create-modes,
+.ws-create-templates {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+.ws-create-templates {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ws-create-modes button {
+  height: auto;
+  min-height: 72px;
+  flex-direction: column;
+  gap: 6px;
+}
+.ws-create button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  color: var(--accent);
+  border-color: var(--accent);
+}
+@container (max-width: 450px) {
+  .ws-create-modes,
+  .ws-create-templates {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
 .ws-local,
 .ws-edit-body,
 .ws-paragraphs aside {
@@ -213,6 +250,7 @@
   align-content: start;
 }
 .ws-template-grid button {
+  --template-tone: #13a899;
   flex-direction: column;
   height: auto;
   min-height: 82px;
@@ -220,8 +258,32 @@
   white-space: normal;
   gap: 7px;
 }
+.ws-template-grid button:nth-child(2) {
+  --template-tone: #4485ea;
+}
+.ws-template-grid button:nth-child(3) {
+  --template-tone: #9571e9;
+}
+.ws-template-grid button:nth-child(4) {
+  --template-tone: #e99a36;
+}
+.ws-template-grid button:nth-child(5) {
+  --template-tone: #db6985;
+}
+.ws-template-grid button:nth-child(6) {
+  --template-tone: #269ac4;
+}
+.ws-template-grid button[aria-pressed="false"] {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--template-tone) 11%, var(--surface));
+  border-color: color-mix(in srgb, var(--template-tone) 28%, var(--surface));
+}
 .ws-template-grid button[aria-pressed="false"] svg {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--template-tone) 52%, var(--ink));
+}
+.ws-template-grid button[aria-pressed="false"]:enabled:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--template-tone) 18%, var(--surface));
+  border-color: color-mix(in srgb, var(--template-tone) 60%, var(--surface));
 }
 .ws-home .ws-recent > .word-studio-row {
   padding-bottom: 12px;

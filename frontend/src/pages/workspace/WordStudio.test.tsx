@@ -91,6 +91,27 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     expect(host.textContent).toContain("Report.DOCX");
     expect(host.textContent).not.toContain("private.txt");
+    await click("新建文档");
+    const dialog = document.querySelector('[role="dialog"]');
+    expect(dialog?.querySelector('input[aria-label="文档名称"]')).toBeTruthy();
+    const dialogClick = async (text: string) => {
+      const button = Array.from(dialog?.querySelectorAll("button") ?? []).find(
+        (b) => b.textContent?.trim() === text,
+      );
+      expect(button).toBeTruthy();
+      await act(async () => button?.click());
+    };
+    await dialogClick("AI 写作");
+    expect(dialog?.querySelector("textarea")?.value).toBe("测试草稿");
+    await dialogClick("模板中心");
+    await dialogClick("投标书");
+    expect(dialog?.querySelector("textarea")?.value).toContain("投标");
+    await dialogClick("导入文档");
+    expect(dialog?.querySelector('input[type="file"]')?.getAttribute("accept")).toBe(".docx");
+    await dialogClick("AI 写作");
+    expect(dialog?.querySelector("textarea")?.value).toBe("测试草稿");
+    await dialogClick("取消");
+    expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     await click("2");
     expect(list).toHaveBeenLastCalledWith(expect.objectContaining({offset: 10, limit: 10, docx_only: true}));
     expect(host.textContent).toContain("Last.docx");
