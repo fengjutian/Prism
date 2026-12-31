@@ -1,5 +1,10 @@
 # 浏览器自动化：装 octop-browser 这个库，不搬 Octop 的胶水
 
+页面跳转后可调用 `browser.wait_for_stable`，传入目标元素的 CSS 选择器。工具检查文档、
+字体和视口内图片的加载状态，并采样正文前 150 个元素和目标元素的布局。采样连续稳定
+至少 300 毫秒后才返回成功。跳转导致执行上下文被销毁时，会在原超时期限内重新采样。
+对列表末尾等采样范围外的内容，建议明确指定目标元素。
+
 > 状态：**P0 / P1 / P2 已实现，P3 部分**（默认关闭：需 `BROWSER_ENABLED=true` + allow 规则）；
 > `eval_js` 已做成双开关 + 强制审批；P3 余项（record-replay、代理出口）待做
 > 对标：[octop-browser](https://github.com/TencentCloud/octop-browser) v1.0.1（TencentCloud，MIT）

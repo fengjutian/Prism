@@ -193,6 +193,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                   },
                   ...(officeOpen
                     ? [
+                        {
+                          key: "office/visio",
+                          label: <span style={{paddingInlineStart: 27}}>{t("Visio")}</span>,
+                        },
                         {key: "office/ppt", label: <span style={{paddingInlineStart: 27}}>{t("PPT")}</span>},
                         {key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>},
                       ]
@@ -204,7 +208,11 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       .filter((group) => group.children.length > 0),
   ];
   const selectedKeys = [
-    view === "office" && pathParts[1] === "ppt" ? "office/ppt" : view === "plugin-app" ? "plugins" : view,
+    view === "office" && (pathParts[1] === "ppt" || pathParts[1] === "visio")
+      ? `office/${pathParts[1]}`
+      : view === "plugin-app"
+        ? "plugins"
+        : view,
   ];
 
   const closeMobile = () => setDrawerOpen(false);

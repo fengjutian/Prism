@@ -21,12 +21,21 @@
 ```dotenv
 VOICE_BASE_URL=
 VOICE_API_KEY=
+VOICE_STT_BASE_URL=
+VOICE_STT_API_KEY=
+VOICE_TTS_BASE_URL=
+VOICE_TTS_API_KEY=
 VOICE_STT_MODEL=whisper-1
 VOICE_TTS_MODEL=tts-1
 VOICE_TTS_VOICE=alloy
 VOICE_STREAM_ENABLED=false
 VOICE_STREAM_PARTIAL_INTERVAL_SECONDS=1.5
 ```
+
+转写和合成可分别接入不同的 OpenAI 兼容服务。每项服务的独立地址和密钥都留空时，沿用
+`VOICE_BASE_URL` 和 `VOICE_API_KEY`。只填其中一项会停用该服务，防止把共享密钥发送给其他供应商。
+例如，仅为转写设置 `VOICE_STT_BASE_URL` 和 `VOICE_STT_API_KEY`，合成仍使用共享配置。
+修改后重启后端，通过 `GET /api/v1/voice/status` 检查配置状态。
 
 实时流用 WebSocket 接收 `MediaRecorder` 的二进制块，按间隔用当前 STT 对累计音频做滚动转写：
 `partial` 帧给实时预览，客户端发送 `{"type":"stop"}` 后返回 `final`。当前实现不是 provider
