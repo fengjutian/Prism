@@ -2,11 +2,11 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter, Route, Routes} from "react-router-dom";
 import {expect, it, vi} from "vitest";
-import {api} from "../../api";
-import {PreferencesProvider} from "../../preferences/Preferences";
-import {useChat} from "../../stores/chat";
-import {useWorkspace} from "../../stores/workspace";
-import type {Agent} from "../../types";
+import {api} from "../../../api";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import {useChat} from "../../../stores/chat";
+import {useWorkspace} from "../../../stores/workspace";
+import type {Agent} from "../../../types";
 import PPTStudio from "./PPTStudio";
 
 it("opens the template gallery from recent presentations and edits slide order", async () => {

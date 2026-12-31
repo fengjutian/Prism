@@ -1,4 +1,4 @@
-import {tr} from "../../preferences/translator";
+import {tr} from "../../../preferences/translator";
 
 // Each row pairs the localized template names with the same task.
 export const agentTaskCatalog: {

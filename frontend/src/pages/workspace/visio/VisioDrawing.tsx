@@ -15,13 +15,13 @@ import {
 } from "lucide-react";
 import {useEffect, useState, useRef} from "react";
 import {useNavigate} from "react-router-dom";
-import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {useChat} from "../../stores/chat";
-import {useWorkspace} from "../../stores/workspace";
-import {useUi} from "../../stores/ui";
-import type {Agent, Artifact} from "../../types";
-import {artifactFilename} from "../../shared/artifactMedia";
+import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {useChat} from "../../../stores/chat";
+import {useWorkspace} from "../../../stores/workspace";
+import {useUi} from "../../../stores/ui";
+import type {Agent, Artifact} from "../../../types";
+import {artifactFilename} from "../../../shared/artifactMedia";
 import {drawingPages} from "./visioPreview";
 
 export function VisioSubmit({

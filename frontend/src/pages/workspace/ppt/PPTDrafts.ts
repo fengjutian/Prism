@@ -1,6 +1,6 @@
 import {useEffect, useState, useRef} from "react";
-import {getApiBase} from "../../client/config";
-import {useAuth} from "../../stores/auth";
+import {getApiBase} from "../../../client/config";
+import {useAuth} from "../../../stores/auth";
 import type {PPTSlide} from "./PPTDocument";
 
 export type Original = {file?: File; artifactId?: string; name: string; slides: PPTSlide[]};

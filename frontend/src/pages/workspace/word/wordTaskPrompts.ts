@@ -1,4 +1,4 @@
-import type {Translate} from "../../preferences/translator";
+import type {Translate} from "../../../preferences/translator";
 
 export type WordCategory = "common" | "project" | "business";
 export function wordTaskPrompts(t: Translate, category: WordCategory = "common"): [string, string, string][] {

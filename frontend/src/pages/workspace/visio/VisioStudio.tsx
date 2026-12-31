@@ -3,15 +3,15 @@ import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui"
 import {Workflow, Download, FilePlus2, LayoutTemplate} from "lucide-react";
 import {useState, useEffect} from "react";
 import {useNavigate} from "react-router-dom";
-import {api, downloadArtifact} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {artifactFilename} from "../../shared/artifactMedia";
-import {fileSize} from "../../shared/format";
-import {useChat} from "../../stores/chat";
-import {useWorkspace} from "../../stores/workspace";
-import {useUi} from "../../stores/ui";
-import type {Artifact} from "../../types";
-import "./wordStudio.css";
+import {api, downloadArtifact} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {artifactFilename} from "../../../shared/artifactMedia";
+import {fileSize} from "../../../shared/format";
+import {useChat} from "../../../stores/chat";
+import {useWorkspace} from "../../../stores/workspace";
+import {useUi} from "../../../stores/ui";
+import type {Artifact} from "../../../types";
+import "../word/wordStudio.css";
 
 export default function VisioStudio() {
   const {t} = usePreferences();

@@ -2,11 +2,11 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter} from "react-router-dom";
 import {expect, it, vi} from "vitest";
-import {api} from "../../api";
-import {PreferencesProvider} from "../../preferences/Preferences";
-import {useChat} from "../../stores/chat";
-import {useWorkspace} from "../../stores/workspace";
-import type {Agent, Conversation} from "../../types";
+import {api} from "../../../api";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import {useChat} from "../../../stores/chat";
+import {useWorkspace} from "../../../stores/workspace";
+import type {Agent, Conversation} from "../../../types";
 import {VisioSubmit} from "./VisioDrawing";
 
 it("sends the original drawing only after the expert conversation is loaded", async () => {

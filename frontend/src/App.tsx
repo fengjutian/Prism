@@ -23,7 +23,7 @@ const ChatPage = lazy(() =>
   import("./pages/workspace/ChatPage").then((module) => ({default: module.ChatPage})),
 );
 const TasksPage = lazy(() =>
-  import("./pages/workspace/TasksPage").then((module) => ({default: module.TasksPage})),
+  import("./pages/workspace/tasks/TasksPage").then((module) => ({default: module.TasksPage})),
 );
 const SearchPage = lazy(() =>
   import("./pages/workspace/SearchPage").then((module) => ({default: module.SearchPage})),
@@ -73,10 +73,10 @@ const CrawlerPage = lazy(() =>
 const BridgePage = lazy(() =>
   import("./pages/administration/BridgePage").then((module) => ({default: module.BridgePage})),
 );
-const PPTStudio = lazy(() => import("./pages/workspace/PPTStudio"));
-const VisioStudio = lazy(() => import("./pages/workspace/VisioStudio"));
+const PPTStudio = lazy(() => import("./pages/workspace/ppt/PPTStudio"));
+const VisioStudio = lazy(() => import("./pages/workspace/visio/VisioStudio"));
 const WordStudio = lazy(() =>
-  import("./pages/workspace/WordStudio").then((module) => ({default: module.WordStudio})),
+  import("./pages/workspace/word/WordStudio").then((module) => ({default: module.WordStudio})),
 );
 const ArtifactsPage = lazy(() =>
   import("./pages/workspace/ArtifactsPage").then((module) => ({default: module.ArtifactsPage})),
@@ -86,7 +86,7 @@ const GitRootsPage = lazy(() =>
   import("./pages/administration/GitRootsPage").then((module) => ({default: module.GitRootsPage})),
 );
 const TerminalPage = lazy(() =>
-  import("./pages/workspace/TerminalPage").then((module) => ({default: module.TerminalPage})),
+  import("./pages/workspace/terminal/TerminalPage").then((module) => ({default: module.TerminalPage})),
 );
 const StudioPage = lazy(() =>
   import("./pages/agents/StudioPage").then((module) => ({default: module.StudioPage})),
@@ -130,7 +130,7 @@ const OAuthCallbackPage = lazy(() =>
   import("./pages/auth/OAuthCallbackPage").then((module) => ({default: module.OAuthCallbackPage})),
 );
 const PluginAppPage = lazy(() =>
-  import("./pages/workspace/PluginAppPage").then((module) => ({default: module.PluginAppPage})),
+  import("./pages/workspace/plugin-app/PluginAppPage").then((module) => ({default: module.PluginAppPage})),
 );
 
 /** 需要登录的壳：先取身份，再取 Agent 列表，失败按 401 送回登录页。 */

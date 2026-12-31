@@ -1,6 +1,6 @@
 import {Alert, Button, CopyButton, Input, Modal, Select, Spin, Tag, Tooltip, UnstyledButton} from "@prism/ui";
 import {useCallback, useEffect, useMemo, useRef, useState} from "react";
-import {useVisibleInterval} from "../../shared/useVisibleInterval";
+import {useVisibleInterval} from "../../../shared/useVisibleInterval";
 import {
   CornerDownLeft,
   Download,
@@ -14,18 +14,18 @@ import {
   TriangleAlert,
   X,
 } from "lucide-react";
-import {api, ApiError, terminalExecStream, terminalSessionExecStream} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {useAuth} from "../../stores/auth";
-import {useUi} from "../../stores/ui";
-import {fileSize} from "../../shared/format";
+import {api, ApiError, terminalExecStream, terminalSessionExecStream} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {useAuth} from "../../../stores/auth";
+import {useUi} from "../../../stores/ui";
+import {fileSize} from "../../../shared/format";
 import type {
   TerminalCommandResult,
   TerminalSession,
   TerminalSessionCommand,
   TerminalSessionCommandResult,
   TerminalSessionFile,
-} from "../../types";
+} from "../../../types";
 import "./terminal.css";
 
 interface Entry {

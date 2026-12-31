@@ -34,22 +34,22 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
-import {WordInsights} from "../../features/artifact-center/WordInsights";
+import {WordInsights} from "../../../features/artifact-center/WordInsights";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
-import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
-import {WordPreview} from "../../features/artifact-center/WordPreview";
-import {WordEditor} from "../../features/artifact-center/WordEditor";
-import {blankWord} from "../../features/artifact-center/docxEditing";
-import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
-import {usePreferences} from "../../preferences/Preferences";
-import {artifactFilename} from "../../shared/artifactMedia";
-import {fileSize} from "../../shared/format";
-import {useChat} from "../../stores/chat";
-import {useAuth} from "../../stores/auth";
-import {getApiBase} from "../../client/config";
-import {useWorkspace} from "../../stores/workspace";
-import {useUi} from "../../stores/ui";
-import type {Artifact} from "../../types";
+import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
+import {WordPreview} from "../../../features/artifact-center/WordPreview";
+import {WordEditor} from "../../../features/artifact-center/WordEditor";
+import {blankWord} from "../../../features/artifact-center/docxEditing";
+import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
+import {usePreferences} from "../../../preferences/Preferences";
+import {artifactFilename} from "../../../shared/artifactMedia";
+import {fileSize} from "../../../shared/format";
+import {useChat} from "../../../stores/chat";
+import {useAuth} from "../../../stores/auth";
+import {getApiBase} from "../../../client/config";
+import {useWorkspace} from "../../../stores/workspace";
+import {useUi} from "../../../stores/ui";
+import type {Artifact} from "../../../types";
 import {wordTaskPrompts, type WordCategory} from "./wordTaskPrompts";
 
 function TemplateCategories({

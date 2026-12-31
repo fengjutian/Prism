@@ -1,6 +1,6 @@
 import {agentTaskCatalog} from "./agentTaskCatalog";
-import {enhancePrompt, protectsOriginal} from "../../features/prompt-engine/engine";
-import type {Agent} from "../../types";
+import {enhancePrompt, protectsOriginal} from "../../../features/prompt-engine/engine";
+import type {Agent} from "../../../types";
 
 type AgentTask = {title: string; prompt: string};
 

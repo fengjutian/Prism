@@ -2,16 +2,16 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter, Routes, Route} from "react-router-dom";
 import {it, expect, vi} from "vitest";
-import {api} from "../../api";
-import * as client from "../../api";
-import {useChat} from "../../stores/chat";
-import {useUi} from "../../stores/ui";
-import type {Agent, Conversation} from "../../types";
-import {useWorkspace} from "../../stores/workspace";
-import {PreferencesProvider} from "../../preferences/Preferences";
+import {api} from "../../../api";
+import * as client from "../../../api";
+import {useChat} from "../../../stores/chat";
+import {useUi} from "../../../stores/ui";
+import type {Agent, Conversation} from "../../../types";
+import {useWorkspace} from "../../../stores/workspace";
+import {PreferencesProvider} from "../../../preferences/Preferences";
 import {WordStudio} from "./WordStudio";
 
-vi.mock("../../features/artifact-center/WordPreview", () => ({
+vi.mock("../../../features/artifact-center/WordPreview", () => ({
   WordPreview: ({filename}: {filename: string}) => <div data-testid="preview">{filename}</div>,
 }));
 

@@ -1,7 +1,7 @@
 import {describe, expect, it} from "vitest";
 import type {Agent, AgentTemplateDetail, AgentTool} from "../../types";
 import {capabilityPlan} from "./AgentCapabilities";
-import {taskRoutes} from "../../pages/workspace/TaskPreflight";
+import {taskRoutes} from "../../pages/workspace/tasks/TaskPreflight";
 
 const agent = {tool_scope: "allowlist", tool_names: ["existing"], skill_names: ["custom"]} as Agent;
 const tools = ["existing", "echo", "blocked", "missing"].map(

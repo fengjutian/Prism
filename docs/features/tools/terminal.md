@@ -141,7 +141,7 @@ find . -exec touch pwned +
 
 ## 5. 前端
 
-工作区侧栏「终端」页（`frontend/src/pages/workspace/TerminalPage.tsx`）：
+工作区侧栏「终端」页（`frontend/src/pages/workspace/terminal/TerminalPage.tsx`）：
 
 - 顶部是「单次执行 / 终端会话」分段切换（`sessions_enabled` 为 false 时禁用并给出原因），
   下方说明文案跟着模式切换；
@@ -192,7 +192,7 @@ find . -exec touch pwned +
 - 硬 TTL 与空闲回收；每租户会话数上限；单会话命令数上限；
 - 文件清单端点；viewer 不能建会话。
 
-`frontend/src/pages/workspace/TerminalPage.test.tsx`（7 条）：
+`frontend/src/pages/workspace/terminal/TerminalPage.test.tsx`（7 条）：
 
 - 服务端说会话没开时不给切；切到会话模式后命令走会话接口；
 - 单次模式仍然走单次接口；

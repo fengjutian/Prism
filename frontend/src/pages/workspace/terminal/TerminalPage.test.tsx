@@ -143,7 +143,7 @@ const mocks = vi.hoisted(() => ({
   })),
 }));
 
-vi.mock("../../api", () => ({
+vi.mock("../../../api", () => ({
   ApiError: class extends Error {
     status = 0;
     failure = "";
@@ -164,8 +164,8 @@ vi.mock("../../api", () => ({
   tokenStore: {get: () => "", set: () => undefined},
 }));
 
-import {PreferencesProvider} from "../../preferences/Preferences";
-import {useAuth} from "../../stores/auth";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import {useAuth} from "../../../stores/auth";
 import {TerminalPage} from "./TerminalPage";
 
 const roots: Root[] = [];

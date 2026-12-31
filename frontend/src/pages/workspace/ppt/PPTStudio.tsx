@@ -3,7 +3,7 @@ import {PPTAssistant} from "./PPTAssistant";
 import {usePPTDrafts, type Original, type Draft} from "./PPTDrafts";
 import {layoutOf} from "./PPTDocument";
 import {Tabs} from "@prism/ui";
-import {saveResultBlob} from "../../api";
+import {saveResultBlob} from "../../../api";
 import {Button, FilePicker, Input, Modal, Pagination, Spin, Textarea, UnstyledButton} from "@prism/ui";
 import {
   ArrowLeft,
@@ -23,19 +23,19 @@ import {
 } from "lucide-react";
 import {type CSSProperties, useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate} from "react-router-dom";
-import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
-import {RunFilePreview} from "../../features/chat/messages/RunEvidence";
-import {usePreferences} from "../../preferences/Preferences";
-import {artifactFilename} from "../../shared/artifactMedia";
-import {fileSize} from "../../shared/format";
-import {useChat} from "../../stores/chat";
-import {useAuth} from "../../stores/auth";
-import {getApiBase} from "../../client/config";
-import {useUi} from "../../stores/ui";
-import {useWorkspace} from "../../stores/workspace";
-import type {Artifact} from "../../types";
+import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
+import {RunFilePreview} from "../../../features/chat/messages/RunEvidence";
+import {usePreferences} from "../../../preferences/Preferences";
+import {artifactFilename} from "../../../shared/artifactMedia";
+import {fileSize} from "../../../shared/format";
+import {useChat} from "../../../stores/chat";
+import {useAuth} from "../../../stores/auth";
+import {getApiBase} from "../../../client/config";
+import {useUi} from "../../../stores/ui";
+import {useWorkspace} from "../../../stores/workspace";
+import type {Artifact} from "../../../types";
 import {buildPPT, fromOutline, readPPT, themes, type PPTSlide} from "./PPTDocument";
-import "./wordStudio.css";
+import "../word/wordStudio.css";
 import "./PPTStudio.css";
 
 const blank = {title: "", body: ""};

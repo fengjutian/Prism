@@ -13,17 +13,17 @@ import {
 } from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import {AgentAvatar} from "@shared/app/AgentAvatar";
-import {api} from "../../api";
-import type {TaskTemplate} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {tr} from "../../preferences/translator";
-import {useChat} from "../../stores/chat";
-import {useUi} from "../../stores/ui";
-import {useWorkspace} from "../../stores/workspace";
-import type {Agent} from "../../types";
+import {api} from "../../../api";
+import type {TaskTemplate} from "../../../api";
+import {usePreferences} from "../../../preferences/Preferences";
+import {tr} from "../../../preferences/translator";
+import {useChat} from "../../../stores/chat";
+import {useUi} from "../../../stores/ui";
+import {useWorkspace} from "../../../stores/workspace";
+import type {Agent} from "../../../types";
 import {taskForAgent} from "./agentTasks";
-import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
-import {wordTaskPrompts} from "./wordTaskPrompts";
+import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
+import {wordTaskPrompts} from "../word/wordTaskPrompts";
 import {TaskPreflight} from "./TaskPreflight";
 import "./tasks.css";
 

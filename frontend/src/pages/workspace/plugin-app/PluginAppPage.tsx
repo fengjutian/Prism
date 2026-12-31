@@ -4,12 +4,12 @@ import * as ReactDOM from "react-dom/client";
 import {Fragment, jsx, jsxs} from "react/jsx-runtime";
 import {useEffect, useState} from "react";
 import {useParams} from "react-router-dom";
-import {api, request} from "../../api";
-import {getApiBase} from "../../client/config";
-import {usePreferences} from "../../preferences/Preferences";
-import type {PluginApp} from "../../types";
-import {loadPluginApp, type PluginAppComponent} from "../../features/chat/messages/pluginUi";
-import {PluginUiBoundary} from "../../features/chat/messages/PluginUiBoundary";
+import {api, request} from "../../../api";
+import {getApiBase} from "../../../client/config";
+import {usePreferences} from "../../../preferences/Preferences";
+import type {PluginApp} from "../../../types";
+import {loadPluginApp, type PluginAppComponent} from "../../../features/chat/messages/pluginUi";
+import {PluginUiBoundary} from "../../../features/chat/messages/PluginUiBoundary";
 import "./plugin-app.css";
 
 export function PluginAppPage() {

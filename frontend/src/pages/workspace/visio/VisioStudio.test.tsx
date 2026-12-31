@@ -2,12 +2,12 @@ import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {MemoryRouter, Routes, Route} from "react-router-dom";
 import {it, expect, vi} from "vitest";
-import {api} from "../../api";
-import * as client from "../../api";
-import {PreferencesProvider} from "../../preferences/Preferences";
-import {useWorkspace} from "../../stores/workspace";
-import {useChat} from "../../stores/chat";
-import type {Agent, Artifact} from "../../types";
+import {api} from "../../../api";
+import * as client from "../../../api";
+import {PreferencesProvider} from "../../../preferences/Preferences";
+import {useWorkspace} from "../../../stores/workspace";
+import {useChat} from "../../../stores/chat";
+import type {Agent, Artifact} from "../../../types";
 import VisioStudio from "./VisioStudio";
 
 it("filters recent drawings and prepares an editable Visio request", async () => {

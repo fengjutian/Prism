@@ -1,7 +1,7 @@
 import {Button, Textarea, UnstyledButton} from "@prism/ui";
 import {useEffect, useRef, useState, type CSSProperties} from "react";
 import {createPortal} from "react-dom";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 import {cardLines, layoutOf, type PPTSlide, themes} from "./PPTDocument";
 
 type CanvasProps = {
