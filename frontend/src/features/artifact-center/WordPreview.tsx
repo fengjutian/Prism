@@ -4,6 +4,9 @@ import {WordPageCanvas} from "./WordPageCanvas";
 import {
   ChevronLeft,
   ChevronDown,
+  FileText,
+  BookOpen,
+  History,
   ChevronRight,
   Download,
   PanelLeftClose,
@@ -13,7 +16,7 @@ import {
   Maximize2,
 } from "lucide-react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
-import {useCallback,useEffect, useRef, useState} from "react";
+import {useCallback, useEffect, useRef, useState} from "react";
 import {
   api,
   downloadArtifact,
@@ -107,12 +110,12 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   useEffect(() => {
     if (mode === "pages") onPages?.(pdf?.numPages);
   }, [pdf, onPages, mode]);
-  const seek=useCallback((n: number) => {
+  const seek = useCallback((n: number) => {
     const root = sheet.current;
     const frame = root?.children[n - 1];
     if (root && frame)
       root.scrollTop += frame.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
-  },[]);
+  }, []);
   function go(n: number) {
     setPage(n);
     anchor.current = n;
@@ -121,7 +124,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const anchor = useRef(1);
   useEffect(() => {
     if (continuous && pdf) seek(anchor.current);
-  }, [continuous, pdf,seek]);
+  }, [continuous, pdf, seek]);
   const [saving, setSaving] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -330,13 +333,25 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
           )}
           {!draft && (
             <div className="ws-modes" style={studio ? undefined : {display: "contents"}}>
-              <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
+              <Button
+                icon={detail ? <FileText size={14} /> : undefined}
+                aria-pressed={mode === "text"}
+                onClick={() => setMode("text")}
+              >
                 {t("文档正文")}
               </Button>
-              <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
+              <Button
+                icon={detail ? <BookOpen size={14} /> : undefined}
+                aria-pressed={mode === "pages"}
+                onClick={() => setMode("pages")}
+              >
                 {t("分页预览")}
               </Button>
-              <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
+              <Button
+                icon={detail ? <History size={14} /> : undefined}
+                aria-pressed={mode === "changes"}
+                onClick={() => setMode("changes")}
+              >
                 {t("修订记录")}
               </Button>
             </div>

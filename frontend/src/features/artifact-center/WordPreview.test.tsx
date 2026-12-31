@@ -6,6 +6,41 @@ import {WordPreview} from "./WordPreview";
 import * as pdfExport from "./browserPdf";
 import {fetchArtifactBlob} from "../../api";
 import {blankWord} from "./docxEditing";
+import {inspectWordSource} from "./WordInsights";
+import {unzipSync, zipSync, strToU8, strFromU8} from "fflate";
+
+it("依据真实段落统计占位符、重复与标点问题，空白文档不计分", async () => {
+  const bytes = await new Promise<Uint8Array>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(new Uint8Array(reader.result as ArrayBuffer));
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(blankWord("audit.docx"));
+  });
+  expect(inspectWordSource(bytes).checks).toEqual([
+    [0, 0],
+    [0, 0],
+    [0, 0],
+    [0, 0],
+  ]);
+  const files = unzipSync(bytes);
+  const main = "word/document.xml";
+  const line = "文档检查".repeat(9);
+  files[main] = new Uint8Array(
+    strToU8(
+      strFromU8(files[main]).replace(
+        "<w:r><w:t/></w:r>",
+        [line, line, "{{name}}。。"]
+          .map((value) => "<w:r><w:t>" + value + "</w:t></w:r>")
+          .join("</w:p><w:p>"),
+      ),
+    ),
+  );
+  const info = inspectWordSource(zipSync(files));
+  expect(info.characters).toBe(82);
+  expect(info.checks[0]).toEqual([1, 3]);
+  expect(info.checks[1]).toEqual([1, 2]);
+  expect(info.checks[3]).toEqual([1, 3]);
+});
 
 const pdf = vi.hoisted(() => ({
   getPage: vi.fn(async (_page: number) => ({

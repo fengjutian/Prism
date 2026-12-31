@@ -521,6 +521,25 @@
 .ws-detail .ws-viewer .ws-sheet {
   background: #f1f5f9;
 }
+.ws-detail .ws-opening {
+  flex: 1;
+  background: #f1f5f9;
+  padding: 20px;
+}
+:root[data-scheme="dark"] .ws-detail .ws-sheet {
+  background: var(--subtle);
+}
+.ws-detail .ws-viewer .ws-tools {
+  min-height: 36px;
+}
+.ws-detail .ws-pages button > span:last-child:empty {
+  display: none;
+}
+.ws-detail .ws-viewer > pre {
+  line-height: 1.8;
+  white-space: pre-wrap;
+  font-family: inherit;
+}
 .ws-sheet canvas {
   background: white;
 }

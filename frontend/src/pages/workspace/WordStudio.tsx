@@ -633,7 +633,14 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           )}
         </div>
         {retry}
-        {fetching && t("加载中…")}
+        {fetching && !item && (
+          <div className="ws-sheet ws-wait ws-opening" role="status">
+            <div className="ws-placeholder">
+              <div aria-hidden="true" />
+              {t("加载中…")}
+            </div>
+          </div>
+        )}
         {item && (
           <div className={`ws-editor${editing ? "" : " ws-reading"}${showExpert ? "" : " ws-wide"}`}>
             <div className="ws-box">
