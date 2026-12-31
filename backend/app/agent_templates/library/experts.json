@@ -1051,6 +1051,51 @@
       "skills": ["chart-authoring", "office-documents"],
       "tools": ["office.exec", "send_file_to_user"]
     },
+    "excel-expert": {
+      "default_expert": true,
+      "welcome_message": "发来数据或工作簿，我可以制作 Excel 报表、核对公式，或保留原稿另存新版。",
+      "task_examples": [
+        "销售月报",
+        "预算跟踪",
+        "库存台账"
+      ],
+      "quick_prompts": [
+        {
+          "title": "销售月报",
+          "prompt": "一季度各月销售额分别为 80、92、105 万元，目标均为 90 万元。请制作 Excel 月报，用公式计算差额、达成率和季度合计，添加实际与目标对比图，核对后交付可编辑的 .xlsx。",
+          "icon": "table",
+          "color": "#DCFCE7"
+        },
+        {
+          "title": "预算跟踪",
+          "prompt": "请制作 Excel 预算跟踪表。研发、营销、运营的预算分别为 12、6、4 万元，实际支出分别为 11、7、3 万元。用公式计算余额和执行率，突出超支项，核对后交付 .xlsx。",
+          "icon": "table",
+          "color": "#DCFCE7"
+        },
+        {
+          "title": "库存台账",
+          "prompt": "请制作可编辑的 Excel 库存台账模板，包含货号、品名、期初、入库、出库、结存和安全库存。用公式计算结存，低于安全库存时标红，空行不提示。交付 .xlsx。",
+          "icon": "table",
+          "color": "#DCFCE7"
+        }
+      ],
+      "skills": [
+        "office-documents",
+        "chart-authoring"
+      ],
+      "tools": [
+        "excel.create",
+        "excel.sheets",
+        "excel.read",
+        "excel.write",
+        "excel.add_sheet",
+        "excel.summary",
+        "excel.pivot",
+        "excel.conditional_format",
+        "office.exec",
+        "send_file_to_user"
+      ]
+    },
     "document-writer": {
       "default_expert": true,
       "welcome_message": "发来要点、数据或现有 Word 文件，告诉我读者和用途。我可以直接制作可编辑的 .docx，也可以保留原稿，另存修改版并列出改动。",

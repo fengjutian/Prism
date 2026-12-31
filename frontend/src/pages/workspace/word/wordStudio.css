@@ -857,12 +857,20 @@
   animation: ws-glide 2s ease-in-out infinite;
 }
 @keyframes ws-glide {
-  from { transform: translateX(-100%); }
-  to { transform: translateX(250%); }
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
 }
 @keyframes ws-scan {
-  from { transform: translateY(-8px); }
-  to { transform: translateY(8px); }
+  from {
+    transform: translateY(-8px);
+  }
+  to {
+    transform: translateY(8px);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .ws-scan::after,

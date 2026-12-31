@@ -5,6 +5,7 @@ import {
   ChartNoAxesCombined,
   ChevronRight,
   FileText,
+  FileSpreadsheet,
   Images,
   Layers,
   Pencil,
@@ -319,7 +320,23 @@ export function TasksPage() {
     recommendations.push(word);
     featured.push(word);
   }
-  const remaining = recommendations.filter((item) => !featured.includes(item));
+  const excelAgent = agents.find((agent) => ["Excel 专家", "Excel Expert"].includes(agent.name));
+  const excelTemplates = [
+    ["sales", t("销售月报"), t("一季度各月销售额分别为 80、92、105 万元，目标均为 90 万元。请制作 Excel 月报，用公式计算差额、达成率和季度合计，添加实际与目标对比图，核对后交付可编辑的 .xlsx。")],
+    ["budget", t("预算跟踪"), t("请制作 Excel 预算跟踪表。研发、营销、运营的预算分别为 12、6、4 万元，实际支出分别为 11、7、3 万元。用公式计算余额和执行率，突出超支项，核对后交付 .xlsx。")],
+    ["stock", t("库存台账"), t("请制作可编辑的 Excel 库存台账模板，包含货号、品名、期初、入库、出库、结存和安全库存。用公式计算结存，低于安全库存时标红，空行不提示。交付 .xlsx。")],
+  ];
+  const excelTitle = t("生成一份 Excel 表格");
+  if (excelAgent) {
+    const excel = {
+      id: `make-excel:${excelAgent.id}`,
+      agent: excelAgent,
+      task: {title: excelTitle, prompt: excelTemplates[0][2]},
+    };
+    recommendations.push(excel);
+    featured.push(excel);
+  }
+  const remaining = recommendations.filter((item) => !featured.includes(item) && item.agent !== excelAgent);
   const duplicateAgentNames = duplicateNames(agents);
   const agentLabel = (agent: Agent) =>
     duplicateAgentNames.has(agent.name) ? `${agent.name} · ${agent.id.slice(0, 6)}` : agent.name;
@@ -331,6 +348,25 @@ export function TasksPage() {
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
+  const [creatingExcel, setCreatingExcel] = useState(false);
+  const workspaceLoading = useWorkspace((state) => state.loading);
+  async function createExcelExpert() {
+    if (creatingExcel || workspaceLoading || excelAgent) return;
+    setCreatingExcel(true);
+    try {
+      const {agent} = await api.instantiateAgentTemplate("excel-expert", {
+        locale: "zh",
+        name: "Excel 专家",
+      });
+      useWorkspace.getState().upsert(agent);
+      setSelection({kind: "agent", id: `make-excel:${agent.id}`});
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setCreatingExcel(false);
+    }
+  }
+  const [excelTemplate, setExcelTemplate] = useState("sales");
   const [creatingWord, setCreatingWord] = useState(false);
   const workspaceLoading = useWorkspace((state) => state.loading);
   async function createWordExpert() {
@@ -397,8 +433,11 @@ export function TasksPage() {
   const selectedTemplateBudget = selectedTemplate ? budgetItems(selectedTemplate) : [];
   const selectedTask = selectedRecommendation?.task;
   const isWord = selectedRecommendation?.id.startsWith("make-word:");
-  const template = isWord && wordTemplates.find(([key]) => key === wordTemplate && key !== "minutes");
-  const draftKey = template ? `${selectedRecommendation?.id}:${wordTemplate}` : selectedRecommendation?.id;
+  const isExcel = selectedRecommendation?.id.startsWith("make-excel:");
+  const activeTemplates = isExcel ? excelTemplates : wordTemplates;
+  const activeKey = isExcel ? excelTemplate : wordTemplate;
+  const template = (isExcel || isWord) && activeTemplates.find(([key]) => key === activeKey);
+  const draftKey = template && template !== activeTemplates[0] ? `${selectedRecommendation?.id}:${activeKey}` : selectedRecommendation?.id;
   const selectedCheckOriginal = template ? template[2] : (selectedTask?.prompt ?? "");
   const selectedCheckPrompt = selectedRecommendation
     ? (checkDrafts[draftKey ?? selectedRecommendation.id] ?? selectedCheckOriginal)
@@ -459,6 +498,19 @@ export function TasksPage() {
                   ]}
                   ariaLabel={t("添加 Word 专家并打开任务")}
                   onOpen={() => void createWordExpert()}
+                />
+              )}
+              {headingId === "featured-tasks-title" && !excelAgent && (
+                <CompactTaskCard
+                  className="task-agent task-excel-install"
+                  icon={<FileSpreadsheet size={20} aria-hidden="true" />}
+                  title={excelTitle}
+                  description={excelTemplates[0][2]}
+                  meta={[
+                    creatingExcel || workspaceLoading ? t("加载中…") : t("点击添加默认专家「Excel 专家」"),
+                  ]}
+                  ariaLabel={t("添加 Excel 专家并打开任务")}
+                  onOpen={() => void createExcelExpert()}
                 />
               )}
             </div>
@@ -527,25 +579,25 @@ export function TasksPage() {
                 {t("进入 PPT 工作台")}
               </Button>
             )}
-            {isWord && (
+            {(isWord || isExcel) && (
               <section>
-                <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
+                {isWord && <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
                   {t("进入 Word 工作台")}
-                </Button>
+                </Button>}
                 <h4>{t("企业模板中心")}</h4>
                 <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
-                  {wordTemplates.map(([key, label]) => (
+                  {activeTemplates.map(([key, label]) => (
                     <Button
                       key={key}
-                      type={key === wordTemplate ? "primary" : "default"}
-                      aria-pressed={key === wordTemplate}
-                      onClick={() => setWordTemplate(key)}
+                      type={key === activeKey ? "primary" : "default"}
+                      aria-pressed={key === activeKey}
+                      onClick={() => isExcel ? setExcelTemplate(key) : setWordTemplate(key)}
                     >
                       {label}
                     </Button>
                   ))}
                 </div>
-                <div style={{marginTop: 12}}>
+                {isWord && <div style={{marginTop: 12}}>
                   <Button
                     aria-pressed={collaborate}
                     type={collaborate ? "primary" : "default"}
@@ -554,7 +606,7 @@ export function TasksPage() {
                     {t("联合数据分析、Visio 和 PPT 专家")}
                   </Button>
                   {collaborate && <p>{collaboration}</p>}
-                </div>
+                </div>}
               </section>
             )}
             <TaskContent

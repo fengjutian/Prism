@@ -35,11 +35,11 @@ const ToolsPage = lazy(() =>
   import("./pages/agents/ToolsPage").then((module) => ({default: module.ToolsPage})),
 );
 const RunsPage = lazy(() =>
-  import("./pages/operations/RunsPage").then((module) => ({default: module.RunsPage})),
+  import("./pages/operations/runs/RunsPage").then((module) => ({default: module.RunsPage})),
 );
-const RunLogsPage = lazy(() => import("./pages/operations/RunLogsPage"));
-const ObservabilityPage = lazy(() => import("./pages/operations/ObservabilityPage"));
-const EvaluationsPage = lazy(() => import("./pages/operations/EvaluationsPage"));
+const RunLogsPage = lazy(() => import("./pages/operations/runs/RunLogsPage"));
+const ObservabilityPage = lazy(() => import("./pages/operations/observability/ObservabilityPage"));
+const EvaluationsPage = lazy(() => import("./pages/operations/evaluations/EvaluationsPage"));
 const CronPage = lazy(() =>
   import("./pages/operations/CronPage").then((module) => ({default: module.CronPage})),
 );
