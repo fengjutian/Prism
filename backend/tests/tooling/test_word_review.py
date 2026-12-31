@@ -9,6 +9,28 @@ from prism_tools.engines.local import local_office
 from prism_tools.engines.pro import word_quality, word_reports, word_review
 
 
+def test_chart_recommendations_and_delivery_scores():
+    doc = Document()
+    clean = {"page_count": 1, "flagged_pages": 0, "findings": [], "truncated": False}
+    assert word_review.quality_score(word_review.review_document(doc), clean)["score"] == 0
+    doc.add_heading("Workflow", 1)
+    table = doc.add_table(rows=3, cols=2)
+    for row, values in zip(table.rows, [("Period", "Rate"), ("Q1", "15%"), ("Q2", "17%")], strict=True):
+        for cell, value in zip(row.cells, values, strict=True):
+            cell.text = value
+    picture, chart = word_reports._status(doc)["illustration_plan"]
+    assert picture["needs_asset"] and chart["tool"] == "word.line_chart"
+    assert chart["amounts"] == [15, 17] and chart["title"] == "Rate (%)"
+    table.cell(2, 1).text = "0.17"
+    assert word_review.illustrations(doc) == [picture]
+    review = word_review.review_document(doc)
+    assert (
+        word_review.quality_score(review, clean)["score"]
+        > word_review.quality_score(review, dict(clean, flagged_pages=1))["score"]
+    )
+    assert not word_reports._no_regression(clean, dict(clean, page_count=2))
+
+
 def test_document_review():
     doc = Document()
     doc.add_heading("Overview", 1)

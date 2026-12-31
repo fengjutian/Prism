@@ -163,6 +163,16 @@ def publish(op, args, body):
             text = [b for b in blocks if b[4].strip() and b[6] == 0]
             images = [item["bbox"] for item in page.get_image_info()]
             issues = []
+            if any(r - x > page.rect.width or b - y > page.rect.height for x, y, r, b in images):
+                issues.append("oversized_image")
+            if any("\ufffd" in block[4] for block in text):
+                issues.append("possible_missing_glyph")
+            if any(
+                min(a[2], b[2]) - max(a[0], b[0]) > 12
+                and min(a[3], b[3]) - max(a[1], b[1]) > 0.5 * min(a[3] - a[1], b[3] - b[1])
+                for a, b in zip(text, text[1:], strict=False)
+            ):
+                issues.append("possible_text_overlap")
             if not text and not images and not page.get_drawings():
                 issues.append("blank_page")
             elif (

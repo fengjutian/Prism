@@ -292,7 +292,31 @@ export function openDocx(bytes: Uint8Array) {
   )
     throw new Error();
   const xml = parse(files[MAIN]);
-  const rows = paragraphs(xml).map(({p, cell}, index) => {
+  const blocks=paragraphs(xml);
+  const styles=blocks.map(({p}):WordFormat=>{
+    const pp=direct(p,"pPr")[0];
+    const run=direct(p,"r")[0];
+    const props=run&&direct(run,"rPr")[0];
+    const val=(el?:Element)=>el?.getAttributeNS(W,"val");
+    const style:WordFormat={};
+    if(pp){
+      const align=val(direct(pp,"jc")[0]);
+      if(align==="center"||align==="right"||align==="both"||align==="left")style.align=align;
+    }
+    if(props){
+      const fonts=direct(props,"rFonts")[0];
+      const family=fonts?.getAttributeNS(W,"eastAsia")||fonts?.getAttributeNS(W,"ascii");
+      if(family)style.family=family;
+      const size=Number(val(direct(props,"sz")[0]))/2;
+      if(size>=5&&size<=96)style.size=size;
+      for(const [tag,key] of [["b","bold"],["i","italic"]] as const){
+        const node=direct(props,tag)[0];
+        if(node)style[key]=!["0","false","off"].includes(val(node)??"");
+      }
+    }
+    return style;
+  });
+  const rows = blocks.map(({p, cell}, index) => {
     const runs = Array.from(p.children);
     const editable =
       !cell?.merged &&
@@ -371,6 +395,7 @@ export function openDocx(bytes: Uint8Array) {
     rows,
     pack,
     objects: inspectObjects(xml, files),
+    styles,
     save(edits: ReadonlyMap<number, string | ParagraphEdit>, name: string) {
       return new File([new Uint8Array(pack(edits))], name, {type: TYPE});
     },

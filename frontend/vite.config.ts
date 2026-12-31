@@ -44,7 +44,7 @@ export default defineConfig(({mode}) => {
             if (/node_modules[\\/](beautiful-mermaid|mermaid|@mermaid-js)[\\/]/.test(id)) {
               return "diagram-mermaid";
             }
-            if (/node_modules[\\/]@xyflow[\\/]/.test(id)) return "diagram-flow";
+            // 让构建器按画布入口拆分 @xyflow，避免把首屏共用的运行时代码打进画布包。
             return;
           },
         },

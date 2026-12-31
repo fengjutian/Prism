@@ -63,7 +63,7 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(host.querySelector("textarea")?.value).toBe("Recovered");
     await click("撤销");
     update.mockClear();
-    const input = host.querySelector("textarea")!;
+    let input = host.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "标题草稿");
       input.dispatchEvent(new Event("input", {bubbles: true}));
@@ -114,17 +114,28 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     await click("撤销");
     expect(host.textContent).not.toContain("局部格式预览");
     await click("模拟纸张编辑");
-    expect(host.querySelector(".ws-paper")?.textContent).toContain("标题草稿");
+    const inline=host.querySelector<HTMLTextAreaElement>(".ws-paper textarea")!;
+    expect(inline.value).toBe("标题草稿");
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,"value")?.set?.call(inline,"标题草稿！");
+      inline.dispatchEvent(new Event("input",{bubbles:true}));
+    });
     await click("返回段落列表");
+    input=host.querySelector("textarea")!;
+    expect(input.value).toBe("标题草稿！");
     await act(async () => {
       input.focus();
       input.setSelectionRange(1, 3);
       document.dispatchEvent(new Event("selectionchange"));
     });
+    await act(async () => {
+      input.dispatchEvent(new MouseEvent("mouseup", {bubbles: true}));
+    });
+    expect(host.textContent).toContain("切换到整段");
     await click("AI 改写选区或当前段");
-    expect(input.value).toBe("标题草稿");
+    expect(input.value).toBe("标题草稿！");
     await click("采用到草稿");
-    expect(input.value).toBe("标修改稿");
+    expect(input.value).toBe("标修改稿！");
   } finally {
     await act(async () => root.unmount());
     host.remove();

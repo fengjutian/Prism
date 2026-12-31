@@ -108,6 +108,7 @@ def _status(doc):
     return {
         "chapter_count": len(names),
         "content_review": word_review.review_document(doc),
+        "illustration_plan": word_review.illustrations(doc),
         "titles": [name[:100] for name in names[:500]],
         "pending": pending,
         "next_number": next_number if next_number <= 500 else None,
@@ -205,6 +206,7 @@ def _no_regression(before, after):
     current = Counter(issue for row in after["findings"] for issue in row["issues"])
     return (
         after["flagged_pages"] <= before["flagged_pages"]
+        and after["page_count"] <= before["page_count"] + (before["flagged_pages"] - after["flagged_pages"])
         and current <= prior
         and not after["truncated"]
         and not before["truncated"]
@@ -234,6 +236,14 @@ def _finalize(doc, original):
     before = word_quality.publish("layout_check", {}, original)
     changes = Counter()
     for p in doc.paragraphs:
+        if (
+            p.style
+            and p.style.style_id in {"Normal", "BodyText"}
+            and len(p.text) >= 80
+            and p.paragraph_format.widow_control is None
+        ):
+            p.paragraph_format.widow_control = True
+            changes["widow_control"] += 1
         if p.style and p.style.style_id.startswith("Heading"):
             p.paragraph_format.keep_with_next = True
             p.paragraph_format.keep_together = True
@@ -293,6 +303,8 @@ def _finalize(doc, original):
             "attempted": dict(changes),
             "rounds": rounds,
             "delivered": scan,
+            "quality_before": word_review.quality_score(review, before),
+            "quality_delivered": word_review.quality_score(review, scan),
             "content_review": review,
         },
     )
