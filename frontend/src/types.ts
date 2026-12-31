@@ -675,6 +675,7 @@ export interface MarketPlugin {
 }
 
 export type ToolResultEntry = {
+  sourceDocumentId?: string;
   tool: string;
   status: string;
   completedAt: number;

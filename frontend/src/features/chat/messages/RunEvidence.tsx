@@ -1,5 +1,15 @@
 import {Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Modal, Tag} from "@prism/ui";
-import {Download, Eye, File, FileCode2, FileImage, FileText, Presentation, Workflow} from "lucide-react";
+import {
+  Clock,
+  Download,
+  Eye,
+  File,
+  FileCode2,
+  FileImage,
+  FileText,
+  Presentation,
+  Workflow,
+} from "lucide-react";
 import {lazy, Suspense, useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -239,6 +249,7 @@ const fileIcons = new Map([
 export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   const {t} = usePreferences();
   const [preview, setPreview] = useState<string>();
+  const [original, setOriginal] = useState(false);
   const [failed, setFailed] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const files = runDeliverables(results);
@@ -254,10 +265,22 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
   };
   return (
     <div className="run-attachments">
-      {files.map(({id, filename, role, hidden, outline, progress}) => {
+      {files.map(({id, filename, role, hidden, outline, progress, order}) => {
         if (!expanded && hidden) return null;
         const extension = filename.match(/\.([a-z0-9]+)$/i)?.[1].toLowerCase() ?? "";
         const Icon = fileIcons.get(extension) ?? File;
+        const entry = results[order];
+        const created =
+          extension === "docx" && entry.completedAt > 0 && Number.isFinite(entry.completedAt)
+            ? new Date(entry.completedAt)
+            : null;
+        const isRender =
+          extension === "png" && (entry.tool === "word.render" || entry.tool === "word.preview");
+        const source =
+          isRender && entry.sourceDocumentId
+            ? files.find((file) => file.id === entry.sourceDocumentId && /\.docx$/i.test(file.filename))
+            : undefined;
+        const document = extension === "docx" ? {id, filename} : source;
         const note = outline
           ? t("这是章节提纲，正文尚未写入。当前页数仅代表提纲。")
           : progress && progress.done < progress.total
@@ -279,7 +302,15 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             </span>
             {extension === "docx" && <WordStudioButton id={id} compact />}
             {["svg", "pdf", "png", "pptx", "docx", "md", "markdown", "htm", "html"].includes(extension) && (
-              <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
+              <Button
+                type="text"
+                title={source ? t("预览完整文档") : t("预览")}
+                aria-label={source ? t("预览完整文档") : t("预览")}
+                onClick={() => {
+                  setOriginal(false);
+                  setPreview(id);
+                }}
+              >
                 <Eye size={16} aria-hidden="true" />
               </Button>
             )}
@@ -294,13 +325,33 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             >
               <Download size={16} aria-hidden="true" />
             </Button>
-            {(note || status) && (
-              <small className="run-word-progress">{[status, note].filter(Boolean).join(" · ")}</small>
+            {(note || status || created) && (
+              <small className="run-word-progress">
+                {[status, note].filter(Boolean).join(" · ")}
+                {created && (
+                  <>
+                    {(status || note) && " · "}
+                    <Clock size={12} aria-hidden="true" /> {t("生成时间")}{" "}
+                    <time dateTime={created.toISOString()}>{created.toLocaleString()}</time>
+                  </>
+                )}
+              </small>
             )}
-            {preview === id && extension === "docx" ? (
-              <Modal open title={filename} width={860} footer={null} onCancel={() => setPreview(undefined)}>
+            {preview === id && document && !original ? (
+              <Modal
+                open
+                title={document.filename}
+                width={960}
+                footer={null}
+                onCancel={() => setPreview(undefined)}
+              >
+                {source && (
+                  <Button size="small" icon={<FileImage size={14} />} onClick={() => setOriginal(true)}>
+                    {t("查看单页原图")}
+                  </Button>
+                )}
                 {note && <p role="status">{[status, note].filter(Boolean).join(" · ")}</p>}
-                <WordPreview id={id} filename={filename} />
+                <WordPreview key={document.id} id={document.id} filename={document.filename} allPages />
               </Modal>
             ) : (
               preview === id && (

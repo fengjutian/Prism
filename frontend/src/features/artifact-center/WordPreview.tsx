@@ -1,6 +1,8 @@
 import {Button, Dropdown, Select} from "@prism/ui";
 import {createPortal} from "react-dom";
 import {WordPageCanvas} from "./WordPageCanvas";
+import {WordPreviewLoading} from "./WordPreviewLoading";
+import "./word-dialog.css";
 import {
   ChevronLeft,
   ChevronDown,
@@ -36,6 +38,7 @@ type Changes = {
   changes: Array<{change: string; author?: string; date?: string; text: string}>;
 };
 type Props = {
+  allPages?: boolean;
   filename: string;
   studio?: boolean;
   excerpt?: string;
@@ -52,6 +55,7 @@ export function WordPreview({
   markdown,
   studio,
   draft,
+  allPages = !studio && !draft,
   rendered,
   toolbar,
   onPages,
@@ -104,7 +108,7 @@ export function WordPreview({
   const detail = studio && !draft;
   const [engineChoice, setEngineChoice] = useState<Engine>("server");
   const [available, setAvailable] = useState<NativeEngine[]>([]);
-  const [continuous, setContinuous] = useState(Boolean(detail));
+  const [continuous, setContinuous] = useState(Boolean(detail || allPages));
   const prioritize = continuous && pdf !== painted;
   useEffect(() => {
     if (!pdf || !prioritize) return;
@@ -116,6 +120,7 @@ export function WordPreview({
   const [timeout, setTimeoutError] = useState(false);
   const [stage, setStage] = useState<"fetch" | "parse" | "fallback">("fetch");
   const sheet = useRef<HTMLDivElement>(null);
+  const drag = useRef<{pointer: number; y: number; top: number} | null>(null);
   const engineLabels: Record<Engine, string> = {
     word: "Microsoft Word",
     wps: "WPS Office",
@@ -355,21 +360,21 @@ export function WordPreview({
           {!draft && (
             <div className="ws-modes" style={studio ? undefined : {display: "contents"}}>
               <Button
-                icon={detail ? <FileText size={14} /> : undefined}
+                icon={<FileText size={14} aria-hidden="true" />}
                 aria-pressed={mode === "text"}
                 onClick={() => setMode("text")}
               >
                 {t("文档正文")}
               </Button>
               <Button
-                icon={detail ? <BookOpen size={14} /> : undefined}
+                icon={<BookOpen size={14} aria-hidden="true" />}
                 aria-pressed={mode === "pages"}
                 onClick={() => setMode("pages")}
               >
                 {t("分页预览")}
               </Button>
               <Button
-                icon={detail ? <History size={14} /> : undefined}
+                icon={<History size={14} aria-hidden="true" />}
                 aria-pressed={mode === "changes"}
                 onClick={() => setMode("changes")}
               >
@@ -416,14 +421,14 @@ export function WordPreview({
           ) : (
             <div className="ws-downloads" style={studio ? undefined : {display: "contents"}}>
               <Button
-                icon={studio ? <Download size={14} /> : undefined}
+                icon={<Download size={14} aria-hidden="true" />}
                 disabled={saving}
                 onClick={() => void save(false)}
               >
                 {t("下载 Word")}
               </Button>
               <Button
-                icon={studio ? <Download size={14} /> : undefined}
+                icon={<Download size={14} aria-hidden="true" />}
                 disabled={saving || (!!draft && !snapshot)}
                 onClick={() => void save(true)}
               >
@@ -497,23 +502,11 @@ export function WordPreview({
           </div>
         ) : !pdf ? (
           detail ? (
-            <div className="ws-sheet ws-wait" role="status">
-              {excerpt && engineChoice === "server" && stage !== "fallback" ? (
-                <div className="ws-excerpt">
-                  <small>{stage === "parse" ? t("正在解析 PDF…") : t("正文速览 · 正在生成分页预览…")}</small>
-                  <p aria-live="off">{excerpt}</p>
-                </div>
-              ) : (
-                <div className="ws-placeholder">
-                  <div aria-hidden="true" />
-                  {stage === "parse"
-                    ? t("正在解析 PDF…")
-                    : stage === "fallback"
-                      ? t("正在切换到浏览器预览…")
-                      : t("正在加载分页预览…")}
-                </div>
-              )}
-            </div>
+            <WordPreviewLoading
+              key={JSON.stringify([id, engineChoice, attempt])}
+              stage={stage}
+              excerpt={excerpt}
+            />
           ) : (
             t("加载中…")
           )
@@ -523,6 +516,30 @@ export function WordPreview({
             <div
               key={continuous ? "stream" : page}
               ref={sheet}
+              data-all-pages={allPages || undefined}
+              onPointerDown={(event) => {
+                if (
+                  !allPages ||
+                  event.pointerType !== "mouse" ||
+                  event.button !== 0 ||
+                  !(event.target instanceof HTMLCanvasElement)
+                )
+                  return;
+                const root = event.currentTarget;
+                root.setPointerCapture(event.pointerId);
+                drag.current = {pointer: event.pointerId, y: event.clientY, top: root.scrollTop};
+              }}
+              onPointerMove={(event) => {
+                const start = drag.current;
+                if (
+                  start?.pointer === event.pointerId &&
+                  event.currentTarget.hasPointerCapture(event.pointerId)
+                )
+                  event.currentTarget.scrollTop = start.top + start.y - event.clientY;
+              }}
+              onLostPointerCapture={() => {
+                drag.current = null;
+              }}
               className={fitPage ? "ws-sheet ws-fit-page" : "ws-sheet"}
               onScroll={
                 continuous
@@ -542,7 +559,7 @@ export function WordPreview({
                   : undefined
               }
               style={
-                studio
+                studio || allPages
                   ? undefined
                   : {maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}
               }

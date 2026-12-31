@@ -93,6 +93,29 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await click("分页预览");
     await act(async () => vi.dynamicImportSettled());
     expect(pdf.getPage).toHaveBeenCalledWith(1);
+    const viewport = container.querySelector<HTMLElement>(".ws-sheet[data-all-pages]")!;
+    const frames = viewport.querySelectorAll(".ws-stream-frame");
+    expect(frames).toHaveLength(2);
+    viewport.setPointerCapture = vi.fn();
+    viewport.hasPointerCapture = () => true;
+    const mouse = (type: string, clientY: number) =>
+      Object.assign(new MouseEvent(type, {bubbles: true, clientY}), {pointerId: 1, pointerType: "mouse"});
+    const beforeDrag = viewport.scrollTop;
+    await act(async () => {
+      frames[0].querySelector("canvas")?.dispatchEvent(mouse("pointerdown", 230));
+      viewport.dispatchEvent(mouse("pointermove", 110));
+      viewport.dispatchEvent(mouse("lostpointercapture", 110));
+      viewport.dispatchEvent(mouse("pointermove", 80));
+    });
+    expect(viewport.scrollTop).toBe(beforeDrag + 120);
+    vi.spyOn(frames[0], "getBoundingClientRect").mockReturnValue({bottom: -10} as DOMRect);
+    await act(async () => {
+      viewport.dispatchEvent(new Event("scroll"));
+    });
+    expect(
+      Array.from(container.querySelectorAll("button")).find((b) => b.textContent === "下一页")?.disabled,
+    ).toBe(true);
+    await click("上一页");
     await click("下一页");
     expect(pdf.getPage).toHaveBeenCalledWith(2);
     await click("修订记录");

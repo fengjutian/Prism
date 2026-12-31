@@ -479,6 +479,11 @@ export function ChatPanel({
             tool: item.tool_name,
             status: item.status,
             completedAt: new Date(item.finished_at ?? item.started_at).getTime(),
+            sourceDocumentId:
+              (item.tool_name === "word.render" || item.tool_name === "word.preview") &&
+              typeof item.arguments?.artifact_id === "string"
+                ? item.arguments.artifact_id
+                : undefined,
             result: item.result,
             renderer: "",
             errorCode: item.error_code ?? "",

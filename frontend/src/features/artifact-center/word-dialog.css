@@ -1,0 +1,25 @@
+.ws-sheet[data-all-pages] {
+  height: min(62vh, 900px);
+  overflow: auto;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y pinch-zoom;
+  scrollbar-gutter: stable;
+  margin-top: 8px;
+  background: var(--subtle);
+  padding: 12px;
+  border-radius: 8px;
+}
+.ws-sheet[data-all-pages] .ws-stream-frame {
+  margin: 0 auto 16px;
+}
+.ws-sheet[data-all-pages] .ws-stream-page {
+  cursor: grab;
+  user-select: none;
+  display: block;
+  width: 100%;
+  background: white;
+  box-shadow: 0 2px 10px #102d3521;
+}
+.ws-sheet[data-all-pages]:active .ws-stream-page {
+  cursor: grabbing;
+}
