@@ -57,6 +57,10 @@ it.each([
   ["PDF", "download", "iframe.run-file-preview"],
   ["pptx", "download?preview_pdf=true", "iframe.run-file-preview"],
   ["png", "content", "img.run-file-preview"],
+  ["md", "download", "<h1>审批</h1>"],
+  ["MARKDOWN", "download", "<h1>审批</h1>"],
+  ["html", "download", "<h2>审批</h2>"],
+  ["HTM", "download", "<h2>审批</h2>"],
 ])("previews %s and releases its object URL", async (extension, endpoint, selector) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({
@@ -64,7 +68,12 @@ it.each([
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  const source = '<svg xmlns="http://www.w3.org/2000/svg"><text>审批</text></svg>';
+  const markup = selector.startsWith("<");
+  const source = markup
+    ? extension.toLowerCase().startsWith("m")
+      ? "# 审批\n\n|项目|状态|\n|---|---|\n|A|完成|\n\n```html\n<b>示例</b>\n```"
+      : '<html><body><h2 onclick="bad()">审批</h2><script>bad()</script><img src="https://example.invalid/image"></body></html>'
+    : '<svg xmlns="http://www.w3.org/2000/svg"><text>审批</text></svg>';
   const request = vi
     .fn()
     .mockResolvedValue(
@@ -109,12 +118,24 @@ it.each([
     expect(document.querySelector(".run-svg-preview pre")?.textContent).toBe(
       extension === "svg" ? source : undefined,
     );
-    expect(document.querySelector(selector)?.getAttribute("src")).toBe("blob:preview");
+    if (markup) {
+      const frame = document.querySelector<HTMLIFrameElement>("iframe.run-file-preview");
+      expect(frame?.getAttribute("sandbox")).toBe("");
+      expect(frame?.srcdoc).toContain(selector);
+      expect(frame?.srcdoc).toContain("default-src 'none'");
+      expect(frame?.srcdoc).not.toMatch(/onclick|<script|example\.invalid/);
+      if (extension.toLowerCase().startsWith("m")) expect(frame?.srcdoc).toContain("<table>");
+      const button = Array.from(document.querySelectorAll("button")).find((b) => b.textContent === "源码");
+      expect(button).toBeTruthy();
+      await act(async () => button?.click());
+      expect(document.querySelector("pre")?.textContent).toBe(source);
+    } else expect(document.querySelector(selector)?.getAttribute("src")).toBe("blob:preview");
   } finally {
     act(() => root.unmount());
     host.remove();
   }
-  expect(revoke).toHaveBeenCalledWith("blob:preview");
+  if (markup) expect(revoke).not.toHaveBeenCalled();
+  else expect(revoke).toHaveBeenCalledWith("blob:preview");
 });
 
 it("shows the latest deck with earlier outputs folded", () => {

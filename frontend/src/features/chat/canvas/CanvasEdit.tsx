@@ -11,9 +11,11 @@ export function replaceFragment(text: string, part: Fragment, next: string) {
   return text.slice(0, part.start) + next + text.slice(part.end);
 }
 
-export function previewDocument(text: string) {
-  const fenced = text.match(/\x60\x60\x60html\s*([\s\S]*?)\x60\x60\x60/i)?.[1];
-  const html = fenced !== undefined || /^\s*<(?:!doctype\s+html|!--|[a-z][\w-]*(?=[\s/>]))/i.test(text);
+export function previewDocument(text: string, format?: "html" | "markdown") {
+  const fenced = format ? undefined : text.match(/\x60\x60\x60html\s*([\s\S]*?)\x60\x60\x60/i)?.[1];
+  const html = format
+    ? format === "html"
+    : fenced !== undefined || /^\s*<(?:!doctype\s+html|!--|[a-z][\w-]*(?=[\s/>]))/i.test(text);
   const template = document.createElement("template");
   template.innerHTML = html ? (fenced ?? text) : marked.parse(text, {async: false, breaks: true});
   const tags = new Set(

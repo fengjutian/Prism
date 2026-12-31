@@ -102,11 +102,11 @@ export function ArtifactPanel({
   }
 
   function previewable(item: Artifact) {
-    return /\.(docx|pptx)$/i.test(item.path);
+    return /\.(docx|pptx|md|markdown|html?)$/i.test(item.path);
   }
 
   async function openPreview(item: Artifact) {
-    if (/\.pptx$/i.test(item.path)) return setDeck(item);
+    if (/\.(pptx|md|markdown|html?)$/i.test(item.path)) return setDeck(item);
     setPreviewing(true);
     try {
       const result = await api.artifactPreview(item.id);

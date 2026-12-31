@@ -8,6 +8,7 @@ import type {RunEvent, ToolResultEntry} from "../../../types";
 import {runDeliverables} from "./runDeliverables";
 import {WordPreview} from "../../artifact-center/WordPreview";
 import {WordStudioButton} from "../../artifact-center/WordStudioButton";
+import {previewDocument} from "../canvas/CanvasEdit";
 
 type Timing = {model?: number; tools: number; retries: string[]};
 
@@ -95,6 +96,12 @@ export function RunNotice({message}: {message: string}) {
 export function RunFilePreview({id, filename, close}: {id: string; filename: string; close: () => void}) {
   const {t} = usePreferences();
   const isDeck = /\.pptx$/i.test(filename);
+  const format = /\.(md|markdown)$/i.test(filename)
+    ? "markdown"
+    : /\.html?$/i.test(filename)
+      ? "html"
+      : undefined;
+  const [raw, setRaw] = useState(false);
   const [overview, setOverview] = useState(false);
   const mime =
     isDeck || /\.pdf$/i.test(filename)
@@ -107,11 +114,19 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
   useEffect(() => {
     let closed = false;
     let url: string | undefined;
+    setData(undefined);
+    setFailed(false);
+    setRaw(false);
     async function load() {
       // The inline content endpoint only accepts bitmaps. Keep SVG in an image context.
       const blob = mime === "image/png" ? await api.artifactContent(id) : await fetchArtifactBlob(id, isDeck);
       if (isDeck && blob.type !== "application/pdf") throw new Error();
       if (closed) return;
+      if (format) {
+        const source = await blob.text();
+        if (!closed) setData({source, url: previewDocument(source, format)});
+        return;
+      }
       const source = mime === "image/svg+xml" ? await blob.text() : "";
       if (closed) return;
       url = URL.createObjectURL(blob.slice(0, blob.size, mime));
@@ -124,7 +139,7 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
       closed = true;
       if (url) URL.revokeObjectURL(url);
     };
-  }, [id, mime, isDeck]);
+  }, [id, mime, isDeck, format]);
   return (
     <Modal open title={filename} width="94vw" footer={null} onCancel={close}>
       {isDeck && data && (
@@ -132,7 +147,34 @@ export function RunFilePreview({id, filename, close}: {id: string; filename: str
           {overview ? t("整稿预览") : t("全页缩略图与选页重做")}
         </Button>
       )}
-      {data && mime === "image/svg+xml" ? (
+      {format && data ? (
+        <>
+          <div style={{display: "flex", gap: 8, marginBottom: 12}}>
+            <Button aria-pressed={!raw} type={raw ? "default" : "primary"} onClick={() => setRaw(false)}>
+              {t("预览")}
+            </Button>
+            <Button aria-pressed={raw} type={raw ? "primary" : "default"} onClick={() => setRaw(true)}>
+              {t("源码")}
+            </Button>
+          </div>
+          {raw ? (
+            <pre
+              style={{maxHeight: "70vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
+            >
+              {data.source}
+            </pre>
+          ) : (
+            <iframe
+              className="run-file-preview"
+              title={filename}
+              sandbox=""
+              referrerPolicy="no-referrer"
+              srcDoc={data.url}
+              style={{background: "#fff"}}
+            />
+          )}
+        </>
+      ) : data && mime === "image/svg+xml" ? (
         <SvgPreview data={data} filename={filename} />
       ) : failed ? (
         <span role="alert">
@@ -236,7 +278,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
               {filename}
             </span>
             {extension === "docx" && <WordStudioButton id={id} compact />}
-            {["svg", "pdf", "png", "pptx", "docx"].includes(extension) && (
+            {["svg", "pdf", "png", "pptx", "docx", "md", "markdown", "htm", "html"].includes(extension) && (
               <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
                 <Eye size={16} aria-hidden="true" />
               </Button>

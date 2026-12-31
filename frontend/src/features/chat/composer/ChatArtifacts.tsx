@@ -212,7 +212,7 @@ export function ChatArtifacts({
   }
 
   async function openPreview(item: Artifact) {
-    if (/\.pptx$/i.test(item.path)) return setDeck(item);
+    if (/\.(pptx|md|markdown|html?)$/i.test(item.path)) return setDeck(item);
     setPreviewing(true);
     try {
       setPreview(await api.artifactPreview(item.id));
@@ -456,7 +456,7 @@ export function ChatArtifacts({
                                     {t("预览")}
                                   </Button>
                                 )}
-                                {/\.(docx|pptx)$/i.test(filename) && (
+                                {/\.(docx|pptx|md|markdown|html?)$/i.test(filename) && (
                                   <Button
                                     size="small"
                                     disabled={previewing}
