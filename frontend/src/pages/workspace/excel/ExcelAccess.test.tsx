@@ -81,7 +81,7 @@ it("reports missing task permissions without offering writes even to administrat
     expect(host.textContent).toContain("未注册");
     expect(host.textContent).toContain("目录编辑授权");
     expect(mocks.grant).not.toHaveBeenCalled();
-    expect(host.textContent).toContain("?????");
+    expect(host.textContent).toContain("智能体配置");
     expect(host.textContent).toContain("excel.chart");
     expect(host.querySelector("button")).toBeNull();
     expect(mocks.invoke).not.toHaveBeenCalled();

@@ -77,14 +77,14 @@ export function ExcelAccess({agent, task}: {agent: Agent; task?: string}) {
       type="warning"
       message={
         disabled
-          ? t("?????????????????????")
+          ? t("此专家已禁用工具，请先在智能体配置中启用。")
           : !directory
-            ? t("?????????? Excel ??????????")
-            : t("?????????? Excel ???????")
+            ? t("请在智能体配置中检查 Excel 工作目录的编辑权限。")
+            : t("请在智能体配置中检查 Excel 制表工具授权。")
       }
       description={t(
-        "{0}?office.exec?{1}?",
-        gaps.map((name) => t("{0}?{1}?", name, reason(name))).join(" ? "),
+        "{0}。office.exec：{1}。",
+        gaps.map((name) => t("{0}（{1}）", name, reason(name))).join(" · "),
         reason("office.exec"),
       )}
     />

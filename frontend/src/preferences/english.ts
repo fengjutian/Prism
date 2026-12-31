@@ -6154,8 +6154,11 @@ export const english = new Map<string, string>([
     "此专家已禁用工具，请先在智能体配置中启用。",
     "Tools are disabled for this expert. Enable them in agent settings first.",
   ],
-  ["请检查 Excel 工作目录权限", "Check Excel workspace permissions"],
-  ["请检查 Excel 制表工具授权", "Check Excel tool permissions"],
+  [
+    "请在智能体配置中检查 Excel 工作目录的编辑权限。",
+    "Check Excel working directory edit permissions in agent settings.",
+  ],
+  ["请在智能体配置中检查 Excel 制表工具授权。", "Check Excel tool permissions in agent settings."],
   ["{0}。office.exec：{1}。", "{0}. office.exec: {1}."],
   ["复检后仍不可用：{0}", "Still unavailable after checking: {0}"],
   ["Excel 工具可用 {0}/{1}", "Excel tools available: {0}/{1}"],
