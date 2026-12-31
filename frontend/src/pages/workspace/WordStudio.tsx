@@ -10,6 +10,8 @@ import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../preferences/Preferences";
 import {artifactFilename} from "../../shared/artifactMedia";
 import {useChat} from "../../stores/chat";
+import {useAuth} from "../../stores/auth";
+import {getApiBase} from "../../client/config";
 import {useWorkspace} from "../../stores/workspace";
 import {useUi} from "../../stores/ui";
 import type {Artifact} from "../../types";
@@ -29,7 +31,25 @@ export function WordStudio() {
   );
 }
 
+const sessionDrafts = new WeakMap<object, Map<string, File>>();
 function Studio({id, initial}: {id?: string; initial: string}) {
+  const owner = useAuth((s) => s.me);
+  const [ignored, setIgnored] = useState(false);
+  const recovery = owner && id && !ignored ? sessionDrafts.get(owner)?.get(id) : undefined;
+  function remember(next?: File) {
+    setEdited(next);
+    setIgnored(true);
+    if (!owner || !id) return;
+    const cache = sessionDrafts.get(owner) ?? new Map<string, File>();
+    cache.delete(id);
+    if (next) cache.set(id, next);
+    let total = 0;
+    for (const [key, file] of Array.from(cache).reverse()) {
+      total += file.size;
+      if (total > 64 * 1024 * 1024) cache.delete(key);
+    }
+    sessionDrafts.set(owner, cache);
+  }
   const {t} = usePreferences();
   const navigate = useNavigate();
   const handle = useUi((s) => s.handle);
@@ -169,7 +189,11 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         source={(id || file) as string | File}
         name={name}
         busy={busy}
-        onChange={setEdited}
+        onChange={remember}
+        recovery={recovery}
+        expert={expert?.id}
+        scope={owner?.key_id && id ? JSON.stringify([getApiBase(), owner.key_id, id]) : undefined}
+        forget={() => remember()}
         onDirty={setDirty}
         onUnsaved={setUnsaved}
       />
@@ -245,6 +269,9 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         edited && (
           <strong>
             {t("将发送修改稿")} · {edited.name}
+            {owner && id && sessionDrafts.get(owner)?.has(id) && (
+              <small>{t("已暂存修改，刷新或退出前请另存。")}</small>
+            )}
           </strong>
         )
       )}

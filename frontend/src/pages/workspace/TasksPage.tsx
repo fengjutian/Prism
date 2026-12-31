@@ -416,7 +416,7 @@ export function TasksPage() {
         <p>{t("选择任务，按需修改内容，再到对话中确认发送。")}</p>
       </header>
       {[
-        {id: "featured-tasks-title", title: t("精品任务"), items: featured},
+        {id: "featured-tasks-title", title: t("办公"), items: featured},
         {id: "agent-tasks-title", title: t("推荐任务"), items: remaining},
       ].map(({id: headingId, title, items}) =>
         items.length || headingId === "featured-tasks-title" ? (

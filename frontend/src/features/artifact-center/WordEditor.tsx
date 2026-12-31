@@ -12,8 +12,12 @@ import {
   type WordRange,
 } from "./docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
+import {WordObjects} from "./WordObjectPanel";
+import {WordHistory, WordRewrite} from "./WordHistory";
+import type {ObjectAction} from "./wordObjects";
 
 type Edits = Map<number, ParagraphEdit>;
+type Frame = {edits: Edits; base?: Uint8Array};
 function sameFormat(a: WordFormat, b: WordFormat) {
   return (
     a.bold === b.bold &&
@@ -24,15 +28,32 @@ function sameFormat(a: WordFormat, b: WordFormat) {
   );
 }
 type Props = {
+  expert?: string;
+  scope?: string;
   source: string | File;
   name: string;
   busy: boolean;
   onChange: (file?: File) => void;
   onDirty: (dirty: boolean) => void;
   onUnsaved?: (value: boolean) => void;
+  recovery?: File;
+  forget?: () => void;
 };
 
-export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: Props) {
+export function WordEditor({
+  source,
+  name,
+  busy,
+  onChange,
+  onDirty,
+  onUnsaved,
+  recovery,
+  forget,
+  expert,
+  scope,
+}: Props) {
+  const [paper, setPaper] = useState(false);
+  const [page, setPage] = useState(0);
   const {t} = usePreferences();
   const [doc, setDoc] = useState<ReturnType<typeof openDocx>>();
   const [failed, setFailed] = useState(false);
@@ -50,10 +71,12 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
     setPendingRanges(undefined);
     setSelection(undefined);
   }
-  const [history, setHistory] = useState<Edits[]>([new Map()]);
+  const [history, setHistory] = useState<Frame[]>([{edits: new Map()}]);
+  const [originalDoc, setOriginalDoc] = useState<ReturnType<typeof openDocx>>();
+  const [generation, setGeneration] = useState(0);
   const [position, setPosition] = useState(0);
-  const [saved, setSaved] = useState<Edits>(history[0]);
-  const edits = history[position];
+  const [saved, setSaved] = useState<Frame>(history[0]);
+  const {edits, base} = history[position];
   const filename = t("{0}-修改稿.docx", name.replace(/\.docx$/i, ""));
   useEffect(() => {
     let stale = false;
@@ -64,6 +87,7 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
       if (stale) return;
       const opened = openDocx(new Uint8Array(data));
       setDoc(opened);
+      setOriginalDoc(opened);
       const first = opened.rows.find((r) => r.editable);
       if (first) {
         setActive(first.index);
@@ -109,8 +133,9 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
   }
   const unsaved =
     dirty ||
-    edits.size !== saved.size ||
-    (edits !== saved && Array.from(edits).some(([i, value]) => saved.get(i) !== value));
+    base !== saved.base ||
+    edits.size !== saved.edits.size ||
+    (edits !== saved.edits && Array.from(edits).some(([i, value]) => saved.edits.get(i) !== value));
   useEffect(() => {
     onUnsaved?.(unsaved);
   }, [unsaved, onUnsaved]);
@@ -138,21 +163,46 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
         (filter === "changed" && edits.has(r.index))) &&
       (!query || (edits.get(r.index)?.text ?? r.text).toLowerCase().includes(query.toLowerCase())),
   );
+  const pages: (typeof rows)[] = [[]];
+  let lines = 0;
+  if (paper)
+    for (const r of rows) {
+      const height = (edits.get(r.index)?.text ?? r.text)
+        .split("\n")
+        .reduce((n, s) => n + Math.max(1, Math.ceil(s.length / 32)), 1);
+      if (lines && lines + height > 36) {
+        pages.push([]);
+        lines = 0;
+      }
+      pages[pages.length - 1].push(r);
+      lines += height;
+    }
+  const current = Math.min(page, pages.length - 1);
   const label = (r: (typeof rows)[number]) =>
     r.cell
       ? t("表 {0} · 第 {1} 行第 {2} 列 · 段 {3}", r.cell.table, r.cell.row, r.cell.column, r.cell.part)
       : t("段落 {0}", r.index + 1);
   const comparing = filter === "changed" && row && edits.has(active);
   const diff = difference(comparing ? row.text : original, draft);
-  const invalid = /[\r\t]/.test(draft) || draft.split("\n").length > 1001;
-  function move(stack: Edits[], index: number) {
-    if (!doc) return;
+  const invalid = draft.length > 50000 || /[\r\t]/.test(draft) || draft.split("\n").length > 1001;
+  function move(stack: Frame[], index: number) {
+    if (!doc || !originalDoc) return;
     try {
-      const next = stack[index];
-      onChange(next.size ? doc.save(next, filename) : undefined);
+      const {edits: next, base: bytes} = stack[index];
+      const target = bytes === base ? doc : bytes ? openDocx(bytes) : originalDoc;
+      onChange(next.size || bytes ? target.save(next, filename) : undefined);
       setHistory(stack);
       setPosition(index);
-      setDraft(next.get(active)?.text ?? row?.text ?? "");
+      const selected = target === doc ? active : target.rows.findIndex((r) => r.editable);
+      if (target !== doc) {
+        setDoc(target);
+        setActive(selected);
+        setFilter("all");
+        setLimit(50);
+        setQuery("");
+      }
+      setGeneration((g) => g + 1);
+      setDraft(next.get(selected)?.text ?? target.rows[selected]?.text ?? "");
       resetFormatting();
       setError(false);
     } catch {
@@ -164,13 +214,56 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
     const next = new Map(edits);
     if (draft === row.text && sameFormat(format, {}) && !ranges.length) next.delete(active);
     else next.set(active, {text: draft, format, ranges});
-    const stack = [...history.slice(0, position + 1), next].slice(-51);
+    const stack = [...history.slice(0, position + 1), {edits: next, base}].slice(-51);
     move(stack, stack.length - 1);
+  }
+  function structural(action: ObjectAction | Uint8Array) {
+    if (!doc || dirty || busy) return;
+    try {
+      const bytes = action instanceof Uint8Array ? action : doc.pack(edits, action);
+      const stack: Frame[] = [...history.slice(0, position + 1), {base: bytes, edits: new Map()}].slice(-51);
+      const seen = new Set<Uint8Array>();
+      let total = 0;
+      for (let i = stack.length - 1; i >= 0; i--) {
+        const data = stack[i].base;
+        if (data && !seen.has(data)) {
+          total += data.byteLength;
+          seen.add(data);
+        }
+        if (total > 64 * 1024 * 1024) {
+          stack.splice(0, i + 1);
+          break;
+        }
+      }
+      move(stack, stack.length - 1);
+    } catch {
+      setError(true);
+    }
   }
   return (
     <section className="ws-local">
+      {recovery && position === 0 && (
+        <div className="ws-row">
+          <span>{t("发现本次登录期间保留的修改稿。")}</span>
+          <Button
+            disabled={dirty || busy}
+            onClick={async () => {
+              try {
+                structural(new Uint8Array(await recovery.arrayBuffer()));
+              } catch {
+                setError(true);
+              }
+            }}
+          >
+            {t("恢复修改稿")}
+          </Button>
+          <Button disabled={busy} onClick={forget}>
+            {t("忽略草稿")}
+          </Button>
+        </div>
+      )}
       <div className="ws-row">
-        <strong>{t("已修改 {0} 段", edits.size)}</strong>
+        <strong>{base ? t("已更新文档副本") : t("已修改 {0} 段", edits.size)}</strong>
         <div className="ws-actions">
           <Button disabled={busy || dirty || !position} onClick={() => move(history, position - 1)}>
             {t("撤销")}
@@ -186,7 +279,8 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
             type="primary"
             onClick={async () => {
               try {
-                if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null) setSaved(edits);
+                if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null)
+                  setSaved(history[position]);
                 setError(false);
               } catch {
                 setError(true);
@@ -197,6 +291,14 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
           </Button>
         </div>
       </div>
+      <WordObjects key={generation} objects={doc.objects} busy={busy || dirty} apply={structural} />
+      <WordHistory
+        key={JSON.stringify([scope, generation])}
+        scope={scope}
+        busy={busy || dirty}
+        pack={() => doc.pack(edits)}
+        restore={structural}
+      />
       <small>
         {unsaved
           ? t("修改仅保存在当前页面。离开前请另存副本。")
@@ -239,7 +341,29 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
         ))}
       </div>
       {error && <p role="alert">{t("保存失败，请重试。")}</p>}
-      <div className="ws-paragraphs">
+      <div className="ws-actions">
+        <Button
+          aria-pressed={paper}
+          onClick={() => {
+            setPaper(!paper);
+            setPage(0);
+          }}
+        >
+          {paper ? t("返回段落列表") : t("模拟纸张编辑")}
+        </Button>
+        {paper && (
+          <>
+            <Button disabled={!current || dirty} onClick={() => setPage(current - 1)}>
+              {t("上一页")}
+            </Button>
+            <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
+            <Button disabled={current >= pages.length - 1 || dirty} onClick={() => setPage(current + 1)}>
+              {t("下一页")}
+            </Button>
+          </>
+        )}
+      </div>
+      <div className={paper ? "ws-paragraphs ws-paper" : "ws-paragraphs"}>
         <aside>
           <Input
             aria-label={t("搜索正文")}
@@ -247,10 +371,11 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
+              setPage(0);
               setLimit(50);
             }}
           />
-          {rows.slice(0, limit).map((r) => (
+          {(paper ? pages[current] : rows.slice(0, limit)).map((r) => (
             <Button
               key={r.index}
               type={active === r.index ? "default" : "text"}
@@ -262,17 +387,36 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                 resetFormatting();
               }}
             >
-              <span>
-                <small>
-                  {label(r)} {!r.editable && t("含复杂格式，已锁定")}
-                </small>
-                <br />
-                {(edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
+              <span
+                style={
+                  paper
+                    ? {
+                        ...previewStyle(active === r.index ? format : (edits.get(r.index)?.format ?? {})),
+                        whiteSpace: "pre-wrap",
+                        overflowWrap: "anywhere",
+                        width: "100%",
+                      }
+                    : undefined
+                }
+              >
+                {!paper && (
+                  <>
+                    <small>
+                      {label(r)} {!r.editable && t("含复杂格式，已锁定")}
+                    </small>
+                    <br />
+                  </>
+                )}
+                {paper
+                  ? (active === r.index ? draft : (edits.get(r.index)?.text ?? r.text)) || t("空段落")
+                  : (edits.get(r.index)?.text ?? r.text).slice(0, 70) || t("空段落")}
               </span>
             </Button>
           ))}
           {!rows.length && t("未找到正文段落")}
-          {rows.length > limit && <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>}
+          {!paper && rows.length > limit && (
+            <Button onClick={() => setLimit(limit + 50)}>{t("加载更多")}</Button>
+          )}
         </aside>
         {row && (
           <div className="ws-edit-body">
@@ -309,7 +453,29 @@ export function WordEditor({source, name, busy, onChange, onDirty, onUnsaved}: P
                 setDraft(e.target.value);
               }}
             />
-            {invalid && <small role="alert">{t("请去掉制表符，每次最多新增 1000 段。")}</small>}
+            {invalid && (
+              <small role="alert">
+                {draft.length > 50000
+                  ? t("单次编辑最多 50000 个字符。")
+                  : t("请去掉制表符，每次最多新增 1000 段。")}
+              </small>
+            )}
+            {expert && (
+              <WordRewrite
+                key={JSON.stringify([generation, active, draft, selection])}
+                expert={expert}
+                busy={busy}
+                text={selection ? draft.slice(selection.start, selection.end) : draft}
+                apply={(value) => {
+                  const next = selection
+                    ? draft.slice(0, selection.start) + value + draft.slice(selection.end)
+                    : value;
+                  setPendingRanges(shiftRanges(ranges, draft, next));
+                  setSelection(undefined);
+                  setDraft(next);
+                }}
+              />
+            )}
             {!!ranges.length && (
               <div className="ws-diff">
                 <small>{t("局部格式预览")}</small>

@@ -9,6 +9,26 @@
 .ws-local {
   container-type: inline-size;
 }
+@container (min-width: 760px) {
+  .ws-local .ws-paragraphs.ws-paper {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+.ws-local .ws-paper aside {
+  background: var(--surface);
+  padding: 5%;
+  box-shadow: 0 2px 12px #0002;
+  gap: 2px;
+  max-height: 70vh;
+  aspect-ratio: 210 / 297;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ws-local .ws-paper aside button {
+  padding: 3px;
+  display: block;
+  width: 100%;
+}
 .ws-paragraphs {
   display: grid;
   grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);

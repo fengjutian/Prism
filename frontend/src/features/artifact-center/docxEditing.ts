@@ -1,4 +1,5 @@
 import {unzipSync, zipSync} from "fflate";
+import {editStructure, inspectObjects, type ObjectAction} from "./wordObjects";
 
 const strToU8 = (value: string) => new Uint8Array(new TextEncoder().encode(value));
 
@@ -310,62 +311,68 @@ export function openDocx(bytes: Uint8Array) {
     const text = Array.from(p.getElementsByTagNameNS(W, "t"), (t) => t.textContent ?? "").join("");
     return {index, text, editable, cell};
   });
+  function pack(edits: ReadonlyMap<number, string | ParagraphEdit>, action?: ObjectAction) {
+    const copy = xml.cloneNode(true) as Document;
+    const paras = paragraphs(copy);
+    for (const [index, edit] of edits) {
+      const value = typeof edit === "string" ? edit : edit.text;
+      const style = typeof edit === "string" ? {} : edit.format;
+      if (!rows[index]?.editable || /[\r\t]/.test(value) || value.length > 50000) throw new Error();
+      const ranges = typeof edit === "string" ? [] : (edit.ranges ?? []);
+      if (
+        ranges.length > 1000 ||
+        ranges.some(
+          (r, i) =>
+            !Number.isInteger(r.start) ||
+            !Number.isInteger(r.end) ||
+            r.start < (ranges[i - 1]?.end ?? 0) ||
+            r.end <= r.start ||
+            r.end > value.length,
+        )
+      )
+        throw new Error();
+      if (value === rows[index].text && !Object.keys(style).length && !ranges.length) continue;
+      const [first, ...extra] = value.split("\n");
+      if (extra.length > 1000) throw new Error();
+      const {p} = paras[index];
+      if (first !== rows[index].text) change(p, rows[index].text, first);
+      applyFormat(p, style);
+      formatRanges(p, ranges, 0);
+      let offset = first.length + 1;
+      let last = p;
+      for (const line of extra) {
+        const next = copy.createElementNS(W, "w:p");
+        const format = direct(p, "pPr")[0];
+        if (format) {
+          const props = format.cloneNode(true) as Element;
+          for (const tag of ["pageBreakBefore", "keepNext", "outlineLvl"])
+            for (const node of direct(props, tag)) node.remove();
+          for (const style of direct(props, "pStyle")) {
+            if (/^(Title|Heading\d|Subtitle|Caption)/i.test(style.getAttributeNS(W, "val") ?? ""))
+              style.remove();
+          }
+          next.append(props);
+        }
+        change(next, "", line);
+        applyFormat(next, style);
+        formatRanges(next, ranges, offset);
+        offset += line.length + 1;
+        last.after(next);
+        last = next;
+      }
+    }
+    const output = {...files};
+    if (action) editStructure(copy, output, action);
+    const content = strToU8(new XMLSerializer().serializeToString(copy));
+    parse(content);
+    return zipSync({...output, [MAIN]: content}, {level: 1});
+  }
   return {
     rows,
+    pack,
+    objects: inspectObjects(xml, files),
     save(edits: ReadonlyMap<number, string | ParagraphEdit>, name: string) {
-      const copy = xml.cloneNode(true) as Document;
-      const paras = paragraphs(copy);
-      for (const [index, edit] of edits) {
-        const value = typeof edit === "string" ? edit : edit.text;
-        const style = typeof edit === "string" ? {} : edit.format;
-        if (!rows[index]?.editable || /[\r\t]/.test(value) || value.length > 50000) throw new Error();
-        const ranges = typeof edit === "string" ? [] : (edit.ranges ?? []);
-        if (
-          ranges.length > 1000 ||
-          ranges.some(
-            (r, i) =>
-              !Number.isInteger(r.start) ||
-              !Number.isInteger(r.end) ||
-              r.start < (ranges[i - 1]?.end ?? 0) ||
-              r.end <= r.start ||
-              r.end > value.length,
-          )
-        )
-          throw new Error();
-        if (value === rows[index].text && !Object.keys(style).length && !ranges.length) continue;
-        const [first, ...extra] = value.split("\n");
-        if (extra.length > 1000) throw new Error();
-        const {p} = paras[index];
-        if (first !== rows[index].text) change(p, rows[index].text, first);
-        applyFormat(p, style);
-        formatRanges(p, ranges, 0);
-        let offset = first.length + 1;
-        let last = p;
-        for (const line of extra) {
-          const next = copy.createElementNS(W, "w:p");
-          const format = direct(p, "pPr")[0];
-          if (format) {
-            const props = format.cloneNode(true) as Element;
-            for (const tag of ["pageBreakBefore", "keepNext", "outlineLvl"])
-              for (const node of direct(props, tag)) node.remove();
-            for (const style of direct(props, "pStyle")) {
-              if (/^(Title|Heading\d|Subtitle|Caption)/i.test(style.getAttributeNS(W, "val") ?? ""))
-                style.remove();
-            }
-            next.append(props);
-          }
-          change(next, "", line);
-          applyFormat(next, style);
-          formatRanges(next, ranges, offset);
-          offset += line.length + 1;
-          last.after(next);
-          last = next;
-        }
-      }
-      const content = strToU8(new XMLSerializer().serializeToString(copy));
-      parse(content);
-      const result = zipSync({...files, [MAIN]: content}, {level: 1});
-      return new File([new Uint8Array(result)], name, {type: TYPE});
+      return new File([new Uint8Array(pack(edits))], name, {type: TYPE});
     },
   };
 }

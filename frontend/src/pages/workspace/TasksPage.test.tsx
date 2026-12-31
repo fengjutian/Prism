@@ -71,7 +71,7 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
       );
     });
     const groups = Array.from(container.querySelectorAll(".task-section")).slice(0, 2);
-    expect(groups.map((group) => group.querySelector("h2")?.textContent)).toEqual(["精品任务", "推荐任务"]);
+    expect(groups.map((group) => group.querySelector("h2")?.textContent)).toEqual(["办公", "推荐任务"]);
     expect(
       groups.map((group) => Array.from(group.querySelectorAll(".task-agent h3"), (h) => h.textContent)),
     ).toEqual([

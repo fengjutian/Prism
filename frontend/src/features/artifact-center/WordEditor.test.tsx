@@ -6,7 +6,13 @@ import {WordEditor} from "./WordEditor";
 import {saveResultBlob} from "../../api";
 
 vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
-vi.mock("../../api", () => ({saveResultBlob: vi.fn()}));
+vi.mock("../../api", () => ({
+  saveResultBlob: vi.fn(),
+  api: {
+    createConversation: async () => ({id: "rewrite"}),
+    sendMessage: async () => ({assistant_message: {content: "修改"}}),
+  },
+}));
 
 function read(file: File): Promise<ArrayBuffer> {
   return new Promise((resolve, reject) => {
@@ -23,6 +29,9 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
   const root = createRoot(host);
   const file = blankWord("blank.docx");
   const bytes = await read(file);
+  const recovery = openDocx(new Uint8Array(bytes)).save(new Map([[0, "Recovered"]]), "copy.docx");
+  const recoveredBytes = await read(recovery);
+  Object.defineProperty(recovery, "arrayBuffer", {value: async () => recoveredBytes});
   Object.defineProperty(file, "arrayBuffer", {value: async () => bytes});
   const update = vi.fn();
   const dirty = vi.fn();
@@ -35,9 +44,25 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
   try {
     await act(async () =>
       root.render(
-        <WordEditor source={file} name={file.name} onChange={update} onDirty={dirty} busy={false} />,
+        <WordEditor
+          source={file}
+          expert="word"
+          recovery={recovery}
+          name={file.name}
+          onChange={update}
+          onDirty={dirty}
+          busy={false}
+        />,
       ),
     );
+    await click("恢复修改稿");
+    expect(host.querySelector("textarea")?.value).toBe("Recovered");
+    await click("撤销");
+    expect(update).toHaveBeenLastCalledWith(undefined);
+    await click("重做");
+    expect(host.querySelector("textarea")?.value).toBe("Recovered");
+    await click("撤销");
+    update.mockClear();
     const input = host.querySelector("textarea")!;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(input, "标题草稿");
@@ -88,6 +113,18 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     expect(input.style.fontWeight).toBe("");
     await click("撤销");
     expect(host.textContent).not.toContain("局部格式预览");
+    await click("模拟纸张编辑");
+    expect(host.querySelector(".ws-paper")?.textContent).toContain("标题草稿");
+    await click("返回段落列表");
+    await act(async () => {
+      input.focus();
+      input.setSelectionRange(1, 3);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    await click("AI 改写选区或当前段");
+    expect(input.value).toBe("标题草稿");
+    await click("采用到草稿");
+    expect(input.value).toBe("标修改稿");
   } finally {
     await act(async () => root.unmount());
     host.remove();
