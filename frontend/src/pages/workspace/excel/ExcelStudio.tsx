@@ -1,3 +1,5 @@
+import {columnLabel, coordinate} from "./sheetCoordinates";
+import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
 import {Button, FilePicker, Textarea, Modal, Input, UnstyledButton} from "@prism/ui";
 import {FileSpreadsheet, Upload, Send} from "lucide-react";
@@ -36,6 +38,9 @@ function Preview({
   select: (value?: Selection) => void;
   busy: boolean;
 }) {
+  const [offset, setOffset] = useState({row: 0, col: 0});
+  const [target, setTarget] = useState("");
+  const [paste, setPaste] = useState<CellChange[]>();
   const [invalid, setInvalid] = useState(false);
   const bytes = useRef<Uint8Array | null>(null);
   const {t} = usePreferences();
@@ -47,6 +52,9 @@ function Preview({
     setFailed(false);
     setSheets(undefined);
     setIndex(0);
+    setOffset({row: 0, col: 0});
+    setTarget("");
+    setPaste(undefined);
     if (file.size > 12 * 1024 * 1024) {
       setFailed(true);
       return;
@@ -81,18 +89,54 @@ function Preview({
   const current = new Map(
     changes.filter((change) => change.path === path).map((change) => [change.address, change]),
   );
-  function apply() {
-    if (!editing || !bytes.current) return;
-    const next = changes.filter(
-      (change) => change.path !== editing.path || change.address !== editing.address,
-    );
-    const original = grid?.values.find((row) => row.number === editing.address.slice(1));
-    const col = editing.address.charCodeAt(0) - 65;
-    if (
-      (original?.cells[col] ?? "") !== editing.value ||
-      (editing.value !== "" && editing.numeric !== (original?.formats[col] === "number"))
-    )
-      next.push(editing);
+  const rowsPerPage = 30;
+  const colsPerPage = 16;
+  const visibleRows = grid.values.slice(offset.row, offset.row + rowsPerPage);
+  const cols = Array.from({length: Math.min(colsPerPage, grid.width - offset.col)}, (_, i) =>
+    columnLabel(offset.col + i),
+  );
+  const showPage = (row: number, col: number) => {
+    select();
+    setOffset({row, col});
+    setTarget("");
+  };
+  function goTo() {
+    if (!grid || !sheets) return;
+    try {
+      const address = target.trim().toUpperCase();
+      const pos = coordinate(address);
+      const idx = grid.values.findIndex((row) => Number(row.number) === pos.row);
+      if (idx < 0 || pos.col >= grid.width) throw new Error();
+      setOffset({
+        row: Math.floor(idx / rowsPerPage) * rowsPerPage,
+        col: Math.floor(pos.col / colsPerPage) * colsPerPage,
+      });
+      select({sheet: sheets[index].name, anchor: address, end: address});
+      setTarget("");
+      requestAnimationFrame(() =>
+        document
+          .querySelector<HTMLElement>(".xs-grid [data-active=true]")
+          ?.scrollIntoView?.({block: "nearest", inline: "nearest"}),
+      );
+    } catch {
+      useUi.getState().setError(t("请输入当前工作表内有效的单元格地址。"));
+    }
+  }
+  function apply(batch?: CellChange[]) {
+    const updates = batch ?? (editing ? [editing] : []);
+    if (!updates.length || !bytes.current || !grid) return;
+    const touched = new Set(updates.map((change) => change.address));
+    const next = changes.filter((change) => change.path !== path || !touched.has(change.address));
+    const originals = new Map(grid.values.map((row) => [Number(row.number), row]));
+    for (const update of updates) {
+      const {row, col} = coordinate(update.address);
+      const original = originals.get(row);
+      if (
+        (original?.cells[col] ?? "") !== update.value ||
+        (update.value !== "" && update.numeric !== (original?.formats[col] === "number"))
+      )
+        next.push(update);
+    }
     try {
       const copy = next.length
         ? new File([editWorkbook(bytes.current, next)], file.name.replace(/\.xlsx$/i, "-edited.xlsx"), {
@@ -101,21 +145,27 @@ function Preview({
         : undefined;
       onRevise(copy ? {changes: next, copy} : undefined);
       setEditing(undefined);
+      setPaste(undefined);
     } catch {
-      setInvalid(true);
+      if (batch) {
+        setPaste(undefined);
+        useUi.getState().setError(t("粘贴失败，工作簿未更改。"));
+      } else setInvalid(true);
     }
   }
   const area = selection && bounds(selection);
   const active = selection?.end;
-  const selectedRow = grid.values.find((row) => row.number === active?.slice(1));
-  const column = active ? active.charCodeAt(0) - 65 : 0;
+  const selectedRow = active
+    ? visibleRows.find((row) => row.number === String(coordinate(active).row))
+    : undefined;
+  const column = active ? coordinate(active).col : 0;
   const selectedValue = active ? (current.get(active)?.value ?? selectedRow?.cells[column] ?? "") : "";
   const editable = active && selectedRow && !selectedRow.locked && selectedRow.formats[column] !== "locked";
   function startEdit(address: string, value: string, numeric: boolean) {
     setInvalid(false);
     setEditing({path, address, value, numeric});
   }
-  const cols = Array.from({length: grid.width}, (_, i) => String.fromCharCode(65 + i));
+
   return (
     <>
       <div className="xs-actions">
@@ -127,7 +177,7 @@ function Preview({
             type={i === index ? "primary" : "default"}
             disabled={!!editing}
             onClick={() => {
-              select();
+              showPage(0, 0);
               setIndex(i);
             }}
           >
@@ -135,11 +185,99 @@ function Preview({
           </Button>
         ))}
       </div>
-      <small>{t("预览前 30 行及 A–P 列，显示原始值或公式，不重算。")}</small>
+      <div className="xs-actions">
+        {grid.values.length > rowsPerPage && (
+          <>
+            <Button
+              size="small"
+              disabled={!!editing || !offset.row}
+              onClick={() => showPage(offset.row - rowsPerPage, offset.col)}
+            >
+              {t("上一页")}
+            </Button>
+            <small>
+              {t(
+                "第 {0} / {1} 页",
+                offset.row / rowsPerPage + 1,
+                Math.ceil(grid.values.length / rowsPerPage),
+              )}
+            </small>
+            <Button
+              size="small"
+              disabled={!!editing || offset.row + rowsPerPage >= grid.values.length}
+              onClick={() => showPage(offset.row + rowsPerPage, offset.col)}
+            >
+              {t("下一页")}
+            </Button>
+          </>
+        )}
+        {grid.width > colsPerPage && (
+          <>
+            <Button
+              size="small"
+              disabled={!!editing || !offset.col}
+              onClick={() => showPage(offset.row, offset.col - colsPerPage)}
+            >
+              {t("前一组列")}
+            </Button>
+            <small>
+              {cols[0]}–{cols.at(-1)}
+            </small>
+            <Button
+              size="small"
+              disabled={!!editing || offset.col + colsPerPage >= grid.width}
+              onClick={() => showPage(offset.row, offset.col + colsPerPage)}
+            >
+              {t("后一组列")}
+            </Button>
+          </>
+        )}
+        <div style={{width: 120}}>
+          <Input
+            aria-label={t("单元格地址")}
+            placeholder="AA31"
+            disabled={!!editing}
+            value={target}
+            onChange={(e) => setTarget(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") goTo();
+            }}
+          />
+        </div>
+        <Button size="small" disabled={!target.trim() || !!editing} onClick={goTo}>
+          {t("定位")}
+        </Button>
+      </div>
+      <small>
+        {t(
+          "已载入 {0} 行，最右列 {1}。公式显示原文，不重算。",
+          grid.values.length,
+          columnLabel(grid.width - 1),
+        )}
+      </small>
+      {paste && (
+        <Modal
+          open
+          title={t("确认批量粘贴")}
+          okText={t("应用到副本")}
+          cancelText={t("取消")}
+          onCancel={() => setPaste(undefined)}
+          onOk={() => apply(paste)}
+        >
+          <p>
+            {t(
+              "将覆盖 {0} 至 {1} 的 {2} 个单元格，空白值会清空原内容。公式按文本粘贴。",
+              paste[0].address,
+              paste[paste.length - 1].address,
+              paste.length,
+            )}
+          </p>
+        </Modal>
+      )}
       <small>
         {grid.locked
           ? t("包含保护、合并单元格或数组公式的工作表仅供预览。")
-          : t("单击选中，按住 Shift 再单击可扩选。双击编辑，公式只读。")}
+          : t("按住 Shift 扩选，双击编辑。Ctrl+C 复制，Ctrl+V 批量粘贴。公式只读。")}
       </small>
       <div className="xs-formula">
         <code>{area?.range ?? "—"}</code>
@@ -179,7 +317,7 @@ function Preview({
                 setEditing({...editing, value: e.target.value});
               }}
             />
-            <Button type="primary" size="small" onClick={apply}>
+            <Button type="primary" size="small" onClick={() => apply()}>
               {t("应用到副本")}
             </Button>
           </>
@@ -205,29 +343,30 @@ function Preview({
           {invalid && <p role="alert">{t("无法修改，请检查数据类型、内容或工作簿大小。")}</p>}
         </>
       )}
-      <div className="xs-scroll">
+      <div className="xs-scroll" key={`${path}:${offset.row}:${offset.col}`}>
         <div
           className="xs-grid"
-          style={{gridTemplateColumns: `44px repeat(${grid.width}, minmax(112px,1fr))`}}
+          style={{gridTemplateColumns: `44px repeat(${cols.length}, minmax(112px,1fr))`}}
         >
           <strong />
           {cols.map((c) => (
             <strong key={c}>{c}</strong>
           ))}
-          {grid.values.map((row) => (
+          {visibleRows.map((row) => (
             <div key={row.number} style={{display: "contents"}}>
               <strong>{row.number}</strong>
               {cols.map((c, i) => {
+                const col = offset.col + i;
                 const address = c + row.number;
                 const change = current.get(address);
-                const value = change?.value ?? row.cells[i] ?? "";
-                const locked = row.locked || row.formats[i] === "locked";
+                const value = change?.value ?? row.cells[col] ?? "";
+                const locked = row.locked || row.formats[col] === "locked";
                 const highlighted =
                   area &&
                   Number(row.number) >= area.top &&
                   Number(row.number) <= area.bottom &&
-                  c.charCodeAt(0) >= area.left &&
-                  c.charCodeAt(0) <= area.right;
+                  col >= area.left &&
+                  col <= area.right;
                 const choose = (extend: boolean) =>
                   select({
                     sheet: sheets[index].name,
@@ -245,16 +384,45 @@ function Preview({
                     aria-pressed={!!highlighted}
                     title={value}
                     aria-label={t("选中 {0}，当前值为 {1}", address, value)}
+                    onCopy={(event) => {
+                      if (!area || !highlighted) return;
+                      event.preventDefault();
+                      try {
+                        event.clipboardData.setData("text/plain", copyRange(grid, area, current));
+                      } catch {
+                        useUi.getState().setError(t("一次最多复制 10000 个单元格。"));
+                      }
+                    }}
+                    onPaste={(event) => {
+                      event.preventDefault();
+                      if (busy || editing || paste) return;
+                      try {
+                        const start = area && highlighted ? columnLabel(area.left) + area.top : address;
+                        setPaste(
+                          pasteChanges(event.clipboardData.getData("text/plain"), grid, path, start, current),
+                        );
+                      } catch {
+                        useUi
+                          .getState()
+                          .setError(
+                            t(
+                              "请粘贴不超过 {0} 个单元格的矩形数据，目标必须在表内连续可编辑，且不含公式。",
+                              pasteLimit,
+                            ),
+                          );
+                      }
+                    }}
                     onClick={(event) => choose(event.shiftKey)}
                     onDoubleClick={() => {
                       choose(false);
-                      if (!locked) startEdit(address, value, change?.numeric ?? row.formats[i] === "number");
+                      if (!locked)
+                        startEdit(address, value, change?.numeric ?? row.formats[col] === "number");
                     }}
                     onKeyDown={(event) => {
                       if (event.key === "F2" && !locked) {
                         event.preventDefault();
                         choose(false);
-                        startEdit(address, value, change?.numeric ?? row.formats[i] === "number");
+                        startEdit(address, value, change?.numeric ?? row.formats[col] === "number");
                         return;
                       }
                       const step =

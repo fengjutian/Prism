@@ -1,3 +1,4 @@
+import {columnLabel, columnIndex} from "./sheetCoordinates";
 import {editableCell} from "./workbookEdit";
 import {strFromU8, unzipSync} from "fflate";
 
@@ -48,35 +49,60 @@ export function workbookPreview(bytes: Uint8Array) {
           const locked = Boolean(
             doc.querySelector("sheetProtection,mergeCells,f[t='array'],f[t='dataTable']"),
           );
-          const rows = Array.from(doc.querySelectorAll("sheetData > row")).slice(0, 30);
+          const rows = Array.from(doc.querySelectorAll("sheetData > row"));
           let width = 1;
           const values = rows.map((row, index) => {
-            const cells: string[] = [];
-            const formats: ("number" | "text" | "locked")[] = [];
             const number = row.getAttribute("r");
-            for (const cell of row.querySelectorAll("c")) {
+            if (number && !/^[1-9]\d{0,6}$/.test(number)) throw new Error();
+            if (number && Number(number) > 1048576) throw new Error();
+            let count = 0;
+            for (const cell of row.children) {
+              if (cell.localName !== "c") continue;
               const ref = cell.getAttribute("r")?.match(/^[A-Z]+/)?.[0];
-              const col = ref?.length === 1 ? ref.charCodeAt(0) - 65 : ref ? 16 : cells.length;
-              if (col >= 16) continue;
-              width = Math.max(width, col + 1);
-              const type = cell.getAttribute("t");
-              formats[col] =
-                !editableCell(cell) || cell.getAttribute("r") !== String.fromCharCode(65 + col) + number
-                  ? "locked"
-                  : !type || type === "n"
-                    ? "number"
-                    : "text";
-              const value = cell.querySelector("v")?.textContent ?? "";
-              const formula = cell.querySelector("f")?.textContent;
-              cells[col] = formula
-                ? `=${formula}`
-                : type === "s"
-                  ? (shared[Number(value)] ?? "")
-                  : type === "inlineStr"
-                    ? (cell.querySelector("is")?.textContent ?? "")
-                    : value;
+              count = ref ? columnIndex(ref) + 1 : count + 1;
+              width = Math.max(width, count);
             }
-            return {number: number ?? String(index + 1), cells, formats, locked: locked || !number};
+            // Resolve strings and formulas only when a page or clipboard operation reads this row.
+            const parse = () => {
+              const cells: string[] = [];
+              const formats: ("number" | "text" | "locked")[] = [];
+
+              for (const cell of row.querySelectorAll("c")) {
+                const ref = cell.getAttribute("r")?.match(/^[A-Z]+/)?.[0];
+                const col = ref ? columnIndex(ref) : cells.length;
+
+                const type = cell.getAttribute("t");
+                formats[col] =
+                  !editableCell(cell) || cell.getAttribute("r") !== columnLabel(col) + number
+                    ? "locked"
+                    : !type || type === "n"
+                      ? "number"
+                      : "text";
+                const value = cell.querySelector("v")?.textContent ?? "";
+                const formula = cell.querySelector("f")?.textContent;
+                cells[col] = formula
+                  ? `=${formula}`
+                  : type === "s"
+                    ? (shared[Number(value)] ?? "")
+                    : type === "inlineStr"
+                      ? (cell.querySelector("is")?.textContent ?? "")
+                      : value;
+              }
+              return {cells, formats};
+            };
+            let parsed: ReturnType<typeof parse> | undefined;
+            return {
+              number: number ?? String(index + 1),
+              locked: locked || !number,
+              get cells() {
+                parsed ??= parse();
+                return parsed.cells;
+              },
+              get formats() {
+                parsed ??= parse();
+                return parsed.formats;
+              },
+            };
           });
           return {values, width, locked};
         },

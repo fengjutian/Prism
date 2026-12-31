@@ -17,6 +17,9 @@ if ($mode -eq 'detect') {
     if ($word) { $found += 'word' }
     if ($wps) { $found += 'wps' }
     if ($lo) { $found += 'libre' }
+    if ([type]::GetTypeFromProgID('Excel.Application')) { $found += 'excel' }
+    if ([type]::GetTypeFromProgID('PowerPoint.Application')) { $found += 'powerpoint' }
+    if ([type]::GetTypeFromProgID('Visio.InvisibleApp')) { $found += 'visio' }
     [IO.File]::WriteAllLines((Join-Path $root 'engines.txt'),[string[]]$found,[Text.Encoding]::ASCII)
     exit 0
 }

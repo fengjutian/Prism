@@ -1,0 +1,23 @@
+.native-preview-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+.native-preview-tools > :last-child {
+  margin-inline-start: auto;
+}
+.native-preview-body {
+  height: 68vh;
+  overflow: auto;
+  background: color-mix(in srgb, var(--line) 35%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.native-preview-body canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}

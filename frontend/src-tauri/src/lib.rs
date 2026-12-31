@@ -1,5 +1,6 @@
 use serde::{Deserialize, Serialize};
 use tauri::Manager;
+mod diagnostics;
 mod service;
 mod storage;
 mod word_render;
@@ -835,6 +836,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             client_info,
             service::desktop_service,
+            diagnostics::desktop_diagnostics,
             service::open_log_folder,
             save_word_document,
             word_render::word_renderers,

@@ -18,6 +18,7 @@ export function LocalService() {
   const {t} = usePreferences();
   const [report, setReport] = useState<Report>();
   const [busy, setBusy] = useState(false);
+  const [diagnostic, setDiagnostic] = useState<"collecting" | "saved" | "failed">();
   const [error, setError] = useState(false);
   const [confirm, setConfirm] = useState<Action>();
   const generation = useRef(0);
@@ -50,6 +51,21 @@ export function LocalService() {
     stopped: t("服务已停止"),
   };
   const labels = {start: t("启动服务"), restart: t("重启服务"), stop: t("停止服务")};
+  async function exportDiagnostics() {
+    setDiagnostic("collecting");
+    try {
+      const {invoke} = await import("@tauri-apps/api/core");
+      const report = await invoke("desktop_diagnostics");
+      const {saveResultBlob} = await import("../api");
+      const result = await saveResultBlob(
+        new Blob([JSON.stringify(report, null, 2)], {type: "application/json"}),
+        `Prism-diagnostics-${new Date().toISOString().replaceAll(":", "-")}.json`,
+      );
+      setDiagnostic(result ? "saved" : undefined);
+    } catch {
+      setDiagnostic("failed");
+    }
+  }
   async function perform(action: Action | "logs") {
     setConfirm(undefined);
     setBusy(true);
@@ -99,7 +115,17 @@ export function LocalService() {
         <Button disabled={busy} onClick={() => void perform("logs")}>
           {t("打开日志目录")}
         </Button>
+        <Button disabled={busy || diagnostic === "collecting"} onClick={() => void exportDiagnostics()}>
+          {diagnostic === "collecting" ? t("正在收集诊断信息…") : t("导出诊断报告")}
+        </Button>
       </div>
+      <p>
+        <small>
+          {t("报告仅含版本、服务状态、Office 检测结果和存储统计，不含文件路径、日志正文或凭据。")}
+        </small>
+      </p>
+      {diagnostic === "saved" && <p role="status">{t("诊断报告已保存。")}</p>}
+      {diagnostic === "failed" && <p role="alert">{t("诊断报告导出失败，请重试。")}</p>}
       {confirm && (
         <Modal
           open

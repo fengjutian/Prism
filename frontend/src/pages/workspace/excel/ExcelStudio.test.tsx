@@ -14,6 +14,8 @@ import {TemplateCenter, bounds} from "./ExcelTools";
 
 import {zipSync, strToU8, unzipSync} from "fflate";
 import {editWorkbook} from "./workbookEdit";
+import {pasteChanges, copyRange} from "./sheetClipboard";
+import {columnLabel, coordinate} from "./sheetCoordinates";
 import {workbookPreview} from "./workbookPreview";
 const encode = (value: string) => new Uint8Array(strToU8(value));
 const data = zipSync({
@@ -96,7 +98,18 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     },
     send,
   });
-  vi.spyOn(client, "fetchArtifactBlob").mockResolvedValue(new Blob([new Uint8Array(data)]));
+  const source = unzipSync(data);
+  if (edited) {
+    const extra = Array.from(
+      {length: 31},
+      (_, n) => `<row r="${n + 3}"><c r="AA${n + 3}"><v>${n + 3}</v></c></row>`,
+    ).join("");
+    const path = "xl/worksheets/sheet1.xml";
+    source[path] = encode(
+      new TextDecoder().decode(source[path]).replace("</sheetData>", `${extra}</sheetData>`),
+    );
+  }
+  vi.spyOn(client, "fetchArtifactBlob").mockResolvedValue(new Blob([new Uint8Array(zipSync(source))]));
   const host = document.body.appendChild(document.createElement("div"));
   const root = createRoot(host);
   const click = async (text: string) =>
@@ -124,6 +137,16 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     if (edited) {
       const save = vi.spyOn(client, "saveResultBlob").mockResolvedValue(undefined);
+      const target = host.querySelector<HTMLInputElement>('input[aria-label="单元格地址"]');
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, "aa32");
+        target?.dispatchEvent(new Event("input", {bubbles: true}));
+      });
+      await click("定位");
+      expect(host.querySelector(".xs-cell[data-active=true]")?.textContent).toBe("32");
+      expect(host.querySelector<HTMLInputElement>('input[aria-label="单元格值或公式"]')?.value).toBe("32");
+      await click("前一组列");
+      await click("上一页");
       await click("Total");
       expect(host.querySelector<HTMLInputElement>('input[aria-label="单元格值或公式"]')?.value).toBe("Total");
       await click("编辑选中单元格");
@@ -138,6 +161,18 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
       await click("撤销修改");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("Total");
       await click("重做修改");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      const pasteEvent = new Event("paste", {bubbles: true, cancelable: true});
+      Object.defineProperty(pasteEvent, "clipboardData", {value: {getData: () => "ABC\t12"}});
+      await act(async () => {
+        host.querySelector(".xs-cell")?.dispatchEvent(pasteEvent);
+      });
+      expect(document.body.textContent).toContain("确认批量粘贴");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
+      await click("应用到副本");
+      expect(host.querySelector(".xs-cell")?.textContent).toBe("ABC");
+      expect(host.querySelectorAll(".xs-cell")[1].textContent).toBe("12");
+      await click("撤销修改");
       expect(host.querySelector(".xs-cell")?.textContent).toBe("007");
       await click("另存 Excel 副本");
       expect(save.mock.calls[0][1]).toBe("Report-edited.xlsx");
@@ -220,4 +255,39 @@ it("offers distinct workbook briefs in each business category", async () => {
     act(() => root.unmount());
     vi.unstubAllGlobals();
   }
+});
+
+it("round-trips a rectangular paste across Z/AA and rows 30/31", () => {
+  const path = "xl/worksheets/sheet1.xml";
+  const archive = unzipSync(data);
+  const rows = Array.from(
+    {length: 35},
+    (_, i) => `<row r="${i + 1}"><c r="A${i + 1}"><v>0</v></c><c r="AB${i + 1}"><v>99</v></c></row>`,
+  );
+  archive[path] = encode(`<worksheet><sheetData>${rows.join("")}</sheetData></worksheet>`);
+  const original = zipSync(archive);
+  const grid = workbookPreview(original)[0].read();
+  expect(grid.width).toBe(28);
+  expect(grid.values).toHaveLength(35);
+  const patch = pasteChanges("001\t32\r\n=1+2\t-15.5\r\n", grid, path, "Z30", new Map());
+  expect(patch.map((c) => c.address)).toEqual(["Z30", "AA30", "Z31", "AA31"]);
+  expect(patch.map((c) => c.numeric)).toEqual([false, true, false, true]);
+  const changed = workbookPreview(editWorkbook(original, patch))[0].read();
+  expect(changed.values[30].cells.slice(25, 28)).toEqual(["=1+2", "-15.5", "99"]);
+  const area = bounds({anchor: "AA31", end: "Z30", sheet: "Q1"});
+  expect(area.range).toBe("Z30:AA31");
+  expect(copyRange(changed, area, new Map())).toBe("001\t32\n=1+2\t-15.5");
+  expect(columnLabel(16383)).toBe("XFD");
+  expect(coordinate("XFD1048576")).toEqual({row: 1048576, col: 16383});
+  expect(() => coordinate("XFE1")).toThrow();
+});
+it("rejects a paste as a whole on formula, shape and size errors", () => {
+  const [sheet] = workbookPreview(data);
+  const grid = sheet.read();
+  const paste = (text: string) => pasteChanges(text, grid, sheet.path, "A2", new Map());
+  expect(() => paste("a\tb\tc")).toThrow();
+  expect(() => paste("a\tb\nc")).toThrow();
+  expect(() => paste("a\n".repeat(501))).toThrow();
+  expect(paste('"a\tb"\t3')[0].value).toBe("a\tb");
+  expect(paste("1\t")[1].value).toBe("");
 });

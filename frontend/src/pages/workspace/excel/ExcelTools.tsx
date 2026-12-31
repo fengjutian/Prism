@@ -1,3 +1,4 @@
+import {columnLabel, coordinate} from "./sheetCoordinates";
 import {Button} from "@prism/ui";
 import {useState} from "react";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -5,12 +6,13 @@ import {excelTaskPrompts} from "./excelTaskPrompts";
 
 export type Selection = {sheet: string; anchor: string; end: string};
 export function bounds({anchor, end}: Selection) {
-  const left = Math.min(anchor.charCodeAt(0), end.charCodeAt(0));
-  const right = Math.max(anchor.charCodeAt(0), end.charCodeAt(0));
-  const top = Math.min(Number(anchor.slice(1)), Number(end.slice(1)));
-  const bottom = Math.max(Number(anchor.slice(1)), Number(end.slice(1)));
-  const range =
-    anchor === end ? anchor : `${String.fromCharCode(left)}${top}:${String.fromCharCode(right)}${bottom}`;
+  const a = coordinate(anchor);
+  const b = coordinate(end);
+  const left = Math.min(a.col, b.col);
+  const right = Math.max(a.col, b.col);
+  const top = Math.min(a.row, b.row);
+  const bottom = Math.max(a.row, b.row);
+  const range = anchor === end ? anchor : `${columnLabel(left)}${top}:${columnLabel(right)}${bottom}`;
   return {left, right, top, bottom, range};
 }
 

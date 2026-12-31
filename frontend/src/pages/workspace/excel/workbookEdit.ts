@@ -1,3 +1,4 @@
+import {coordinate, columnIndex} from "./sheetCoordinates";
 import {strFromU8, strToU8, unzipSync, zipSync} from "fflate";
 
 export type CellChange = {path: string; address: string; value: string; numeric: boolean};
@@ -32,16 +33,18 @@ export function editWorkbook(bytes: Uint8Array, changes: CellChange[]) {
     documents.set(path, doc);
     return doc;
   }
+  const rowMaps = new Map<string, Map<string | null, Element>>();
   for (const {path, address, value, numeric} of changes) {
-    if (
-      !/^xl\/worksheets\/[^/]+\.xml$/.test(path) ||
-      !/^([A-P])[1-9]\d*$/.test(address) ||
-      value.length > 32767
-    )
-      throw new Error();
+    if (!/^xl\/worksheets\/[^/]+\.xml$/.test(path) || value.length > 32767) throw new Error();
+    const pos = coordinate(address);
     const doc = load(path);
-    if (doc.querySelector("sheetProtection,mergeCells,f[t='array'],f[t='dataTable']")) throw new Error();
-    const row = doc.querySelector(`sheetData > row[r="${address.slice(1)}"]`);
+    let rows = rowMaps.get(path);
+    if (!rows) {
+      if (doc.querySelector("sheetProtection,mergeCells,f[t='array'],f[t='dataTable']")) throw new Error();
+      rows = new Map(Array.from(doc.querySelectorAll("sheetData > row"), (r) => [r.getAttribute("r"), r]));
+      rowMaps.set(path, rows);
+    }
+    const row = rows.get(String(pos.row));
     if (!row) throw new Error();
     let cell = row.querySelector(`c[r="${address}"]`);
     if (!cell) {
@@ -49,7 +52,7 @@ export function editWorkbook(bytes: Uint8Array, changes: CellChange[]) {
       cell.setAttribute("r", address);
       const next = Array.from(row.children).find((other) => {
         const col = other.getAttribute("r")?.match(/^[A-Z]+/)?.[0];
-        return !col || col.length > 1 || col > address[0];
+        return !col || columnIndex(col) > pos.col;
       });
       row.insertBefore(cell, next ?? null);
     }
