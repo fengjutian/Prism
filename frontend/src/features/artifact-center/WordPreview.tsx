@@ -91,7 +91,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const detail = studio && !draft;
   const [engineChoice, setEngineChoice] = useState<Engine>("server");
   const [available, setAvailable] = useState<NativeEngine[]>([]);
-  const [continuous, setContinuous] = useState(false);
+  const [continuous, setContinuous] = useState(Boolean(detail));
   const [fitPage, setFitPage] = useState(false);
   const [timeout, setTimeoutError] = useState(false);
   const [stage, setStage] = useState<"fetch" | "parse" | "fallback">("fetch");
@@ -122,9 +122,10 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     if (continuous) seek(n);
   }
   const anchor = useRef(1);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Reposition the current page when zoom or fit changes the page offsets.
   useEffect(() => {
     if (continuous && pdf) seek(anchor.current);
-  }, [continuous, pdf, seek]);
+  }, [continuous, pdf, seek, fitPage, fitWidth, zoom]);
   const [saving, setSaving] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -524,7 +525,9 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
                   <div
                     className="ws-stream-frame"
                     key={i}
-                    style={{width: zoom + "%", maxWidth: fitWidth ? "none" : zoom * 9.6}}
+                    style={
+                      fitPage ? undefined : {width: zoom + "%", maxWidth: fitWidth ? "none" : zoom * 9.6}
+                    }
                   >
                     <WordPageCanvas pdf={pdf} index={i + 1} />
                   </div>
@@ -549,7 +552,6 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
                   onClick={() => {
                     anchor.current = page;
                     setContinuous(!continuous);
-                    setFitPage(false);
                   }}
                 >
                   {continuous ? t("单页阅读") : t("连续滚动")}
@@ -600,7 +602,6 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
                   <Button
                     aria-pressed={fitPage}
                     onClick={() => {
-                      setContinuous(false);
                       setZoom(100);
                       setFitWidth(false);
                       setFitPage(!fitPage);

@@ -522,7 +522,7 @@
 .ws-sheet canvas {
   background: white;
 }
-.ws-viewer .ws-sheet.ws-fit-page {
+.ws-viewer .ws-sheet.ws-fit-page:not(:has(.ws-stream-frame)) {
   display: grid;
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   place-items: center;
@@ -539,6 +539,16 @@
   display: block;
   width: 100%;
   max-width: none;
+}
+.ws-fit-page .ws-stream-frame {
+  height: 100%;
+  display: grid;
+  place-items: center;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.ws-fit-page .ws-stream-page {
+  width: auto;
+  max-width: 100%;
 }
 .ws-engine-select {
   margin-inline-start: auto;

@@ -114,6 +114,8 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     );
     await act(async () => toggle?.click());
     expect(container.querySelectorAll(".ws-pages button")[1]?.getAttribute("aria-current")).toBe("page");
+    expect(container.querySelectorAll(".ws-stream-frame")).toHaveLength(2);
+    await click("单页阅读");
     await act(async () =>
       container.querySelector<HTMLButtonElement>('.ws-page-bar [aria-label="放大画布"]')?.click(),
     );
@@ -124,7 +126,18 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await click("连续滚动");
     expect(container.querySelectorAll(".ws-stream-frame")).toHaveLength(2);
     await click("适应页面");
-    expect(container.querySelector(".ws-fit-page")).toBeTruthy();
+    expect(container.querySelectorAll(".ws-fit-page .ws-stream-frame")).toHaveLength(2);
+    const sheet = container.querySelector<HTMLElement>(".ws-fit-page")!;
+    await act(async () => {
+      sheet.dispatchEvent(new Event("scroll"));
+    });
+    expect(container.querySelectorAll(".ws-pages button")[0]?.getAttribute("aria-current")).toBe("page");
+    Object.defineProperty(sheet, "clientHeight", {value: 600});
+    vi.spyOn(sheet.children[0], "getBoundingClientRect").mockReturnValue(new DOMRect(0, -540, 420, 600));
+    await act(async () => {
+      sheet.dispatchEvent(new Event("scroll"));
+    });
+    expect(container.querySelectorAll(".ws-pages button")[1]?.getAttribute("aria-current")).toBe("page");
     const draft = new File(["draft"], "copy.docx");
     await act(async () => root.render(<WordPreview key="copy" draft={draft} filename={draft.name} />));
     await act(async () => vi.dynamicImportSettled());
