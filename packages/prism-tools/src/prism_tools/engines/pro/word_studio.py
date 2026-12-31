@@ -2,6 +2,7 @@
 
 import math
 import re
+import unicodedata
 from io import BytesIO
 
 from docx.enum.text import WD_ALIGN_PARAGRAPH
@@ -9,7 +10,7 @@ from docx.opc.constants import RELATIONSHIP_TYPE as RT
 from docx.opc.part import Part
 from docx.oxml import OxmlElement, parse_xml
 from docx.oxml.ns import qn
-from docx.shared import Mm, Pt, RGBColor
+from docx.shared import Mm, Pt, RGBColor, Twips
 from lxml import etree
 from openpyxl import Workbook
 from pptx.chart.data import CategoryChartData
@@ -104,6 +105,79 @@ def _place_trailing_table(doc):
             props.append(OxmlElement("w:tblHeader"))
 
 
+def _wrap_cost(lengths, width):
+    # Allow for cell padding and a half-em per Latin unit at 10 pt.
+    capacity = max(1, (width - Mm(4).twips) // 100)
+    return sum(
+        ((n - 1) // capacity) * 3 + int((n - 1) % capacity < 2)
+        for n in lengths if n > capacity
+    )
+
+
+def _balance_columns(table):
+    """Distribute the existing grid width without overriding custom layouts."""
+    count = len(table.columns)
+    if not table.autofit or not 2 <= count <= 10 or len(table.rows) < 2:
+        return
+    if table._tbl.xpath(
+        ".//w:gridSpan | .//w:vMerge | .//w:hMerge | .//w:tbl | .//w:drawing | .//w:pict"
+        " | ./w:tblPr/w:tblW[@w:type!='auto']"
+    ):
+        return
+    grid = [col.width.twips if col.width else 0 for col in table.columns]
+    if min(grid) < Mm(16).twips or max(grid) - min(grid) > 1:
+        return
+    rows = []
+    weights = [0.0] * count
+    lengths = [[] for _ in grid]
+    minimum = [max(Mm(16).twips, w * 4 // 5) for w in grid]
+    for index, row in enumerate(table.rows):
+        cells = row.cells
+        if len(cells) != count:
+            return
+        rows.append(cells)
+        for i, cell in enumerate(cells):
+            if cell.width is None or abs(cell.width.twips - grid[i]) > 1:
+                return
+            # Count full-width characters as two Latin units. Cap outliers.
+            units = sum(2 if unicodedata.east_asian_width(c) in "WF" else 1 for c in cell.text[:80])
+            weights[i] += min(40, units)
+            if index < 100:
+                lengths[i].append(units)
+            if index == 0:
+                minimum[i] = max(minimum[i], min(grid[i], Mm(5 + 1.85 * units).twips))
+    remaining = sum(grid) - sum(minimum)
+    if not remaining or not sum(weights):
+        return
+    widths = [base + round(remaining * w / sum(weights)) for base, w in zip(minimum, weights, strict=True)]
+    widths[weights.index(max(weights))] += sum(grid) - sum(widths)
+    # Try whole-character transfers, accepting only a strict reduction in wrapping.
+    for _ in range(10):
+        best = (0, 0, 0, 0)
+        costs = [_wrap_cost(lengths[i], width) for i, width in enumerate(widths)]
+        for delta in (100, 200, 300, 400):
+            gains = [costs[i] - _wrap_cost(lengths[i], w + delta) for i, w in enumerate(widths)]
+            for i, w in enumerate(widths):
+                if w - delta < minimum[i]:
+                    continue
+                loss = _wrap_cost(lengths[i], w - delta) - costs[i]
+                for j, gain in enumerate(gains):
+                    if i != j and gain - loss > best[0]:
+                        best = (gain - loss, i, j, delta)
+        improvement, donor, receiver, amount = best
+        if not improvement:
+            break
+        widths[donor] -= amount
+        widths[receiver] += amount
+    if max(widths) - min(widths) < Mm(3).twips:
+        return
+    table.autofit = False
+    for i, width in enumerate(widths):
+        table.columns[i].width = Twips(width)
+        for cells in rows:
+            cells[i].width = Twips(width)
+
+
 def design(doc, accent):
     for name in ("Normal", "Body Text"):
         fmt = doc.styles[name].paragraph_format
@@ -149,6 +223,7 @@ def design(doc, accent):
             s.font.size = Pt(10)
     _place_trailing_table(doc)
     for table in doc.tables:
+        _balance_columns(table)
         for i, row in enumerate(table.rows):
             props = row._tr.get_or_add_trPr()
             if props.find(qn("w:cantSplit")) is None:

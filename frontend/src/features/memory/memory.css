@@ -39,7 +39,8 @@
 }
 .memory-lead {
   margin: 0 0 14px;
-  max-width: 82ch;
+  white-space: nowrap;
+  overflow-x: auto;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.6;

@@ -93,3 +93,34 @@ def test_design_preserves_ambiguous_tables():
     word_studio.design(doc, doc.styles["Heading 1"].font.color.rgb)
     assert ref._p.getnext() is heading._p
     assert not doc.element.body.xpath(".//w:tblHeader")
+
+
+def test_balance_columns_preserves_total_width_and_custom_layouts():
+    doc = Document()
+    table = doc.add_table(rows=3, cols=3)
+    table.cell(0, 0).text = "说明"
+    table.cell(1, 0).text = "需要详细说明的验收标准和完成证据"
+    table.cell(1, 1).text = "完成"
+    total = sum(c.width for c in table.columns)
+    word_studio._balance_columns(table)
+    widths = [c.width for c in table.columns]
+    assert widths[0] > widths[1] >= Mm(15)
+    assert sum(widths) == total
+    assert all([cell.width for cell in row.cells] == widths for row in table.rows)
+    word_studio._balance_columns(table)
+    assert [c.width for c in table.columns] == widths
+
+    for case in ("fixed", "custom", "merged", "nested"):
+        other = doc.add_table(rows=3, cols=3)
+        other.cell(1, 0).text = "详细说明" * 8
+        if case == "fixed":
+            other.autofit = False
+        elif case == "custom":
+            other.cell(2, 1).width = Mm(25)
+        elif case == "merged":
+            other.cell(0, 0).merge(other.cell(0, 1))
+        else:
+            other.cell(2, 2).add_table(rows=1, cols=1)
+        original = other._tbl.xml
+        word_studio._balance_columns(other)
+        assert other._tbl.xml == original
