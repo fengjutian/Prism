@@ -1,4 +1,5 @@
-import {Button, Input, Modal, Pagination, Textarea} from "@prism/ui";
+import {VisioDrawing, VisioSubmit} from "./VisioDrawing";
+import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui";
 import {Workflow, Download, FilePlus2, LayoutTemplate} from "lucide-react";
 import {useState, useEffect} from "react";
 import {useNavigate} from "react-router-dom";
@@ -18,7 +19,10 @@ export default function VisioStudio() {
   const handle = useUi((s) => s.handle);
   const agents = useWorkspace((s) => s.agents);
   const active = useWorkspace((s) => s.activeAgentId);
-  const agent = agents.find((a) => /visio/i.test(a.name)) ?? agents.find((a) => a.id === active) ?? agents[0];
+  const [source, setSource] = useState<Artifact | File>();
+  const [busy, setBusy] = useState(false);
+  const expert = agents.find((a) => /visio/i.test(a.name));
+  const agent = expert ?? agents.find((a) => a.id === active) ?? agents[0];
   const [drawings, setDrawings] = useState<Artifact[]>([]);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [query, setQuery] = useState("");
@@ -30,6 +34,8 @@ export default function VisioStudio() {
     [t("流程图"), t("绘制采购审批流程，包含提交、审批、驳回修改和归档。")],
     [t("泳道图"), t("按客户、客服、技术支持三条泳道绘制工单处理流程。")],
     [t("系统架构图"), t("绘制由浏览器、网关、应用服务和数据库组成的系统架构图。")],
+    [t("组织结构图"), t("绘制总经理下设研发、销售与运营部门的组织结构图。")],
+    [t("网络拓扑图"), t("绘制互联网、防火墙、核心交换机与办公终端之间的网络拓扑图。")],
   ] as const;
   useEffect(() => {
     if (status !== "loading") return;
@@ -68,6 +74,7 @@ export default function VisioStudio() {
       .setPendingPrompt(t("请用 Visio 制图，交付可编辑的 .vsdx 和预览图。{0}", prompt.trim()));
     navigate("/chat");
   }
+  if (source) return <VisioDrawing source={source} agent={expert} close={() => setSource(undefined)} />;
   return (
     <div className="workspace-page word-studio ws-home">
       <section className="ws-box ws-recent" aria-busy={status === "loading"}>
@@ -83,6 +90,20 @@ export default function VisioStudio() {
                 setPage(1);
               }}
             />
+            <FilePicker
+              accept=".vsdx"
+              onFiles={(files) => {
+                const file = files[0];
+                if (!file) return;
+                if (!/\.vsdx$/i.test(file.name)) {
+                  useUi.getState().setError(t("只支持 VSDX 文件。"));
+                  return;
+                }
+                setSource(file);
+              }}
+            >
+              {t("打开本地图纸")}
+            </FilePicker>
             <Button icon={<LayoutTemplate size={16} />} onClick={() => setDialog("templates")}>
               {t("模板中心")}
             </Button>
@@ -117,11 +138,7 @@ export default function VisioStudio() {
                       <span>{fileSize(a.size_bytes)}</span>
                     </small>
                   </div>
-                  <Button
-                    size="small"
-                    type="text"
-                    onClick={() => navigate(`/artifacts?focus=${encodeURIComponent(a.id)}`)}
-                  >
+                  <Button size="small" type="text" onClick={() => setSource(a)}>
                     {t("打开")}
                   </Button>
                   <Button
@@ -151,19 +168,25 @@ export default function VisioStudio() {
       <Modal
         open={dialog !== null}
         title={dialog === "templates" ? t("模板中心") : t("新建图纸")}
-        onCancel={() => setDialog(null)}
+        onCancel={() => {
+          if (!busy) setDialog(null);
+        }}
         footer={
           dialog === "create" ? (
-            <Button type="primary" disabled={!agent || !prompt.trim()} onClick={start}>
-              {t("在对话中继续")}
-            </Button>
+            <div className="ws-actions">
+              <Button disabled={busy || !agent || !prompt.trim()} onClick={start}>
+                {t("在对话中继续")}
+              </Button>
+              <VisioSubmit agent={expert} prompt={prompt} disabled={busy} onBusy={setBusy} />
+            </div>
           ) : null
         }
       >
         {dialog === "templates" ? (
-          <div className="ws-actions">
+          <div className="ws-write">
             {templates.map(([name, text]) => (
               <Button
+                title={text}
                 key={name}
                 onClick={() => {
                   setPrompt(text);
@@ -177,6 +200,7 @@ export default function VisioStudio() {
         ) : (
           <>
             <Textarea
+              disabled={busy}
               rows={6}
               value={prompt}
               aria-label={t("描述图纸的节点、连线和分支条件")}

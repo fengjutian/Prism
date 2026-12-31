@@ -721,6 +721,7 @@ class Settings(BaseSettings):
     # **不要**指到 ~/.octop-browser：那是上游 CLI 的单机默认路径，没有租户隔离。
     browser_profiles_dir: str = ""
     # 服务端默认无头；有界面的开发机上可以置 false 观察动作。
+    browser_proxy_server: str = ""
     browser_headless: bool = True
     # 会话空闲多久后回收并杀掉 Chrome（分钟）。上游默认 0（不回收），
     # 服务端不能沿用：不回收就会一直攒进程。
@@ -801,6 +802,14 @@ class Settings(BaseSettings):
     voice_stt_api_key: str = ""
     voice_tts_base_url: str = ""
     voice_tts_api_key: str = ""
+    voice_stt_route: str = "primary"
+    voice_tts_route: str = "primary"
+    voice_stt_backup_base_url: str = ""
+    voice_stt_backup_api_key: str = ""
+    voice_stt_backup_model: str = ""
+    voice_tts_backup_base_url: str = ""
+    voice_tts_backup_api_key: str = ""
+    voice_tts_backup_model: str = ""
     voice_stt_model: str = "whisper-1"
     voice_tts_model: str = "tts-1"
     voice_tts_voice: str = "alloy"
