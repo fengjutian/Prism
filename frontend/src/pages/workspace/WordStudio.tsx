@@ -215,14 +215,14 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           {t("当前修改尚未另存。继续后将丢失本页的修改。")}
         </Modal>
       )}
-      <div className="ws-row">
+      <div className="word-studio-row">
         <strong>
           <Sparkles size={16} /> {t("Word 专家")}
         </strong>
         <PromptAssistant source={draft} hasAttachments={Boolean(name)} disabled={busy} onApply={setDraft} />
       </div>
       {file && (
-        <div className="ws-row">
+        <div className="word-studio-row">
           <span>{file.name}</span>
           <Button size="small" disabled={busy} onClick={() => guard(() => replaceFile())}>
             {t("移除附件")}
@@ -300,14 +300,14 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         )
       )}
       <Textarea
-        rows={id ? 10 : 6}
+        rows={6}
         disabled={busy}
         value={draft}
         aria-label={t("任务内容")}
         placeholder={name ? t("说明要修改的章节、内容或格式。") : t("输入文档主题、读者和交付要求。")}
         onChange={(e) => setDraft(e.target.value)}
       />
-      <div className="ws-row">
+      <div className="word-studio-row">
         <small>
           {name
             ? t("上传的文档和修改要求将在发送时提交到新对话，原稿保留。")
@@ -347,7 +347,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         {retry}
         {fetching && t("加载中…")}
         {item && (
-          <div className="ws-editor">
+          <div className={editing ? "ws-editor" : "ws-editor ws-reading"}>
             <div className="ws-box">
               {!editing && <WordPreview id={item.id} filename={artifactFilename(item.path)} studio />}
               <div hidden={!editing}>{(editing || edited) && localEditor}</div>
@@ -359,7 +359,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     );
   return (
     <div className="workspace-page word-studio">
-      <div className="ws-row">
+      <div className="word-studio-row">
         <h2>{t("Word 工作台")}</h2>
         <Button
           icon={<FilePlus2 size={16} />}
@@ -431,7 +431,7 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       </div>
       {file && <div className="ws-box">{localEditor}</div>}
       {assistant}
-      <div className="ws-row">
+      <div className="word-studio-row">
         <h3>{t("最近文档")}</h3>
         <Input
           aria-label={t("按文件名搜索")}

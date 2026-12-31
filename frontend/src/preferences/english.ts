@@ -5992,6 +5992,8 @@ export const english = new Map<string, string>([
   ["Word 专家", "Word expert"],
   ["按文件名搜索", "Search by filename"],
   ["页面导航", "Page navigation"],
+  ["展开页面导航", "Show page navigation"],
+  ["收起页面导航", "Hide page navigation"],
   ["未找到匹配的文档", "No matching documents"],
   ["文档加载失败", "Could not load documents"],
   ["发送后将在新对话中生成文档。", "Your document will be generated in a new conversation."],

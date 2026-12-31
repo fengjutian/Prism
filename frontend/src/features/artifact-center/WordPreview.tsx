@@ -1,4 +1,5 @@
 import {Button} from "@prism/ui";
+import {ChevronLeft, ChevronRight, Download, PanelLeftClose, PanelLeftOpen} from "lucide-react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
 import {useEffect, useRef, useState} from "react";
 import {
@@ -32,6 +33,14 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const [changes, setChanges] = useState<Changes>();
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
+  const [collapsed, setCollapsed] = useState(false);
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (collapsed || mode !== "pages") return;
+    navigation.current
+      ?.querySelectorAll("button")
+      [page - 1]?.scrollIntoView?.({block: "nearest", inline: "nearest"});
+  }, [page, collapsed, mode]);
   const [outline, setOutline] = useState<Map<number, string>>(new Map());
   useEffect(() => {
     if (!studio || !pdf) return;
@@ -166,27 +175,60 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
       setSaving(false);
     }
   }
+  const paging = pdf && mode === "pages" && !failed && !localPage;
+  const pager = paging && (
+    <div
+      className="ws-pager"
+      style={{display: "flex", alignItems: "center", justifyContent: "center", gap: studio ? 8 : 16}}
+    >
+      <Button aria-label={t("上一页")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+        {studio ? <ChevronLeft size={16} /> : t("上一页")}
+      </Button>
+      <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
+      <Button aria-label={t("下一页")} disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
+        {studio ? <ChevronRight size={16} /> : t("下一页")}
+      </Button>
+    </div>
+  );
+  const showNav = studio && paging && !collapsed;
+  const navLabel = collapsed ? t("展开页面导航") : t("收起页面导航");
   return (
-    <section className={studio && pdf && mode === "pages" ? "ws-preview" : undefined}>
-      {studio && pdf && mode === "pages" && (
-        <aside className="ws-pages">
+    <section className={showNav ? "ws-preview" : undefined}>
+      {showNav && (
+        <aside className="ws-pages" ref={navigation}>
           <strong>{t("页面导航")}</strong>
           {Array.from({length: pdf.numPages}, (_, i) => i + 1).map((n) => (
             <Button
               key={n}
-              type={n === page ? "primary" : "text"}
+              type="text"
+              aria-current={n === page ? "page" : undefined}
+              title={outline.get(n)}
               aria-pressed={n === page}
               onClick={() => setPage(n)}
             >
-              {t("第 {0} 页", n)} {outline.get(n)}
+              <span>{t("第 {0} 页", n)}</span> <span>{outline.get(n)}</span>
             </Button>
           ))}
         </aside>
       )}
-      <div style={{minWidth: 0}}>
-        <div style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}>
+      <div className={studio ? "ws-viewer" : undefined} style={{minWidth: 0}}>
+        <div
+          className="ws-tools"
+          style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}
+        >
+          {studio && paging && (
+            <Button
+              type="text"
+              title={navLabel}
+              aria-label={navLabel}
+              aria-expanded={!collapsed}
+              onClick={() => setCollapsed(!collapsed)}
+            >
+              {collapsed ? <PanelLeftOpen size={17} /> : <PanelLeftClose size={17} />}
+            </Button>
+          )}
           {!draft && (
-            <>
+            <div className="ws-modes" style={studio ? undefined : {display: "contents"}}>
               <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
                 {t("文档正文")}
               </Button>
@@ -196,14 +238,25 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
               <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
                 {t("修订记录")}
               </Button>
-            </>
+            </div>
           )}
-          <Button disabled={saving} onClick={() => void save(false)}>
-            {t("下载 Word")}
-          </Button>
-          <Button disabled={saving || (!!draft && !snapshot)} onClick={() => void save(true)}>
-            {t("下载 PDF")}
-          </Button>
+          {studio && pager}
+          <div className="ws-downloads" style={studio ? undefined : {display: "contents"}}>
+            <Button
+              icon={studio ? <Download size={14} /> : undefined}
+              disabled={saving}
+              onClick={() => void save(false)}
+            >
+              {t("下载 Word")}
+            </Button>
+            <Button
+              icon={studio ? <Download size={14} /> : undefined}
+              disabled={saving || (!!draft && !snapshot)}
+              onClick={() => void save(true)}
+            >
+              {t("下载 PDF")}
+            </Button>
+          </div>
         </div>
         {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
         {failed ? (
@@ -265,18 +318,15 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
           t("加载中…")
         ) : (
           <>
-            <div style={{display: "flex", alignItems: "center", justifyContent: "center", gap: 16}}>
-              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-                {t("上一页")}
-              </Button>
-              <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
-              <Button disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
-                {t("下一页")}
-              </Button>
-            </div>
+            {!studio && pager}
             <div
               key={page}
-              style={{maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}}
+              className="ws-sheet"
+              style={
+                studio
+                  ? undefined
+                  : {maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}
+              }
             >
               <canvas
                 ref={canvas}

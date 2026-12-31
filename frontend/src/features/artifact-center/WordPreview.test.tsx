@@ -68,6 +68,17 @@ it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
     await click("下载 PDF");
     expect(downloadArtifact).toHaveBeenCalledWith("r1", "report.docx");
     expect(downloadWordPdf).toHaveBeenCalledWith("r1", "report.docx");
+    await act(async () => root.render(<WordPreview key="studio" id="r1" filename="report.docx" studio />));
+    await act(async () => vi.dynamicImportSettled());
+    const toggle = container.querySelector<HTMLButtonElement>(".ws-tools [aria-expanded]");
+    expect(container.querySelector(".ws-pages [aria-current]")).toBeTruthy();
+    await act(async () => toggle?.click());
+    expect(container.querySelector(".ws-pages")).toBeNull();
+    await act(async () =>
+      container.querySelector<HTMLButtonElement>('.ws-tools [aria-label="下一页"]')?.click(),
+    );
+    await act(async () => toggle?.click());
+    expect(container.querySelectorAll(".ws-pages button")[1]?.getAttribute("aria-current")).toBe("page");
     const draft = new File(["draft"], "copy.docx");
     await act(async () => root.render(<WordPreview key="copy" draft={draft} filename={draft.name} />));
     await act(async () => vi.dynamicImportSettled());
