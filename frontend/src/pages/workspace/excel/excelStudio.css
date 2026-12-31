@@ -143,16 +143,6 @@
   font-weight: 600;
 }
 
-.xs-studio.xs-home {
-  box-sizing: border-box;
-  max-width: 1300px;
-  width: 100%;
-  justify-self: center;
-  margin-inline: auto;
-  grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr);
-  padding-top: clamp(24px, 5vh, 64px);
-  align-items: stretch;
-}
 .xs-studio > section {
   align-content: start;
   border-color: color-mix(in srgb, var(--muted) 18%, transparent);
@@ -165,19 +155,18 @@
   margin-inline-end: auto;
   font-size: 19px;
 }
-.xs-expert > h3,
-.xs-recent {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  font-size: 16px;
+.xs-expert {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
 }
-.xs-expert > h3 svg,
-.xs-recent svg,
+.xs-expert h3 {
+  margin: 0;
+}
 .xs-choices svg {
   color: var(--accent);
 }
-.xs-home .xs-templates {
+.xs-template-dialog .xs-templates {
   gap: 14px;
   padding-block: 20px 6px;
   border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
@@ -185,12 +174,12 @@
 .xs-templates .xs-actions {
   gap: 6px;
 }
-.xs-home .xs-choices {
+.xs-template-dialog .xs-choices {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(135px, 100%), 1fr));
   gap: 12px;
 }
-.xs-home .xs-choices button {
+.xs-template-dialog .xs-choices button {
   flex-direction: column;
   height: auto;
   min-height: 100px;
@@ -202,39 +191,19 @@
   border-color: color-mix(in srgb, var(--accent) 16%, var(--surface));
   font-size: 14px;
 }
-.xs-home .xs-choices button:hover {
+.xs-template-dialog .xs-choices button:hover {
   border-color: var(--accent);
   background: color-mix(in srgb, var(--accent) 10%, var(--surface));
 }
-.xs-home .xs-choices svg {
+.xs-template-dialog .xs-choices svg {
   width: 24px;
   height: 24px;
-}
-.xs-recent {
-  padding-top: 18px;
-  border-top: 1px solid color-mix(in srgb, var(--muted) 18%, transparent);
-  font-size: 14px;
-}
-.xs-empty {
-  padding: 20px 12px;
-  background: color-mix(in srgb, var(--muted) 5%, var(--surface));
-  text-align: center;
-  font-size: 13px;
-  line-height: 1.7;
-  border-radius: 8px;
-}
-.xs-expert > h3 {
-  min-height: 30px;
-  font-size: 18px;
-}
-.xs-home .xs-expert {
-  grid-template-rows: auto auto 1fr auto auto;
 }
 .xs-expert > strong {
   font-size: 14px;
   margin-bottom: -6px;
 }
-.xs-home .xs-expert textarea {
+.xs-expert textarea {
   min-height: 190px;
   line-height: 1.65;
 }
@@ -242,8 +211,7 @@
   min-height: 38px;
 }
 @media (max-width: 1000px) {
-  .xs-studio,
-  .xs-studio.xs-home {
+  .xs-studio {
     grid-template-columns: minmax(0, 1fr);
     padding: 12px;
   }

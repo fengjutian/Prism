@@ -60,10 +60,10 @@ it("filters recent drawings and prepares an editable Visio request", async () =>
     expect(host.textContent).not.toContain(".zip");
     const fetchDrawing = vi.spyOn(client, "fetchArtifactBlob").mockRejectedValueOnce(new Error());
     expect(Array.from(host.querySelectorAll("table thead th"), (cell) => cell.textContent)).toEqual([
-      "???",
-      "????",
-      "??",
-      "??",
+      "文件名",
+      "创建时间",
+      "大小",
+      "操作",
     ]);
     const openDrawing = host.querySelector<HTMLButtonElement>("table tbody button");
     expect(openDrawing?.textContent).toContain("打开");

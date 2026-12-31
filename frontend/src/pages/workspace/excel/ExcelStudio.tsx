@@ -3,8 +3,10 @@ import {sheetCalculator} from "./sheetCalculation";
 import {columnLabel, coordinate} from "./sheetCoordinates";
 import {pasteChanges, copyRange, pasteLimit} from "./sheetClipboard";
 import {OfficeExport} from "../../../desktop/OfficeExport";
-import {Button, FilePicker, Textarea, Modal, Input, UnstyledButton} from "@prism/ui";
-import {FileSpreadsheet, Send} from "lucide-react";
+import {Button, FilePicker, Textarea, Modal, Input, Pagination, UnstyledButton} from "@prism/ui";
+import {Download, FilePlus2, FileSpreadsheet, LayoutTemplate, Send} from "lucide-react";
+import {RecentFilesTable} from "../RecentFilesTable";
+import "../word/wordStudio.css";
 import {useState, useEffect, useRef, useMemo, memo, useCallback} from "react";
 import {useNavigate, useLocation, useParams} from "react-router-dom";
 import {artifactFilename} from "@shared/media/artifactMedia";
@@ -617,6 +619,11 @@ export default function ExcelStudio() {
     navigate("/office/excel", {state: {excelPrompt: draft}});
   }
   const [books, setBooks] = useState<Artifact[]>([]);
+  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(10);
+  const [dialog, setDialog] = useState<"templates" | "create" | null>(null);
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState(false);
@@ -657,20 +664,30 @@ export default function ExcelStudio() {
           if (live) setReading(false);
         });
     } else {
-      void api
-        .artifacts({offset: 0, limit: 100})
-        .then((page) => {
-          if (live) setBooks(page.items.filter((a) => /\.xlsx$/i.test(a.path)));
-        })
-        .catch((e) => {
-          if (live) handle(e);
-        });
+      setStatus("loading");
     }
     return () => {
       live = false;
       mounted.current = false;
     };
-  }, [workbookId, handle]);
+  }, [workbookId]);
+  useEffect(() => {
+    if (workbookId || status !== "loading") return;
+    let live = true;
+    void api
+      .artifacts({offset: 0, limit: 100})
+      .then((result) => {
+        if (!live) return;
+        setBooks(result.items.filter((a) => /\.xlsx$/i.test(a.path)));
+        setStatus("ready");
+      })
+      .catch(() => {
+        if (live) setStatus("error");
+      });
+    return () => {
+      live = false;
+    };
+  }, [workbookId, status]);
   async function submit() {
     if (busy || loading || reading || error || !draft.trim() || (workbookId && !file)) return;
     setBusy(true);
@@ -713,30 +730,173 @@ export default function ExcelStudio() {
   }
 
   const home = !workbookId && !file;
+  const composer = (
+    <div className="xs-expert">
+      <h3>{t("Excel 专家")}</h3>
+      {expert?.tool_scope && <ExcelAccess key={expert.id} agent={expert} />}
+      {file && (
+        <AssistantTools
+          selection={selection}
+          clear={() => {
+            if (!editing) select(undefined);
+          }}
+          append={(value) => setDraft((existing) => [existing.trim(), value].filter(Boolean).join("\n\n"))}
+        />
+      )}
+      {!home && <TemplateCenter choose={setDraft} />}
+      <strong>{t("制表要求")}</strong>
+      <Textarea
+        rows={8}
+        aria-label={t("制表要求")}
+        placeholder={t("描述数据来源、计算规则和希望生成的报表。")}
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      {!home && <small>{t("发送后将新建对话，并附上所选工作簿。")}</small>}
+      <Button
+        type="primary"
+        disabled={!!editing || loading || busy || reading || error || !draft.trim()}
+        icon={<Send size={16} />}
+        onClick={() => void submit()}
+      >
+        {t("发送给 Excel 专家")}
+      </Button>
+    </div>
+  );
+  const picker = (
+    <FilePicker
+      accept=".xlsx"
+      onFiles={(files) => {
+        const next = files[0];
+        if (!next) return;
+        if (!/\.xlsx$/i.test(next.name)) {
+          useUi.getState().setError(t("请选择 .xlsx 工作簿"));
+          return;
+        }
+        setFile(next);
+      }}
+    >
+      {t("打开本地工作簿")}
+    </FilePicker>
+  );
+  if (home) {
+    const matches = books.filter((book) =>
+      artifactFilename(book.path).toLowerCase().includes(query.trim().toLowerCase()),
+    );
+    const current = Math.min(page, Math.ceil(matches.length / size) || 1);
+    return (
+      <div className="workspace-page word-studio ws-home">
+        <section className="ws-box ws-recent" aria-busy={status === "loading"}>
+          <div className="word-studio-row">
+            <h2>{t("最近的工作簿")}</h2>
+            <div className="ws-actions">
+              <Input
+                aria-label={t("按文件名搜索")}
+                placeholder={t("按文件名搜索")}
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
+              />
+              {picker}
+              <Button icon={<LayoutTemplate size={16} />} onClick={() => setDialog("templates")}>
+                {t("模板中心")}
+              </Button>
+              <Button type="primary" icon={<FilePlus2 size={16} />} onClick={() => setDialog("create")}>
+                {t("新建工作簿")}
+              </Button>
+            </div>
+          </div>
+          {status === "loading" ? (
+            t("加载中…")
+          ) : status === "error" ? (
+            <div role="alert">
+              {t("加载工作簿列表失败")} <Button onClick={() => setStatus("loading")}>{t("重试")}</Button>
+            </div>
+          ) : !matches.length ? (
+            query.trim() ? (
+              t("未找到匹配的工作簿")
+            ) : (
+              t("最近 100 个产物中没有工作簿。可选择本地文件或从模板开始。")
+            )
+          ) : (
+            <>
+              <RecentFilesTable
+                files={matches.slice((current - 1) * size, current * size)}
+                icon={FileSpreadsheet}
+                actions={(book) => (
+                  <>
+                    <Button
+                      type="text"
+                      onClick={() =>
+                        navigate(`/office/excel/${encodeURIComponent(book.id)}`, {
+                          state: {excelPrompt: draft},
+                        })
+                      }
+                    >
+                      {t("打开")}
+                    </Button>
+                    <Button
+                      type="text"
+                      title={t("下载 {0}", artifactFilename(book.path))}
+                      aria-label={t("下载 {0}", artifactFilename(book.path))}
+                      icon={<Download size={16} aria-hidden />}
+                      onClick={() =>
+                        void downloadArtifact(book.id, artifactFilename(book.path)).catch(handle)
+                      }
+                    />
+                  </>
+                )}
+              />
+              <Pagination
+                current={current}
+                pageSize={size}
+                total={matches.length}
+                showTotal={(n) => t("共 {0} 条", n)}
+                onChange={(next, limit) => {
+                  setPage(next);
+                  setSize(limit);
+                }}
+              />
+            </>
+          )}
+        </section>
+        {dialog && (
+          <Modal
+            open
+            title={dialog === "templates" ? t("模板中心") : t("新建工作簿")}
+            width={680}
+            footer={null}
+            onCancel={() => {
+              if (!busy) setDialog(null);
+            }}
+          >
+            {dialog === "templates" ? (
+              <div className="xs-template-dialog">
+                <TemplateCenter
+                  choose={(prompt) => {
+                    setDraft(prompt);
+                    setDialog("create");
+                  }}
+                />
+              </div>
+            ) : (
+              composer
+            )}
+          </Modal>
+        )}
+      </div>
+    );
+  }
   return (
-    <div className={home ? "xs-studio xs-home" : "xs-studio"}>
+    <div className="xs-studio">
       <section>
         <div className="xs-actions xs-heading">
           <h2>
             <FileSpreadsheet size={22} />
             {t("Excel 工作台")}
           </h2>
-          {!workbookId && !file && (
-            <FilePicker
-              accept=".xlsx"
-              onFiles={(files) => {
-                const next = files[0];
-                if (!next) return;
-                if (!/\.xlsx$/i.test(next.name)) {
-                  useUi.getState().setError(t("请选择 .xlsx 工作簿"));
-                  return;
-                }
-                setFile(next);
-              }}
-            >
-              {t("选择工作簿")}
-            </FilePicker>
-          )}
           {(workbookId || file) && (
             <Button
               disabled={busy || !!editing}
@@ -835,59 +995,9 @@ export default function ExcelStudio() {
               setEditing={setEditing}
             />
           </>
-        ) : (
-          <>
-            <h3>{t("最近的工作簿")}</h3>
-            {!books.length && (
-              <p className="xs-empty">{t("最近 100 个产物中没有工作簿。可选择本地文件或从模板开始。")}</p>
-            )}
-            {books.map((book) => (
-              <div key={book.id}>
-                <Button
-                  type="text"
-                  onClick={() =>
-                    navigate(`/office/excel/${encodeURIComponent(book.id)}`, {state: {excelPrompt: draft}})
-                  }
-                >
-                  <FileSpreadsheet size={16} />
-                  {artifactFilename(book.path)}
-                </Button>
-              </div>
-            ))}
-          </>
-        )}
+        ) : null}
       </section>
-      <section>
-        <h3>{t("Excel 专家")}</h3>
-        {expert?.tool_scope && <ExcelAccess key={expert.id} agent={expert} />}
-        {file && (
-          <AssistantTools
-            selection={selection}
-            clear={() => {
-              if (!editing) select(undefined);
-            }}
-            append={(value) => setDraft((existing) => [existing.trim(), value].filter(Boolean).join("\n\n"))}
-          />
-        )}
-        {!home && <TemplateCenter choose={setDraft} />}
-        <strong>{t("制表要求")}</strong>
-        <Textarea
-          rows={8}
-          aria-label={t("制表要求")}
-          placeholder={t("描述数据来源、计算规则和希望生成的报表。")}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-        />
-        <small>{t("发送后将新建对话，并附上所选工作簿。")}</small>
-        <Button
-          type="primary"
-          disabled={!!editing || loading || busy || reading || error || !draft.trim()}
-          icon={<Send size={16} />}
-          onClick={() => void submit()}
-        >
-          {t("发送给 Excel 专家")}
-        </Button>
-      </section>
+      <section>{composer}</section>
     </div>
   );
 }

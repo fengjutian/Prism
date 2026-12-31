@@ -61,6 +61,38 @@ it.each(["sheetProtection", "mergeCells"])("keeps %s sheets read-only", (tag) =>
   expect(workbookPreview(locked)[0].read().locked).toBe(true);
   expect(() => editWorkbook(locked, [{path, address: "A1", numeric: true, value: "3"}])).toThrow();
 });
+it("opens the Excel expert from a template on the empty workbook home", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  vi.spyOn(api, "artifacts").mockResolvedValue({items: [], total: 0, limit: 100, offset: 0});
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter>
+          <PreferencesProvider>
+            <ExcelStudio />
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    expect(host.querySelector(".ws-actions")?.textContent).toContain("新建工作簿");
+    for (const label of ["模板中心", "销售月报"]) {
+      const button = Array.from(document.querySelectorAll("button")).find(
+        (item) => item.textContent?.trim() === label,
+      );
+      expect(button).toBeTruthy();
+      await act(async () => button?.click());
+    }
+    expect(document.querySelector("textarea")?.value).toContain("一季度各月销售额");
+  } finally {
+    act(() => root.unmount());
+    host.remove();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});
 it.each([false, true])("sends the chosen workbook with the task draft (edited=%s)", async (edited) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
@@ -83,6 +115,7 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
     created_at: "2026-12-31T00:00:00Z",
   };
   vi.spyOn(api, "artifact").mockResolvedValue(file);
+  vi.spyOn(api, "artifacts").mockResolvedValue({items: [file], total: 1, limit: 100, offset: 0});
   const previous = useWorkspace.getState();
   const chat = useChat.getState();
   const ui = useUi.getState();
@@ -128,7 +161,11 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
   try {
     await act(async () =>
       root.render(
-        <MemoryRouter initialEntries={[{pathname: "/office/excel/d1", state: {excelPrompt: "测试草稿"}}]}>
+        <MemoryRouter
+          initialEntries={[
+            {pathname: edited ? "/office/excel/d1" : "/office/excel", state: {excelPrompt: "测试草稿"}},
+          ]}
+        >
           <PreferencesProvider>
             <Routes>
               <Route path="/office/excel/:workbookId?" element={<ExcelStudio />} />
@@ -139,6 +176,18 @@ it.each([false, true])("sends the chosen workbook with the task draft (edited=%s
       ),
     );
     vi.spyOn(api, "createConversation").mockResolvedValue(conversation);
+    if (!edited) {
+      expect(host.querySelector(".ws-home .ws-recent h2")?.textContent).toBe("最近的工作簿");
+      expect(host.querySelector("textarea")).toBeNull();
+      expect(Array.from(host.querySelectorAll("table thead th"), (th) => th.textContent)).toEqual([
+        "文件名",
+        "创建时间",
+        "大小",
+        "操作",
+      ]);
+      expect(host.querySelector("tbody")?.textContent).toContain("Report.XLSX");
+      await click("打开");
+    }
     expect(host.querySelector("textarea")?.value).toBe("测试草稿");
     if (edited) {
       const target = host.querySelector<HTMLInputElement>('input[aria-label="单元格地址"]');

@@ -24,7 +24,7 @@ export function RecentFilesTable({files, icon: Icon, actions, actionWidth = 136}
         scroll={{x: 520 + actionWidth}}
         columns={[
           {
-            title: t("???"),
+            title: t("文件名"),
             dataIndex: "path",
             render: (_, file) => {
               const name = artifactFilename(file.path);
@@ -37,7 +37,7 @@ export function RecentFilesTable({files, icon: Icon, actions, actionWidth = 136}
             },
           },
           {
-            title: t("????"),
+            title: t("创建时间"),
             dataIndex: "created_at",
             width: 210,
             render: (_, file) => (
@@ -45,14 +45,14 @@ export function RecentFilesTable({files, icon: Icon, actions, actionWidth = 136}
             ),
           },
           {
-            title: t("??"),
+            title: t("大小"),
             dataIndex: "size_bytes",
             width: 110,
             align: "right",
             render: (_, file) => fileSize(file.size_bytes),
           },
           {
-            title: t("??"),
+            title: t("操作"),
             key: "actions",
             width: actionWidth,
             align: "right",
