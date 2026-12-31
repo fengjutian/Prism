@@ -1,7 +1,7 @@
 import {it, expect} from "vitest";
 import {unzipSync, zipSync, strFromU8} from "fflate";
 const strToU8 = (value: string) => new Uint8Array(new TextEncoder().encode(value));
-import {blankWord, openDocx, difference} from "./docxEditing";
+import {blankWord, openDocx, difference, paintRange, shiftRanges} from "./docxEditing";
 
 function bytes(file: File): Promise<Uint8Array> {
   return new Promise((resolve, reject) => {
@@ -39,6 +39,32 @@ it("writes native formatting for each new paragraph and keeps the original uncha
   }
   expect(source.rows[0].text).toBe("");
 });
+it("merges overlapping formats, rebases selections and splits native runs across paragraphs", async () => {
+  const doc = openDocx(await bytes(blankWord("test.docx")));
+  const text = "甲😀乙\n丙丁";
+  const first = paintRange([], 1, 6, {bold: true});
+  const both = paintRange(first, 3, 7, {italic: true});
+  expect(shiftRanges(first, text, "前" + text)).toEqual([{start: 2, end: 7, style: {bold: true}}]);
+  expect(paintRange(both, 1, 7)).toEqual([]);
+  const out = doc.save(new Map([[0, {text, format: {}, ranges: both}]]), "out.docx");
+  const xml = strFromU8(unzipSync(await bytes(out))["word/document.xml"]);
+  const runs = Array.from(
+    new DOMParser().parseFromString(xml, "application/xml").getElementsByTagName("w:r"),
+  );
+  expect(
+    runs.map((r) => [
+      r.textContent,
+      !!r.getElementsByTagName("w:b").length,
+      !!r.getElementsByTagName("w:i").length,
+    ]),
+  ).toEqual([
+    ["甲", false, false],
+    ["😀", true, false],
+    ["乙", true, true],
+    ["丙", true, true],
+    ["丁", false, true],
+  ]);
+});
 it("creates, edits and reopens a local blank document", async () => {
   const doc = openDocx(await bytes(blankWord("blank.docx")));
   expect(doc.rows).toEqual([{index: 0, text: "", editable: true}]);
@@ -59,6 +85,26 @@ it("preserves untouched styling, images and table cells and locks complex paragr
   const doc = openDocx(zipSync(files));
   expect(doc.rows.map((r) => r.editable)).toEqual([true, false, false, true]);
   expect(doc.rows[3].cell).toMatchObject({table: 1, row: 1, column: 1});
+  const styled = doc.save(
+    new Map([
+      [0, {text: doc.rows[0].text, format: {}, ranges: paintRange([], 6, 14, {italic: true})}],
+      [3, {text: "Table", format: {}, ranges: paintRange([], 0, 1, {bold: true})}],
+    ]),
+    "styled.docx",
+  );
+  const styledXml = strFromU8(unzipSync(await bytes(styled))[main]);
+  const styledRuns = Array.from(
+    new DOMParser().parseFromString(styledXml, "application/xml").getElementsByTagName("w:r"),
+  );
+  expect(styledRuns.filter((r) => r.getElementsByTagName("w:b").length).map((r) => r.textContent)).toEqual([
+    "First ",
+    "half",
+    "T",
+  ]);
+  expect(styledRuns.filter((r) => r.getElementsByTagName("w:i").length).map((r) => r.textContent)).toEqual([
+    "half",
+    " and",
+  ]);
   const revised = openDocx(
     await bytes(
       doc.save(

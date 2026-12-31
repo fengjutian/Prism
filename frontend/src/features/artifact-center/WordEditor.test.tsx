@@ -76,6 +76,18 @@ it("previews changes, applies to a copy, undoes, redoes and exports", async () =
     const saved = vi.mocked(saveResultBlob).mock.calls[0][0] as File;
     expect(openDocx(new Uint8Array(await read(saved))).rows[0].text).toBe("标题草稿");
     expect(openDocx(new Uint8Array(bytes)).rows[0].text).toBe("");
+    await act(async () => {
+      input.focus();
+      input.setSelectionRange(1, 3);
+      document.dispatchEvent(new Event("selectionchange"));
+    });
+    expect(host.textContent).toContain("切换到整段");
+    await act(async () => bold.click());
+    expect(host.textContent).toContain("局部格式预览");
+    await click("应用到副本");
+    expect(input.style.fontWeight).toBe("");
+    await click("撤销");
+    expect(host.textContent).not.toContain("局部格式预览");
   } finally {
     await act(async () => root.unmount());
     host.remove();

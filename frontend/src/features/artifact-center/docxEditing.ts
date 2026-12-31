@@ -125,71 +125,82 @@ export type WordFormat = {
   italic?: boolean;
   align?: "left" | "center" | "right" | "both";
 };
-export type WordRange={start:number;end:number;style:Omit<WordFormat,"align">};
-export type ParagraphEdit = {text: string; format: WordFormat;ranges?:WordRange[]};
+export type WordRange = {start: number; end: number; style: Omit<WordFormat, "align">};
+export type ParagraphEdit = {text: string; format: WordFormat; ranges?: WordRange[]};
 
 // Offsets use UTF-16, matching textarea selectionStart and selectionEnd.
-export function paintRange(ranges:WordRange[],start:number,end:number,patch?:WordRange["style"]){
-  const result:WordRange[]=[];
-  const boundaries=Array.from(new Set([start,end,...ranges.flatMap(r=>[r.start,r.end])])).sort((a,b)=>a-b);
-  let index=0;
-  for(let i=1;i<boundaries.length;i++){
-    const left=boundaries[i-1],right=boundaries[i];
-    while(index<ranges.length&&ranges[index].end<=left)index++;
-    const prior=ranges[index]?.start<=left?ranges[index].style:{};
-    const style=left>=start&&right<=end?(patch?{...prior,...patch}:{}):{...prior};
-    for(const key of Object.keys(style) as (keyof WordRange["style"])[])if(style[key]===undefined)delete style[key];
-    if(!Object.keys(style).length)continue;
-    const last=result.at(-1);
-    if(last?.end===left&&JSON.stringify(last.style)===JSON.stringify(style))last.end=right;
-    else result.push({start:left,end:right,style});
+export function paintRange(ranges: WordRange[], start: number, end: number, patch?: WordRange["style"]) {
+  const result: WordRange[] = [];
+  const boundaries = Array.from(new Set([start, end, ...ranges.flatMap((r) => [r.start, r.end])])).sort(
+    (a, b) => a - b,
+  );
+  let index = 0;
+  for (let i = 1; i < boundaries.length; i++) {
+    const left = boundaries[i - 1],
+      right = boundaries[i];
+    while (index < ranges.length && ranges[index].end <= left) index++;
+    const prior = ranges[index]?.start <= left ? ranges[index].style : {};
+    const style = left >= start && right <= end ? (patch ? {...prior, ...patch} : {}) : {...prior};
+    for (const key of Object.keys(style) as (keyof WordRange["style"])[])
+      if (style[key] === undefined) delete style[key];
+    if (!Object.keys(style).length) continue;
+    const last = result.at(-1);
+    if (last?.end === left && JSON.stringify(last.style) === JSON.stringify(style)) last.end = right;
+    else result.push({start: left, end: right, style});
   }
   return result;
 }
 
-export function shiftRanges(ranges:WordRange[],before:string,after:string){
-  if(!ranges.length||before===after)return ranges;
-  const {prefix,removed,added}=difference(before,after);
-  const start=prefix.length,end=start+removed.length,delta=added.length-removed.length;
-  const result:WordRange[]=[];
-  for(const r of ranges){
-    if(r.end<=start)result.push(r);
-    else if(r.start>=end)result.push({...r,start:r.start+delta,end:r.end+delta});
-    else if(r.start<=start&&r.end>=end){
-      if(r.end+delta>r.start)result.push({...r,end:r.end+delta});
-    }else if(r.start<start)result.push({...r,end:start});
-    else if(r.end>end)result.push({...r,start:start+added.length,end:r.end+delta});
+export function shiftRanges(ranges: WordRange[], before: string, after: string) {
+  if (!ranges.length || before === after) return ranges;
+  const {prefix, removed, added} = difference(before, after);
+  const start = prefix.length,
+    end = start + removed.length,
+    delta = added.length - removed.length;
+  const result: WordRange[] = [];
+  for (const r of ranges) {
+    if (r.end <= start) result.push(r);
+    else if (r.start >= end) result.push({...r, start: r.start + delta, end: r.end + delta});
+    else if (r.start <= start && r.end >= end) {
+      if (r.end + delta > r.start) result.push({...r, end: r.end + delta});
+    } else if (r.start < start) result.push({...r, end: start});
+    else if (r.end > end) result.push({...r, start: start + added.length, end: r.end + delta});
   }
   return result;
 }
 
-function formatRanges(p:Element,ranges:WordRange[],offset:number){
-  if(!ranges.length)return;
-  let i=0;
-  for(const run of direct(p,"r")){
-    const text=direct(run,"t").map(n=>n.textContent??"").join("");
-    const end=offset+text.length;
-    while(i<ranges.length&&ranges[i].end<=offset)i++;
-    if(!text||!ranges[i]||ranges[i].start>=end){offset=end;continue;}
-    let pos=offset;
-    while(pos<end){
-      const range=ranges[i];
-      const inside=range&&range.start<=pos;
-      const stop=Math.min(end,inside?range.end:range?.start??end);
-      const copy=run.cloneNode(false) as Element;
-      const props=direct(run,"rPr")[0];
-      if(props)copy.append(props.cloneNode(true));
-      const node=p.ownerDocument.createElementNS(W,"w:t");
-      node.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");
-      node.textContent=text.slice(pos-offset,stop-offset);
+function formatRanges(p: Element, ranges: WordRange[], offset: number) {
+  if (!ranges.length) return;
+  let i = 0;
+  for (const run of direct(p, "r")) {
+    const text = direct(run, "t")
+      .map((n) => n.textContent ?? "")
+      .join("");
+    const end = offset + text.length;
+    while (i < ranges.length && ranges[i].end <= offset) i++;
+    if (!text || !ranges[i] || ranges[i].start >= end) {
+      offset = end;
+      continue;
+    }
+    let pos = offset;
+    while (pos < end) {
+      const range = ranges[i];
+      const inside = range && range.start <= pos;
+      const stop = Math.min(end, inside ? range.end : (range?.start ?? end));
+      const copy = run.cloneNode(false) as Element;
+      const props = direct(run, "rPr")[0];
+      if (props) copy.append(props.cloneNode(true));
+      const node = p.ownerDocument.createElementNS(W, "w:t");
+      node.setAttributeNS("http://www.w3.org/XML/1998/namespace", "xml:space", "preserve");
+      node.textContent = text.slice(pos - offset, stop - offset);
       copy.append(node);
-      if(inside)applyRunFormat(copy,range.style);
+      if (inside) applyRunFormat(copy, range.style);
       run.before(copy);
-      pos=stop;
-      if(range?.end===stop)i++;
+      pos = stop;
+      if (range?.end === stop) i++;
     }
     run.remove();
-    offset=end;
+    offset = end;
   }
 }
 
@@ -220,28 +231,28 @@ function applyFormat(p: Element, style: WordFormat) {
     p.append(run);
     runs.push(run);
   }
-  for(const run of runs)applyRunFormat(run,style);
+  for (const run of runs) applyRunFormat(run, style);
 }
-function applyRunFormat(run:Element,style:WordFormat){
-    const props = property(run, "rPr", ["rPr", "t"]);
-    if (style.family) {
-      const fonts = property(props, "rFonts", runOrder);
-      for (const attr of ["asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"])
-        fonts.removeAttributeNS(W, attr);
-      for (const name of ["ascii", "hAnsi", "eastAsia", "cs"])
-        fonts.setAttributeNS(W, "w:" + name, style.family);
-    }
-    for (const [name, val] of [
-      ["b", style.bold],
-      ["i", style.italic],
-    ] as const) {
-      if (val !== undefined)
-        for (const tag of [name, name + "Cs"])
-          property(props, tag, runOrder).setAttributeNS(W, "w:val", val ? "1" : "0");
-    }
-    if (style.size)
-      for (const tag of ["sz", "szCs"])
-        property(props, tag, runOrder).setAttributeNS(W, "w:val", String(Math.round(style.size * 2)));
+function applyRunFormat(run: Element, style: WordFormat) {
+  const props = property(run, "rPr", ["rPr", "t"]);
+  if (style.family) {
+    const fonts = property(props, "rFonts", runOrder);
+    for (const attr of ["asciiTheme", "hAnsiTheme", "eastAsiaTheme", "cstheme"])
+      fonts.removeAttributeNS(W, attr);
+    for (const name of ["ascii", "hAnsi", "eastAsia", "cs"])
+      fonts.setAttributeNS(W, "w:" + name, style.family);
+  }
+  for (const [name, val] of [
+    ["b", style.bold],
+    ["i", style.italic],
+  ] as const) {
+    if (val !== undefined)
+      for (const tag of [name, name + "Cs"])
+        property(props, tag, runOrder).setAttributeNS(W, "w:val", val ? "1" : "0");
+  }
+  if (style.size)
+    for (const tag of ["sz", "szCs"])
+      property(props, tag, runOrder).setAttributeNS(W, "w:val", String(Math.round(style.size * 2)));
 }
 
 export function openDocx(bytes: Uint8Array) {
@@ -308,16 +319,27 @@ export function openDocx(bytes: Uint8Array) {
         const value = typeof edit === "string" ? edit : edit.text;
         const style = typeof edit === "string" ? {} : edit.format;
         if (!rows[index]?.editable || /[\r\t]/.test(value) || value.length > 50000) throw new Error();
-        const ranges=typeof edit==="string"?[]:edit.ranges??[];
-        if(ranges.length>1000||ranges.some((r,i)=>!Number.isInteger(r.start)||!Number.isInteger(r.end)||r.start<(ranges[i-1]?.end??0)||r.end<=r.start||r.end>value.length))throw new Error();
-        if (value === rows[index].text && !Object.keys(style).length&&!ranges.length) continue;
+        const ranges = typeof edit === "string" ? [] : (edit.ranges ?? []);
+        if (
+          ranges.length > 1000 ||
+          ranges.some(
+            (r, i) =>
+              !Number.isInteger(r.start) ||
+              !Number.isInteger(r.end) ||
+              r.start < (ranges[i - 1]?.end ?? 0) ||
+              r.end <= r.start ||
+              r.end > value.length,
+          )
+        )
+          throw new Error();
+        if (value === rows[index].text && !Object.keys(style).length && !ranges.length) continue;
         const [first, ...extra] = value.split("\n");
         if (extra.length > 1000) throw new Error();
         const {p} = paras[index];
         if (first !== rows[index].text) change(p, rows[index].text, first);
         applyFormat(p, style);
-        formatRanges(p,ranges,0);
-        let offset=first.length+1;
+        formatRanges(p, ranges, 0);
+        let offset = first.length + 1;
         let last = p;
         for (const line of extra) {
           const next = copy.createElementNS(W, "w:p");
@@ -334,8 +356,8 @@ export function openDocx(bytes: Uint8Array) {
           }
           change(next, "", line);
           applyFormat(next, style);
-          formatRanges(next,ranges,offset);
-          offset+=line.length+1;
+          formatRanges(next, ranges, offset);
+          offset += line.length + 1;
           last.after(next);
           last = next;
         }
