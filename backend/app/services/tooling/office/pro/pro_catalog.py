@@ -285,6 +285,11 @@ FIELDS = {
 
 
 def constrain(name, props):
+    if name in {"word.review_context", "word.edit_paragraph"}:
+        props["index"] = _int(1, 1000000)
+    if name == "word.edit_paragraph":
+        props["old"] = _str(4000)
+        props["new"] = _str(8000, 0)
     if name == "file.snapshot":
         props["files"] = {**props["files"], "maxItems": 199}
     if name == "file.sequence":

@@ -15,7 +15,7 @@ from pptx.util import Mm as SlideMm
 from prism_tools.engines.advanced import advanced_office
 from prism_tools.engines.deck import slide_design
 from prism_tools.engines.local import local_office, local_zip
-from prism_tools.engines.pro import word_front, word_quality, word_reports
+from prism_tools.engines.pro import word_front, word_quality, word_reports, word_studio
 
 
 def _field(p, code):
@@ -31,8 +31,18 @@ def word(op, a, data):
     if op in {"render", "preview", "layout_check", "export_pdf"}:
         return word_quality.publish(op, a, data[0])
     doc = Document(local_office._source(data[0]))
-    if op == "apply_theme":
+    if op == "review_context":
+        return word_studio.context(doc, a["index"])
+    if op == "edit_paragraph":
+        word_studio.edit(doc, a)
+        return local_office._save(doc, "docx")
+    if op in word_studio.CHARTS:
+        word_studio.add_chart(doc, op, a)
+        return local_office._save(doc, "docx")
+    if op in {"apply_theme", "design"}:
         word_quality.apply_theme(doc, a)
+        if op == "design":
+            word_studio.design(doc, doc.styles["Heading 1"].font.color.rgb)
         return local_office._save(doc, "docx")
     if op == "track_changes":
         word_quality.revise(doc, a["old"], a["new"])

@@ -1,4 +1,26 @@
 TOOLS = {
+    "word.review_context": (
+        "读取从 index 开始的最多 20 个正文段落，返回改稿序号、样式和图形标记",
+        "path index",
+        True,
+    ),
+    "word.edit_paragraph": (
+        "按正文段落序号唯一匹配 old 并替换为 new，保留段落和未改文字格式",
+        "path index old new",
+        False,
+    ),
+    "word.design": (
+        "按主题统一标题、正文、题注、表格和引用样式，另存设计稿",
+        "path theme family points margin",
+        False,
+    ),
+    "word.add_chart": (
+        "插入原生可编辑柱状图，类别和数值一一对应，标题注明单位",
+        "path title labels amounts",
+        False,
+    ),
+    "word.line_chart": ("插入原生可编辑折线图，按时间顺序提供类别和数值", "path title labels amounts", False),
+    "word.pie_chart": ("插入原生可编辑饼图，仅用于非负且同一总体的数据", "path title labels amounts", False),
     "file.snapshot": ("ZIP快照含校验清单", "files", False),
     "file.restore": ("从快照校验并恢复为ZIP副本", "path", False),
     "file.incremental": ("对比快照生成增量备份包", "files baseline", False),

@@ -14,7 +14,10 @@ from zipfile import ZipFile
 
 from docx import Document
 from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.oxml import parse_xml
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
+from lxml import etree
 from openpyxl import load_workbook
 from openpyxl.chart import BarChart, LineChart, Reference
 from openpyxl.styles import Font, PatternFill
@@ -275,7 +278,43 @@ def ppt(op, a, inputs):
     return local_office._save(deck, "pptx")
 
 
+def _chart_preview(body):
+    # Remove chart workbooks from the render-only copy. The standard safety
+    # scan below still checks every part that reaches the converter.
+    with ZipFile(local_office._source(body)) as src:
+        books = {k for k in src.namelist() if re.fullmatch(r"word/embeddings/PrismData[0-9]+\.xlsx", k)}
+        if not books:
+            return body
+        result = io.BytesIO()
+        removed = set()
+        with ZipFile(result, "w") as out:
+            for key in src.namelist():
+                if key in books:
+                    continue
+                blob = src.read(key)
+                if re.fullmatch(r"word/charts/_rels/prism[0-9]+\.xml\.rels", key):
+                    rels = parse_xml(blob)
+                    if len(rels) != 1 or rels[0].get("TargetMode", "Internal") != "Internal":
+                        raise ValueError
+                    target = rels[0].get("Target", "")
+                    if not re.fullmatch(r"\.\./embeddings/PrismData[0-9]+\.xlsx", target):
+                        raise ValueError
+                    removed.add("word/" + target[3:])
+                    continue
+                if re.fullmatch(r"word/charts/prism[0-9]+\.xml", key):
+                    chart = parse_xml(blob)
+                    for link in chart.findall(qn("c:externalData")):
+                        chart.remove(link)
+                    blob = etree.tostring(chart, encoding="UTF-8")
+                out.writestr(key, blob)
+        if removed != books:
+            raise ValueError
+        return result.getvalue()
+
+
 def _office_pdf(ext, body):
+    if ext == ".docx":
+        body = _chart_preview(body)
     has_contents = False
     with ZipFile(local_office._source(body)) as archive:
         for key in archive.namelist():

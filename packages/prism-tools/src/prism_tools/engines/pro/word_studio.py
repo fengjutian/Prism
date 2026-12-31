@@ -1,0 +1,191 @@
+"""Word authoring operations on an already-authorized document."""
+
+import math
+from io import BytesIO
+
+from docx.enum.text import WD_ALIGN_PARAGRAPH
+from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.opc.part import Part
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.ns import qn
+from docx.shared import Mm, Pt, RGBColor
+from lxml import etree
+from openpyxl import Workbook
+from pptx.chart.data import CategoryChartData
+from pptx.enum.chart import XL_CHART_TYPE
+
+CHARTS = {
+    "add_chart": XL_CHART_TYPE.COLUMN_CLUSTERED,
+    "line_chart": XL_CHART_TYPE.LINE,
+    "pie_chart": XL_CHART_TYPE.PIE,
+}
+_C = "http://schemas.openxmlformats.org/drawingml/2006/chart"
+_CHART = "application/vnd.openxmlformats-officedocument.drawingml.chart+xml"
+_BOOK = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+def _editable(p):
+    return not p._p.xpath("./*[not(self::w:r or self::w:pPr)] | ./w:r/*[not(self::w:t or self::w:rPr)]")
+
+
+def context(doc, index):
+    paragraphs = doc.paragraphs
+    if not 1 <= index <= max(1, len(paragraphs)):
+        raise ValueError
+    items = [
+        {
+            "index": i,
+            "text": p.text[:1600],
+            "truncated": len(p.text) > 1600,
+            "style": p.style.name if p.style else "",
+            "editable": _editable(p),
+            "has_drawing": bool(p._p.xpath(".//w:drawing")),
+        }
+        for i, p in enumerate(paragraphs[index - 1 : index + 19], index)
+    ]
+    return {
+        "paragraphs": items,
+        "total": len(paragraphs),
+        "next_index": index + 20 if index + 19 < len(paragraphs) else None,
+    }
+
+
+def edit(doc, args):
+    index, old, new = args["index"], args["old"], args["new"]
+    ps = doc.paragraphs
+    if not old or not 1 <= index <= len(ps) or "\n" in new or "\r" in new:
+        raise ValueError
+    p = ps[index - 1]
+    start = p.text.find(old)
+    if not _editable(p) or start < 0 or p.text.find(old, start + 1) >= 0:
+        raise ValueError
+    stop = start + len(old)
+    pos = 0
+    for run in p.runs:
+        text = run.text
+        end = pos + len(text)
+        if pos < stop and end > start:
+            run.text = text[: max(0, start - pos)] + (new if pos <= start else "") + text[max(0, stop - pos) :]
+        pos = end
+
+
+def design(doc, accent):
+    for name in ("Title", "Caption", "Quote"):
+        if name not in doc.styles:
+            continue
+        s = doc.styles[name]
+        s.font.color.rgb = accent
+        if name == "Title":
+            s.font.bold = True
+            s.font.size = Pt(24)
+        elif name == "Quote":
+            s.paragraph_format.left_indent = Mm(6)
+            s.paragraph_format.space_before = Pt(8)
+        else:
+            s.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            s.font.size = Pt(10)
+    for table in doc.tables:
+        for i, row in enumerate(table.rows):
+            # Do not infer that the first row of a raw data table is a header.
+            header = bool(row._tr.xpath("./w:trPr/w:tblHeader"))
+            for cell in row.cells:
+                props = cell._tc.get_or_add_tcPr()
+                for old in props.findall(qn("w:shd")):
+                    props.remove(old)
+                shade = OxmlElement("w:shd")
+                shade.set(qn("w:fill"), str(accent) if header else ("F1F5F9" if i % 2 else "FFFFFF"))
+                props.append(shade)
+                for p in cell.paragraphs:
+                    p.paragraph_format.space_before = p.paragraph_format.space_after = Pt(4)
+                    for run in p.runs:
+                        if header:
+                            run.bold = True
+                            run.font.color.rgb = RGBColor.from_string("FFFFFF")
+
+
+def _workbook(title, labels, values):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sheet1"
+    for i, label in enumerate([title, *labels], 1):
+        cell = ws.cell(i, 2 if i == 1 else 1, label)
+        cell.data_type = "s"
+        if i > 1:
+            ws.cell(i, 2, values[i - 2])
+    buf = BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+def add_chart(doc, op, args):
+    title, labels, values = args["title"], args["labels"], args["amounts"]
+    if not 1 <= len(labels) == len(values) <= 100 or not all(math.isfinite(v) and abs(v) <= 1e12 for v in values):
+        raise ValueError
+    if op == "pie_chart" and (min(values) < 0 or not any(values)):
+        raise ValueError
+    data = CategoryChartData()
+    data.categories = labels
+    data.add_series(title, values)
+    chart = parse_xml(data.xml_bytes(CHARTS[op]))
+    chart.find(f".//{{{_C}}}autoTitleDeleted").set("val", "1")
+    if op == "pie_chart":
+        pie = chart.find(f".//{{{_C}}}pieChart")
+        details = OxmlElement("c:dLbls")
+        for name in ("showCatName", "showPercent"):
+            item = OxmlElement("c:" + name)
+            item.set("val", "1")
+            details.append(item)
+        pie.find(qn("c:ser")).addnext(details)
+    for node in chart.iter(qn("a:defRPr")):
+        node.set("sz", "1050")
+    pkg = doc.part.package
+    book = Part(
+        pkg.next_partname("/word/embeddings/PrismData%d.xlsx"), _BOOK, _workbook(title, labels, values), pkg
+    )
+    part = Part(pkg.next_partname("/word/charts/prism%d.xml"), _CHART, None, pkg)
+    link = OxmlElement("c:externalData")
+    link.set(qn("r:id"), part.relate_to(book, RT.PACKAGE))
+    update = OxmlElement("c:autoUpdate")
+    update.set("val", "0")
+    link.append(update)
+    chart.append(link)
+    part._blob = etree.tostring(chart, encoding="UTF-8", xml_declaration=True)
+    rel = doc.part.relate_to(part, RT.CHART)
+    p = next((p for p in doc.paragraphs if p.text.strip() == "{{chart}}" and _editable(p)), None)
+    if p is None:
+        p = doc.add_paragraph()
+    p.clear()
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.paragraph_format.line_spacing = 1.0
+    p.paragraph_format.keep_with_next = True
+    width = min(
+        [Mm(155)]
+        + [s.page_width - (s.left_margin or 0) - (s.right_margin or 0) for s in doc.sections if s.page_width]
+    )
+    if width <= 0:
+        raise ValueError
+    drawing = OxmlElement("w:drawing")
+    inline = OxmlElement("wp:inline")
+    drawing.append(inline)
+    extent = OxmlElement("wp:extent")
+    extent.set("cx", str(width))
+    extent.set("cy", str(round(width * 0.57)))
+    inline.append(extent)
+    props = OxmlElement("wp:docPr")
+    props.set("id", str(doc.part.next_id))
+    props.set("name", title)
+    props.set("descr", title)
+    inline.append(props)
+    graphic = OxmlElement("a:graphic")
+    graphic_data = OxmlElement("a:graphicData")
+    graphic_data.set("uri", _C)
+    ref = OxmlElement("c:chart")
+    ref.set(qn("r:id"), rel)
+    graphic_data.append(ref)
+    graphic.append(graphic_data)
+    inline.append(graphic)
+    p.add_run()._r.append(drawing)
+    caption = doc.add_paragraph(title, style="Caption" if "Caption" in doc.styles else None)
+    caption.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    caption.paragraph_format.keep_with_next = False
+    p._p.addnext(caption._p)
