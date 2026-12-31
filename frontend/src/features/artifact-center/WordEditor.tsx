@@ -88,7 +88,7 @@ export function WordEditor({
       const opened = openDocx(new Uint8Array(data));
       setDoc(opened);
       setOriginalDoc(opened);
-      const first = opened.rows.find((r) => r.editable);
+      const first = opened.displayRows.find((r) => r.editable);
       if (first) {
         setActive(first.index);
         setDraft(first.text);
@@ -155,7 +155,7 @@ export function WordEditor({
   if (failed)
     return <p role="alert">{t("此文档无法安全编辑。请使用未加密、未保护且解压后不超过 32 MB 的 DOCX。")}</p>;
   if (!doc) return <p>{t("加载中…")}</p>;
-  const rows = doc.rows.filter(
+  const rows = doc.displayRows.filter(
     (r) =>
       (filter === "all" ||
         (filter === "body" && !r.cell) ||
@@ -165,19 +165,30 @@ export function WordEditor({
   );
   const pages: (typeof rows)[] = [[]];
   let lines = 0;
+  let newPage = false;
   if (paper)
     for (const r of rows) {
+      const size = edits.get(r.index)?.format.size ?? doc.styles[r.index].size ?? 12;
+      const columns = Math.max(1, Math.floor((32 * 12) / size));
       const height = (edits.get(r.index)?.text ?? r.text)
         .split("\n")
-        .reduce((n, s) => n + Math.max(1, Math.ceil(s.length / 32)), 1);
-      if (lines && lines + height > 36) {
+        .reduce((n, s) => n + (Math.max(1, Math.ceil(s.length / columns)) * size) / 12, 1);
+      if (lines && (newPage || doc.startsPage.has(r.index) || lines + height > 36)) {
         pages.push([]);
         lines = 0;
       }
       pages[pages.length - 1].push(r);
       lines += height;
+      newPage = doc.endsPage.has(r.index);
     }
   const current = Math.min(page, pages.length - 1);
+  function turnPage(to: number) {
+    const first = pages[to]?.find((r) => r.editable);
+    setPage(to);
+    setActive(first?.index ?? -1);
+    setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
+    resetFormatting();
+  }
   const label = (r: (typeof rows)[number]) =>
     r.cell
       ? t("表 {0} · 第 {1} 行第 {2} 列 · 段 {3}", r.cell.table, r.cell.row, r.cell.column, r.cell.part)
@@ -227,10 +238,11 @@ export function WordEditor({
       onChange(next.size || bytes ? target.save(next, filename) : undefined);
       setHistory(stack);
       setPosition(index);
-      const selected = target === doc ? active : target.rows.findIndex((r) => r.editable);
+      const selected = target === doc ? active : (target.displayRows.find((r) => r.editable)?.index ?? -1);
       if (target !== doc) {
         setDoc(target);
         setActive(selected);
+        setPage(0);
         setFilter("all");
         setLimit(50);
         setQuery("");
@@ -355,9 +367,10 @@ export function WordEditor({
             type={filter === key ? "primary" : "default"}
             onClick={() => {
               setFilter(key);
+              setPage(0);
               setLimit(50);
               setQuery("");
-              const first = doc.rows.find(
+              const first = doc.displayRows.find(
                 (r) =>
                   r.editable &&
                   (key === "all" ||
@@ -387,11 +400,14 @@ export function WordEditor({
         </Button>
         {paper && (
           <>
-            <Button disabled={!current || dirty} onClick={() => setPage(current - 1)}>
+            <Button disabled={!current || dirty || busy} onClick={() => turnPage(current - 1)}>
               {t("上一页")}
             </Button>
             <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
-            <Button disabled={current >= pages.length - 1 || dirty} onClick={() => setPage(current + 1)}>
+            <Button
+              disabled={current >= pages.length - 1 || dirty || busy}
+              onClick={() => turnPage(current + 1)}
+            >
               {t("下一页")}
             </Button>
           </>
@@ -436,7 +452,7 @@ export function WordEditor({
                       : undefined
                   }
                 >
-                  {!paper && (
+                  {(!paper || r.cell) && (
                     <>
                       <small>
                         {label(r)} {!r.editable && t("含复杂格式，已锁定")}

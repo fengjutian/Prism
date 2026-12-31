@@ -206,6 +206,7 @@ def _no_regression(before, after):
     current = Counter(issue for row in after["findings"] for issue in row["issues"])
     return (
         after["flagged_pages"] <= before["flagged_pages"]
+        and word_review.layout_points(after) >= word_review.layout_points(before)
         and after.get("page_count", 0)
         <= before.get("page_count", 0) + (before["flagged_pages"] - after["flagged_pages"])
         and current <= prior

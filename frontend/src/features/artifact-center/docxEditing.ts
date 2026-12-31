@@ -293,29 +293,86 @@ export function openDocx(bytes: Uint8Array) {
     throw new Error();
   const xml = parse(files[MAIN]);
   const blocks = paragraphs(xml);
-  const styles = blocks.map(({p}): WordFormat => {
+  // Keep editing indices stable while traversing paragraphs in document order for display.
+  const indices = new Map(blocks.map(({p}, index) => [p, index]));
+  const order = Array.from(xml.getElementsByTagNameNS(W, "p")).flatMap((p) => {
+    const index = indices.get(p);
+    return index === undefined ? [] : [index];
+  });
+  const styleSheet = files["word/styles.xml"] ? parse(files["word/styles.xml"]) : undefined;
+  const definitions = new Map<string, Element>();
+  let defaultStyle = "";
+  for (const style of Array.from(styleSheet?.getElementsByTagNameNS(W, "style") ?? [])) {
+    const id = style.getAttributeNS(W, "styleId");
+    if (!id) continue;
+    definitions.set(id, style);
+    if (
+      style.getAttributeNS(W, "type") === "paragraph" &&
+      ["1", "true", "on"].includes(style.getAttributeNS(W, "default") ?? "")
+    )
+      defaultStyle = id;
+  }
+  const startsPage = new Set<number>();
+  const endsPage = new Set<number>();
+  const chain = (id: string) => {
+    const result: Element[] = [];
+    const seen = new Set<string>();
+    while (id && !seen.has(id) && result.length < 32) {
+      const node = definitions.get(id);
+      if (!node) break;
+      result.push(node);
+      seen.add(id);
+      id = direct(node, "basedOn")[0]?.getAttributeNS(W, "val") ?? "";
+    }
+    return result;
+  };
+  const styles = blocks.map(({p, cell}, index): WordFormat => {
     const pp = direct(p, "pPr")[0];
     const run = direct(p, "r")[0];
     const props = run && direct(run, "rPr")[0];
     const val = (el?: Element) => el?.getAttributeNS(W, "val");
+    const inherited = chain((pp && val(direct(pp, "pStyle")[0])) || defaultStyle);
+    const paraProps = [pp, ...inherited.map((n) => direct(n, "pPr")[0])];
+    const chars = chain((props && val(direct(props, "rStyle")[0])) || "");
+    const runProps = [props, ...chars.concat(inherited).map((n) => direct(n, "rPr")[0])];
+    const property = (sources: (Element | undefined)[], tag: string) => {
+      for (const node of sources) {
+        const found = node && direct(node, tag)[0];
+        if (found) return found;
+      }
+    };
+    const enabled = (node?: Element) => !!node && !["0", "false", "off"].includes(val(node) ?? "");
+    if (!cell) {
+      if (enabled(property(paraProps, "pageBreakBefore"))) startsPage.add(index);
+      const section = pp && direct(pp, "sectPr")[0];
+      if (section && !["continuous", "nextColumn"].includes(val(direct(section, "type")[0]) ?? ""))
+        endsPage.add(index);
+      let hasText = false;
+      for (const child of Array.from(p.getElementsByTagNameNS(W, "*"))) {
+        if (child.localName === "t" && child.textContent) hasText = true;
+        if (child.localName === "br" && child.getAttributeNS(W, "type") === "page") {
+          (hasText ? endsPage : startsPage).add(index);
+        }
+      }
+    }
     const style: WordFormat = {};
-    if (pp) {
-      const align = val(direct(pp, "jc")[0]);
+    {
+      const align = val(property(paraProps, "jc"));
       if (align === "center" || align === "right" || align === "both" || align === "left")
         style.align = align;
     }
-    if (props) {
-      const fonts = direct(props, "rFonts")[0];
+    {
+      const fonts = property(runProps, "rFonts");
       const family = fonts?.getAttributeNS(W, "eastAsia") || fonts?.getAttributeNS(W, "ascii");
       if (family) style.family = family;
-      const size = Number(val(direct(props, "sz")[0])) / 2;
+      const size = Number(val(property(runProps, "sz"))) / 2;
       if (size >= 5 && size <= 96) style.size = size;
       for (const [tag, key] of [
         ["b", "bold"],
         ["i", "italic"],
       ] as const) {
-        const node = direct(props, tag)[0];
-        if (node) style[key] = !["0", "false", "off"].includes(val(node) ?? "");
+        const node = property(runProps, tag);
+        if (node) style[key] = enabled(node);
       }
     }
     return style;
@@ -399,6 +456,9 @@ export function openDocx(bytes: Uint8Array) {
     rows,
     pack,
     objects: inspectObjects(xml, files),
+    displayRows: order.map((index) => rows[index]),
+    startsPage,
+    endsPage,
     styles,
     save(edits: ReadonlyMap<number, string | ParagraphEdit>, name: string) {
       return new File([new Uint8Array(pack(edits))], name, {type: TYPE});

@@ -65,6 +65,11 @@ def illustrations(doc):
     return result
 
 
+def layout_points(scan):
+    pages = max(1, scan.get("page_count", 1))
+    return max(0, 35 - max(5 * scan["flagged_pages"], round(35 * scan["flagged_pages"] / pages)))
+
+
 def quality_score(review, scan):
     """Observable editorial and rendered signals only. Never certify factual accuracy."""
     issues = review["issue_counts"]
@@ -81,12 +86,11 @@ def quality_score(review, scan):
     )
     editing = max(0, 20 - 5 * issues.get("repeated_paragraph", 0) - 4 * issues.get("possible_markdown_residue", 0))
     sourcing = max(0, 10 - 5 * issues.get("check_numeric_source", 0))
-    pages = max(1, scan.get("page_count", 1))
-    layout = max(0, 35 - max(5 * scan["flagged_pages"], round(35 * scan["flagged_pages"] / pages)))
+    layout = layout_points(scan)
     parts = {"completeness": completeness, "editing": editing, "source_signals": sourcing, "layout": layout}
     return {
         "score": sum(parts.values()) if review["has_content"] else 0,
-        "components": parts,
+        "components": parts if review["has_content"] else dict.fromkeys(parts, 0),
         "needs_review": bool(issues or scan["flagged_pages"] or not review["has_content"] or scan["truncated"]),
     }
 

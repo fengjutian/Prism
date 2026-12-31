@@ -83,7 +83,7 @@ export function WordHistory({
     try {
       const text = (bytes: Uint8Array) =>
         openDocx(bytes)
-          .rows.map((r) => r.text)
+          .displayRows.map((r) => r.text)
           .join("\n");
       setDiff(difference(text(pack()), text(v.bytes)));
       setOther(v);

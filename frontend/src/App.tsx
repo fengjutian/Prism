@@ -242,6 +242,7 @@ function AppRoutes() {
             <Route path="skills" element={<SkillsPage />} />
             <Route path="memory" element={<MemoryPage />} />
             <Route path="artifacts" element={<ArtifactsPage />} />
+            <Route path="plugins" element={<ToolsPage pluginsOnly />} />
             <Route path="office" element={<Navigate to="/office/word" replace />} />
             <Route path="office/word/:documentId?" element={<WordStudio />} />
             <Route path="git" element={<GitPage />} />

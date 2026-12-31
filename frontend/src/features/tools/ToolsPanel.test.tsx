@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   auditActions: vi.fn(async () => [] as string[]),
   networkEgressEvents: vi.fn(async () => ({items: [], total: 0})),
   subscribeNetworkEvents: vi.fn(() => () => undefined),
+  pluginApps: vi.fn(async () => [{plugin: "demo", id: "dashboard", name: "Demo", labels: {zh: "示例面板"}}]),
   plugins: vi.fn(async () => [
     {
       name: "weather_card",
@@ -974,4 +975,28 @@ describe("已注册工具的介绍与分页", () => {
     expect(mocks.tools).toHaveBeenLastCalledWith(10, 10, "");
     expect(document.body.textContent).toContain("tool.10");
   });
+});
+
+it("工作区插件入口展示目录、应用和市场，跳过其他工具请求", async () => {
+  const container = document.createElement("div");
+  document.body.appendChild(container);
+  const root = createRoot(container);
+  roots.push(root);
+  const open = vi.fn();
+  await act(async () => {
+    root.render(
+      <PreferencesProvider>
+        <ToolsPanel agents={AGENTS} me={ME} onError={vi.fn()} onOpenApp={open} />
+      </PreferencesProvider>,
+    );
+  });
+  expect(container.textContent).toContain("weather_card");
+  expect(container.querySelector("#tab-registered")).toBeNull();
+  expect(mocks.tools).not.toHaveBeenCalled();
+  expect(mocks.mcpServers).not.toHaveBeenCalled();
+  expect(mocks.pluginApps).toHaveBeenCalledTimes(1);
+  clickByText("打开");
+  expect(open).toHaveBeenCalledWith(expect.objectContaining({plugin: "demo", id: "dashboard"}));
+  await openTab("market");
+  expect(container.textContent).toContain("刷新");
 });

@@ -86,9 +86,6 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       ? pluginApps.find((app) => app.plugin === pathParts[1] && app.id === pathParts[2])
       : undefined;
   const pluginAppLabel = (app: PluginApp) => app.labels[language] ?? app.labels.en ?? app.name;
-  const currentPluginAppKey = currentPluginApp
-    ? `plugin-app:${currentPluginApp.plugin}:${currentPluginApp.id}`
-    : "";
   const agentStripRef = useRef<HTMLElement>(null);
   const [stripWidth, measureStrip] = useState(0);
   useEffect(() => {
@@ -130,7 +127,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     return () => strip.removeEventListener("wheel", scrollWithWheel);
   }, [compact, view]);
   useEffect(() => {
-    if (!me) return;
+    if (!me || view !== "plugin-app") return;
     let alive = true;
     void api
       .pluginApps()
@@ -143,7 +140,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     return () => {
       alive = false;
     };
-  }, [me]);
+  }, [me, view]);
 
   const title =
     view === "chat"
@@ -156,7 +153,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   // 个人资料不在侧边导航里（入口在账号菜单），但它确实属于「账号」这一类。
   const currentGroup =
     view === "plugin-app"
-      ? "插件应用"
+      ? "工作区"
       : (navigation.find((group) => group.items.some((item) => item.id === view))?.label ??
         (view === "profile" ? "账号" : undefined));
 
@@ -166,11 +163,6 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     setExpandedGroups((groups) => (groups.includes(currentGroup) ? groups : [...groups, currentGroup]));
   }, [currentGroup]);
   const hiddenNavItemSet = new Set(hiddenNavItems);
-  const pluginAppItems = pluginApps.map((app) => ({
-    key: `plugin-app:${app.plugin}:${app.id}`,
-    icon: <Blocks size={16} aria-hidden="true" />,
-    label: pluginAppLabel(app),
-  }));
   const menuItems: MenuItem[] = [
     ...navigation
       .map((group) => ({
@@ -202,9 +194,8 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
           ),
       }))
       .filter((group) => group.children.length > 0),
-    ...(pluginAppItems.length ? [{key: "插件应用", label: t("插件应用"), children: pluginAppItems}] : []),
   ];
-  const selectedKeys = view === "plugin-app" && currentPluginAppKey ? [currentPluginAppKey] : [view];
+  const selectedKeys = [view === "plugin-app" ? "plugins" : view];
 
   const closeMobile = () => setDrawerOpen(false);
   // 评测 Agent 不再单独折叠，和普通 Agent 一起出现在右侧「所有智能体」抽屉里。
@@ -469,12 +460,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                 setOfficeOpen((open) => !open);
                 return;
               }
-              if (String(key).startsWith("plugin-app:")) {
-                const [, plugin, appId] = String(key).split(":");
-                navigate(`/plugin-app/${plugin}/${appId}`);
-              } else {
-                navigate(viewPath(String(key)));
-              }
+              navigate(viewPath(String(key)));
               closeMobile();
             }}
           />

@@ -11,6 +11,26 @@ function bytes(file: File): Promise<Uint8Array> {
     reader.readAsArrayBuffer(file);
   });
 }
+it("renders interleaved tables, inherited styles and explicit page breaks without renumbering edits", async () => {
+  const files = unzipSync(await bytes(blankWord("paper.docx")));
+  const main = "word/document.xml";
+  files[main] = strToU8(
+    strFromU8(files[main]).replace(
+      "<w:r><w:t/></w:r>",
+      '<w:r><w:t>Before</w:t><w:br w:type="page"/></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>Cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:pPr><w:pStyle w:val="Chapter"/></w:pPr><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>After</w:t></w:r>',
+    ),
+  );
+  files["word/styles.xml"] = strToU8(
+    '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:styleId="Base"><w:rPr><w:sz w:val="36"/><w:b/></w:rPr></w:style><w:style w:styleId="Chapter"><w:basedOn w:val="Base"/><w:pPr><w:pageBreakBefore/><w:jc w:val="center"/></w:pPr></w:style></w:styles>',
+  );
+  const doc = openDocx(zipSync(files));
+  expect(doc.displayRows.map((r) => r.index)).toEqual([0, 2, 1]);
+  expect(doc.styles[1]).toMatchObject({size: 18, bold: false, align: "center"});
+  expect(doc.startsPage.has(1)).toBe(true);
+  expect(doc.endsPage.has(0)).toBe(true);
+  const changed = openDocx(doc.pack(new Map([[2, "Updated"]])));
+  expect(changed.displayRows.map((r) => r.text)).toEqual(["Before", "Updated", "After"]);
+});
 it("writes native formatting for each new paragraph and keeps the original unchanged", async () => {
   const source = openDocx(await bytes(blankWord("blank.docx")));
   const copy = source.save(

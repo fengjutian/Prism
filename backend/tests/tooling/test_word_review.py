@@ -12,7 +12,8 @@ from prism_tools.engines.pro import word_quality, word_reports, word_review
 def test_chart_recommendations_and_delivery_scores():
     doc = Document()
     clean = {"page_count": 1, "flagged_pages": 0, "findings": [], "truncated": False}
-    assert word_review.quality_score(word_review.review_document(doc), clean)["score"] == 0
+    empty = word_review.quality_score(word_review.review_document(doc), clean)
+    assert empty["score"] == sum(empty["components"].values()) == 0
     doc.add_heading("Workflow", 1)
     table = doc.add_table(rows=3, cols=2)
     for row, values in zip(table.rows, [("Period", "Rate"), ("Q1", "15%"), ("Q2", "17%")], strict=True):
@@ -29,6 +30,9 @@ def test_chart_recommendations_and_delivery_scores():
         > word_review.quality_score(review, dict(clean, flagged_pages=1))["score"]
     )
     assert not word_reports._no_regression(clean, dict(clean, page_count=2))
+    flagged = dict(clean, page_count=5, flagged_pages=1, findings=[{"page": 1, "issues": ["near_page_edge"]}])
+    assert not word_reports._no_regression(flagged, dict(flagged, page_count=2))
+    assert word_reports._no_regression(flagged, clean)
 
 
 def test_document_review():
