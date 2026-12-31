@@ -1,6 +1,6 @@
 import {useEffect, useRef, useState} from "react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../../preferences/Preferences";
 
 export function WordPageCanvas({
   pdf,

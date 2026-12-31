@@ -1,7 +1,7 @@
 import {Button} from "@prism/ui";
 import {PanelsTopLeft} from "lucide-react";
 import {useNavigate} from "react-router-dom";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 
 export function WordStudioButton({
   id,

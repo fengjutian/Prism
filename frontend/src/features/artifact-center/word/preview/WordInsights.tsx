@@ -1,10 +1,10 @@
 import {useEffect, useState} from "react";
 import {ChevronDown, ChevronUp} from "lucide-react";
 import {Button} from "@prism/ui";
-import {api, fetchArtifactBlob} from "../../api";
-import type {Message} from "../../types";
-import {usePreferences} from "../../preferences/Preferences";
-import {openDocx} from "./docxEditing";
+import {api, fetchArtifactBlob} from "../../../../api";
+import type {Message} from "../../../../types";
+import {usePreferences} from "../../../../preferences/Preferences";
+import {openDocx} from "../document/docxEditing";
 
 export function inspectWordSource(bytes: Uint8Array) {
   const doc = openDocx(bytes);

@@ -1,7 +1,7 @@
 import {Button} from "@prism/ui";
 import {FileSpreadsheet} from "lucide-react";
 import {useNavigate} from "react-router-dom";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../preferences/Preferences";
 export function ExcelStudioButton({id, compact = false}: {id: string; compact?: boolean}) {
   const {t} = usePreferences();
   const navigate = useNavigate();

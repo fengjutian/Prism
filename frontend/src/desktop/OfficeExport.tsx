@@ -22,7 +22,9 @@ export function OfficeExport({file, artifactId, name}: {file?: File; artifactId?
       }
       let output: Blob;
       if (format === "docx") {
-        const {detectEngines, resolveRender} = await import("../features/artifact-center/wordRendering");
+        const {detectEngines, resolveRender} = await import(
+          "../features/artifact-center/word/rendering/wordRendering"
+        );
         const [engine] = await detectEngines();
         if (!engine) throw new Error("NO_ENGINE");
         const result = await resolveRender(

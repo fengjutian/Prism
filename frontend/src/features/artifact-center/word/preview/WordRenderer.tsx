@@ -1,10 +1,16 @@
 import {Button, Select} from "@prism/ui";
 import {useEffect, useState} from "react";
-import {saveResultBlob} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
+import {saveResultBlob} from "../../../../api";
+import {usePreferences} from "../../../../preferences/Preferences";
 import {WordPreview} from "./WordPreview";
-import {browserPdf} from "./browserPdf";
-import {browserPaper, detectEngines, resolveRender, type Engine, type NativeEngine} from "./wordRendering";
+import {browserPdf} from "../rendering/browserPdf";
+import {
+  browserPaper,
+  detectEngines,
+  resolveRender,
+  type Engine,
+  type NativeEngine,
+} from "../rendering/wordRendering";
 
 function useLabels(): Record<Engine, string> {
   const {t} = usePreferences();

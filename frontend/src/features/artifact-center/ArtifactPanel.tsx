@@ -1,4 +1,4 @@
-import {WordPreview} from "./WordPreview";
+import {WordPreview} from "./word/preview/WordPreview";
 import {RunFilePreview} from "../chat/messages/RunEvidence";
 import {useCallback, useEffect, useState} from "react";
 import {
@@ -19,8 +19,8 @@ import {
 import type {TableColumnsType, TagColor} from "@prism/ui";
 import {Archive, CircleHelp, Download, Eye, RefreshCw} from "lucide-react";
 import {api, downloadArtifact} from "../../api";
-import {WordStudioButton} from "./WordStudioButton";
-import {ExcelStudioButton} from "./ExcelStudioButton";
+import {WordStudioButton} from "./studio/WordStudioButton";
+import {ExcelStudioButton} from "./studio/ExcelStudioButton";
 import type {Artifact, SensitivityLevel} from "../../types";
 import {fileSize, time} from "../../shared/format";
 import {usePreferences} from "../../preferences/Preferences";

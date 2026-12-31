@@ -1,12 +1,12 @@
 import {it, expect, vi} from "vitest";
-import {blankWord, openDocx} from "./docxEditing";
+import {blankWord, openDocx} from "../document/docxEditing";
 import {browserPaper, resolveRender} from "./wordRendering";
-import {renderWordDraft} from "../../api";
+import {renderWordDraft} from "../../../../api";
 import {wordPagesPdf} from "./browserPdf";
 const invoke = vi.hoisted(() => vi.fn());
 vi.mock("@tauri-apps/api/core", () => ({invoke}));
-vi.mock("../../desktop/runtime", () => ({isTauri: () => true}));
-vi.mock("../../api", () => ({
+vi.mock("../../../../desktop/runtime", () => ({isTauri: () => true}));
+vi.mock("../../../../api", () => ({
   renderWordDraft: vi.fn(async () => {
     throw new Error();
   }),

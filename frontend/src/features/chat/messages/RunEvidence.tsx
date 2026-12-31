@@ -16,9 +16,9 @@ import {usePreferences} from "../../../preferences/Preferences";
 import type {RunEvent, ToolResultEntry} from "../../../types";
 
 import {runDeliverables} from "./runDeliverables";
-import {WordPreview} from "../../artifact-center/WordPreview";
-import {WordStudioButton} from "../../artifact-center/WordStudioButton";
-import {ExcelStudioButton} from "../../artifact-center/ExcelStudioButton";
+import {WordPreview} from "../../artifact-center/word/preview/WordPreview";
+import {WordStudioButton} from "../../artifact-center/studio/WordStudioButton";
+import {ExcelStudioButton} from "../../artifact-center/studio/ExcelStudioButton";
 import {previewDocument} from "../canvas/CanvasEdit";
 import {PPTPreviewLoading} from "./PPTPreviewLoading";
 

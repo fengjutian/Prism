@@ -1,5 +1,5 @@
 import {RunFilePreview} from "../messages/RunEvidence";
-import {WordPreview} from "../../artifact-center/WordPreview";
+import {WordPreview} from "../../artifact-center/word/preview/WordPreview";
 import {
   ChevronDown,
   ChevronUp,
@@ -14,8 +14,8 @@ import {
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
-import {WordStudioButton} from "../../artifact-center/WordStudioButton";
-import {ExcelStudioButton} from "../../artifact-center/ExcelStudioButton";
+import {WordStudioButton} from "../../artifact-center/studio/WordStudioButton";
+import {ExcelStudioButton} from "../../artifact-center/studio/ExcelStudioButton";
 import {isTauri} from "../../../desktop/runtime";
 import {artifactFilename, isImageArtifact} from "@shared/media/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/media/ArtifactImage";

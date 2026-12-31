@@ -3,7 +3,7 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {WordPreviewLoading} from "./WordPreviewLoading";
 
-vi.mock("../../preferences/Preferences", () => ({
+vi.mock("../../../../preferences/Preferences", () => ({
   usePreferences: () => ({t: (s: string, value: string) => s.replace("{0}", value)}),
 }));
 

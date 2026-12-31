@@ -1,5 +1,5 @@
-import {renderWordDraft} from "../../api";
-import {isTauri} from "../../desktop/runtime";
+import {renderWordDraft} from "../../../../api";
+import {isTauri} from "../../../../desktop/runtime";
 import {wordPagesPdf} from "./browserPdf";
 
 export type NativeEngine = "word" | "wps" | "libre";

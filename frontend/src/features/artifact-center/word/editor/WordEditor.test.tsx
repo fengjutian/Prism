@@ -2,12 +2,12 @@ import {act} from "react";
 import {unzipSync, zipSync, strFromU8} from "fflate";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
-import {blankWord, openDocx} from "./docxEditing";
+import {blankWord, openDocx} from "../document/docxEditing";
 import {WordEditor} from "./WordEditor";
-import {saveResultBlob} from "../../api";
+import {saveResultBlob} from "../../../../api";
 
-vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
-vi.mock("../../api", () => ({
+vi.mock("../../../../preferences/Preferences", () => ({usePreferences: () => ({t: (s: string) => s})}));
+vi.mock("../../../../api", () => ({
   saveResultBlob: vi.fn(),
   api: {
     createConversation: async () => ({id: "rewrite"}),

@@ -11,7 +11,7 @@ import {useWorkspace} from "../../../stores/workspace";
 import {PreferencesProvider} from "../../../preferences/Preferences";
 import {WordStudio} from "./WordStudio";
 
-vi.mock("../../../features/artifact-center/WordPreview", () => ({
+vi.mock("../../../features/artifact-center/word/preview/WordPreview", () => ({
   WordPreview: ({filename}: {filename: string}) => <div data-testid="preview">{filename}</div>,
 }));
 

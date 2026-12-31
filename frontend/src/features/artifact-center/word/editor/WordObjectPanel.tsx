@@ -1,7 +1,7 @@
 import {Button, FilePicker, Modal, Select} from "@prism/ui";
 import {useEffect, useState, useRef} from "react";
-import {usePreferences} from "../../preferences/Preferences";
-import type {inspectObjects, ObjectAction, TableAction} from "./wordObjects";
+import {usePreferences} from "../../../../preferences/Preferences";
+import type {inspectObjects, ObjectAction, TableAction} from "../document/wordObjects";
 
 export function Preview({
   blob,

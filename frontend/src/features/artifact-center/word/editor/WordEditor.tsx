@@ -1,7 +1,7 @@
 import {Button, Input, Textarea} from "@prism/ui";
 import {type CSSProperties, useEffect, useState} from "react";
-import {fetchArtifactBlob, saveResultBlob} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
+import {fetchArtifactBlob, saveResultBlob} from "../../../../api";
+import {usePreferences} from "../../../../preferences/Preferences";
 import {
   difference,
   openDocx,
@@ -10,13 +10,13 @@ import {
   type ParagraphEdit,
   type WordFormat,
   type WordRange,
-} from "./docxEditing";
+} from "../document/docxEditing";
 import {WordFormatBar} from "./WordFormatBar";
-import {WordRenderer, EnginePicker} from "./WordRenderer";
-import type {Engine} from "./wordRendering";
+import {WordRenderer, EnginePicker} from "../preview/WordRenderer";
+import type {Engine} from "../rendering/wordRendering";
 import {WordObjects, Preview} from "./WordObjectPanel";
 import {WordHistory, WordRewrite} from "./WordHistory";
-import type {ObjectAction} from "./wordObjects";
+import type {ObjectAction} from "../document/wordObjects";
 
 type Edits = Map<number, ParagraphEdit>;
 type Frame = {edits: Edits; base?: Uint8Array};

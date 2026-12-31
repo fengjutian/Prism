@@ -1,11 +1,11 @@
 import {act} from "react";
 import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
-import {downloadArtifact, downloadWordPdf, request, renderWordDraft, saveResultBlob} from "../../api";
+import {downloadArtifact, downloadWordPdf, request, renderWordDraft, saveResultBlob} from "../../../../api";
 import {WordPreview} from "./WordPreview";
-import * as pdfExport from "./browserPdf";
-import {fetchArtifactBlob} from "../../api";
-import {blankWord} from "./docxEditing";
+import * as pdfExport from "../rendering/browserPdf";
+import {fetchArtifactBlob} from "../../../../api";
+import {blankWord} from "../document/docxEditing";
 import {inspectWordSource} from "./WordInsights";
 import {unzipSync, zipSync, strToU8, strFromU8} from "fflate";
 
@@ -54,7 +54,7 @@ vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: {},
   getDocument: () => ({promise: Promise.resolve(pdf), destroy: vi.fn()}),
 }));
-vi.mock("../../api", () => ({
+vi.mock("../../../../api", () => ({
   api: {},
   downloadArtifact: vi.fn(),
   downloadWordPdf: vi.fn(),
@@ -75,7 +75,7 @@ vi.mock("../../api", () => ({
     ],
   })),
 }));
-vi.mock("../../preferences/Preferences", () => ({usePreferences: () => ({t: (key: string) => key})}));
+vi.mock("../../../../preferences/Preferences", () => ({usePreferences: () => ({t: (key: string) => key})}));
 
 it("翻页、读取修订并分别下载 Word 和 PDF", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);

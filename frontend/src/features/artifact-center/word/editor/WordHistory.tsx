@@ -1,8 +1,8 @@
 import {Button, Input, FilePicker, Modal} from "@prism/ui";
 import {useState, useEffect, useRef} from "react";
-import {api} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {difference, openDocx} from "./docxEditing";
+import {api} from "../../../../api";
+import {usePreferences} from "../../../../preferences/Preferences";
+import {difference, openDocx} from "../document/docxEditing";
 
 type Version = {id: string; time: number; bytes: Uint8Array};
 async function versions(scope: string, change?: Version | string) {

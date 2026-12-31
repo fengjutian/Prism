@@ -3,8 +3,8 @@ import {createRoot} from "react-dom/client";
 import {expect, it, vi} from "vitest";
 import {RunFiles} from "./RunEvidence";
 
-vi.mock("../../artifact-center/WordStudioButton", () => ({WordStudioButton: () => null}));
-vi.mock("../../artifact-center/WordPreview", () => ({
+vi.mock("../../artifact-center/studio/WordStudioButton", () => ({WordStudioButton: () => null}));
+vi.mock("../../artifact-center/word/preview/WordPreview", () => ({
   WordPreview: ({id, allPages}: {id: string; allPages: boolean}) => (
     <div data-document={id} data-pages={allPages} />
   ),

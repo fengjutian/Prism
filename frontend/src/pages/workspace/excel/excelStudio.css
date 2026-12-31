@@ -79,3 +79,54 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+.xs-tools {
+  display: grid;
+  gap: 10px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.xs-formula {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+}
+.xs-formula code,
+.xs-tools code {
+  color: var(--accent);
+  font-weight: 600;
+}
+.xs-formula i {
+  font-family: Georgia, serif;
+  color: var(--muted);
+}
+.xs-grid .xs-cell[data-selected="true"] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+}
+.xs-grid .xs-cell[data-active="true"] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.xs-grid > strong {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.xs-grid > div > strong {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.xs-grid > strong:first-child {
+  left: 0;
+  z-index: 2;
+}
+@media (max-width: 600px) {
+  .xs-formula {
+    grid-template-columns: auto auto minmax(0, 1fr);
+  }
+  .xs-formula > :last-child {
+    grid-column: 1 / -1;
+  }
+}

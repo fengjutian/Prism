@@ -35,12 +35,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
-import {WordInsights} from "../../../features/artifact-center/WordInsights";
+import {WordInsights} from "../../../features/artifact-center/word/preview/WordInsights";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../../api";
-import {WordPreview} from "../../../features/artifact-center/WordPreview";
-import {WordEditor} from "../../../features/artifact-center/WordEditor";
-import {blankWord} from "../../../features/artifact-center/docxEditing";
+import {WordPreview} from "../../../features/artifact-center/word/preview/WordPreview";
+import {WordEditor} from "../../../features/artifact-center/word/editor/WordEditor";
+import {blankWord} from "../../../features/artifact-center/word/document/docxEditing";
 import {PromptAssistant} from "../../../features/prompt-engine/PromptAssistant";
 import {usePreferences} from "../../../preferences/Preferences";
 import {artifactFilename} from "@shared/media/artifactMedia";

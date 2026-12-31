@@ -28,10 +28,16 @@ import {
   request,
   renderWordDraft,
   saveResultBlob,
-} from "../../api";
-import {usePreferences} from "../../preferences/Preferences";
-import {browserPaper, detectEngines, resolveRender, type Engine, type NativeEngine} from "./wordRendering";
-import {browserPdf} from "./browserPdf";
+} from "../../../../api";
+import {usePreferences} from "../../../../preferences/Preferences";
+import {
+  browserPaper,
+  detectEngines,
+  resolveRender,
+  type Engine,
+  type NativeEngine,
+} from "../rendering/wordRendering";
+import {browserPdf} from "../rendering/browserPdf";
 
 type Changes = {
   total: number;
@@ -237,7 +243,7 @@ export function WordPreview({
             const original = await fetchArtifactBlob(id);
             if (stopped) return;
             if (original.size > 16 * 1024 * 1024) throw new Error();
-            const {openDocx} = await import("./docxEditing");
+            const {openDocx} = await import("../document/docxEditing");
             openDocx(new Uint8Array(await original.arrayBuffer()));
             const html = await browserPaper(original);
             if (!stopped) setLocalPage(html);

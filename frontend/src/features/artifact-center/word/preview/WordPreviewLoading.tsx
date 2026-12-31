@@ -1,6 +1,6 @@
 import {FileText} from "lucide-react";
 import {useEffect, useState} from "react";
-import {usePreferences} from "../../preferences/Preferences";
+import {usePreferences} from "../../../../preferences/Preferences";
 
 export function WordPreviewLoading({
   stage,

@@ -1,7 +1,7 @@
 import {Button, Select} from "@prism/ui";
 import {AlignLeft, AlignCenter, AlignRight, AlignJustify, Bold, Italic} from "lucide-react";
-import {usePreferences} from "../../preferences/Preferences";
-import type {WordFormat} from "./docxEditing";
+import {usePreferences} from "../../../../preferences/Preferences";
+import type {WordFormat} from "../document/docxEditing";
 
 export function WordFormatBar({
   format,
