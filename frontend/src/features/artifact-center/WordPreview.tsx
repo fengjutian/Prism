@@ -1,6 +1,9 @@
-import {Button} from "@prism/ui";
+import {Button, Dropdown, Select} from "@prism/ui";
+import {createPortal} from "react-dom";
+import {WordPageCanvas} from "./WordPageCanvas";
 import {
   ChevronLeft,
+  ChevronDown,
   ChevronRight,
   Download,
   PanelLeftClose,
@@ -10,7 +13,7 @@ import {
   Maximize2,
 } from "lucide-react";
 import type {PDFDocumentProxy} from "pdfjs-dist";
-import {useEffect, useRef, useState} from "react";
+import {useCallback,useEffect, useRef, useState} from "react";
 import {
   api,
   downloadArtifact,
@@ -21,19 +24,24 @@ import {
   saveResultBlob,
 } from "../../api";
 import {usePreferences} from "../../preferences/Preferences";
-import {browserPaper} from "./wordRendering";
+import {browserPaper, detectEngines, resolveRender, type Engine, type NativeEngine} from "./wordRendering";
 import {browserPdf} from "./browserPdf";
 
 type Changes = {
   total: number;
   changes: Array<{change: string; author?: string; date?: string; text: string}>;
 };
-type Props = {filename: string; studio?: boolean} & (
+type Props = {
+  filename: string;
+  studio?: boolean;
+  toolbar?: HTMLElement | null;
+  onPages?: (count: number | undefined) => void;
+} & (
   | {id: string; markdown?: string; draft?: never; rendered?: never}
   | {draft: File; id?: never; markdown?: never; rendered?: Blob}
 );
 
-export function WordPreview({id = "", filename, markdown, studio, draft, rendered}: Props) {
+export function WordPreview({id = "", filename, markdown, studio, draft, rendered, toolbar, onPages}: Props) {
   const [snapshot, setSnapshot] = useState<Blob>();
   const [localPage, setLocalPage] = useState("");
   const {t} = usePreferences();
@@ -78,6 +86,42 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
   const [zoom, setZoom] = useState(100);
   const [fitWidth, setFitWidth] = useState(false);
   const detail = studio && !draft;
+  const [engineChoice, setEngineChoice] = useState<Engine>("server");
+  const [available, setAvailable] = useState<NativeEngine[]>([]);
+  const [continuous, setContinuous] = useState(false);
+  const [fitPage, setFitPage] = useState(false);
+  const [timeout, setTimeoutError] = useState(false);
+  const [stage, setStage] = useState<"fetch" | "parse" | "fallback">("fetch");
+  const sheet = useRef<HTMLDivElement>(null);
+  const engineLabels: Record<Engine, string> = {
+    word: "Microsoft Word",
+    wps: "WPS Office",
+    libre: t("本机 LibreOffice"),
+    browser: t("浏览器本地预览"),
+    server: t("Prism 服务端 LibreOffice"),
+    auto: t("自动选择渲染引擎"),
+  };
+  useEffect(() => {
+    if (detail) void detectEngines().then(setAvailable);
+  }, [detail]);
+  useEffect(() => {
+    if (mode === "pages") onPages?.(pdf?.numPages);
+  }, [pdf, onPages, mode]);
+  const seek=useCallback((n: number) => {
+    const root = sheet.current;
+    const frame = root?.children[n - 1];
+    if (root && frame)
+      root.scrollTop += frame.getBoundingClientRect().top - root.getBoundingClientRect().top - 12;
+  },[]);
+  function go(n: number) {
+    setPage(n);
+    anchor.current = n;
+    if (continuous) seek(n);
+  }
+  const anchor = useRef(1);
+  useEffect(() => {
+    if (continuous && pdf) seek(anchor.current);
+  }, [continuous, pdf,seek]);
   const [saving, setSaving] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -89,6 +133,31 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     setSnapshot(undefined);
     setLocalPage("");
     setFailed(false);
+    setStage("fetch");
+    setTimeoutError(false);
+    const timer = detail
+      ? window.setTimeout(() => {
+          stopped = true;
+          controller.abort();
+          destroy?.();
+          destroy = undefined;
+          setTimeoutError(true);
+          setFailed(true);
+        }, 45000)
+      : undefined;
+    async function renderDetail() {
+      if (engineChoice === "server") return fetchArtifactBlob(id, true);
+      const original = await fetchArtifactBlob(id);
+      controller.signal.throwIfAborted();
+      const file = new File([original], filename, {type: original.type});
+      const result = await resolveRender(file, engineChoice, controller.signal, () => {});
+      if (result.name === "browser") {
+        const html = await browserPaper(file);
+        if (!stopped) setLocalPage(html);
+        return;
+      }
+      return result.blob;
+    }
     if (attempt > 0) {
       setChanges(undefined);
       setText(markdown);
@@ -106,10 +175,17 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
         }
       } else {
         const [blob, engine, worker] = await Promise.all([
-          rendered ?? (draft ? renderWordDraft(draft, controller.signal) : fetchArtifactBlob(id, true)),
+          rendered ??
+            (draft
+              ? renderWordDraft(draft, controller.signal)
+              : detail
+                ? renderDetail()
+                : fetchArtifactBlob(id, true)),
           import("pdfjs-dist"),
           import("pdfjs-dist/build/pdf.worker.min.mjs?url"),
         ]);
+        if (!blob || stopped) return;
+        if (detail) setStage("parse");
         if (blob.type !== "application/pdf") throw new Error();
         const data = await blob.arrayBuffer();
         if (stopped) return;
@@ -118,38 +194,43 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
         destroy = () => void task.destroy();
         const document = await task.promise;
         if (!stopped) {
+          setPage((n) => Math.min(n, document.numPages));
           setPdf(document);
-          if (draft) setSnapshot(blob);
+          if (draft || detail) setSnapshot(blob);
         }
       }
     }
-    void load().catch(async () => {
-      if (!stopped && !draft && mode === "pages") {
-        try {
-          const original = await fetchArtifactBlob(id);
-          if (stopped) return;
-          if (original.size > 16 * 1024 * 1024) throw new Error();
-          const {openDocx} = await import("./docxEditing");
-          openDocx(new Uint8Array(await original.arrayBuffer()));
-          const html = await browserPaper(original);
-          if (!stopped) setLocalPage(html);
-          return;
-        } catch {
-          // Preserve the existing error state if the local reader cannot open the source.
+    void load()
+      .catch(async () => {
+        if (!stopped && !draft && mode === "pages" && engineChoice === "server") {
+          if (detail) setStage("fallback");
+          try {
+            const original = await fetchArtifactBlob(id);
+            if (stopped) return;
+            if (original.size > 16 * 1024 * 1024) throw new Error();
+            const {openDocx} = await import("./docxEditing");
+            openDocx(new Uint8Array(await original.arrayBuffer()));
+            const html = await browserPaper(original);
+            if (!stopped) setLocalPage(html);
+            return;
+          } catch {
+            // Preserve the existing error state if the local reader cannot open the source.
+          }
         }
-      }
-      if (!stopped) setFailed(true);
-    });
+        if (!stopped) setFailed(true);
+      })
+      .finally(() => window.clearTimeout(timer));
     return () => {
+      window.clearTimeout(timer);
       stopped = true;
       destroy?.();
       controller.abort();
       setPdf(undefined);
     };
-  }, [id, mode, markdown, draft, rendered, attempt]);
+  }, [id, mode, markdown, draft, rendered, attempt, detail, engineChoice, filename]);
 
   useEffect(() => {
-    if (!pdf || mode !== "pages") return;
+    if (!pdf || mode !== "pages" || continuous) return;
     let stopped = false;
     let cancel: (() => void) | undefined;
     async function draw(document: PDFDocumentProxy) {
@@ -174,7 +255,7 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
       stopped = true;
       cancel?.();
     };
-  }, [page, pdf, mode]);
+  }, [page, pdf, mode, continuous]);
 
   async function save(asPdf: boolean) {
     setSaving(true);
@@ -182,6 +263,8 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
     try {
       if (asPdf && localPage)
         await saveResultBlob(await browserPdf(localPage), filename.replace(/\.docx$/i, ".pdf"));
+      else if (asPdf && detail && snapshot)
+        await saveResultBlob(snapshot, filename.replace(/\.docx$/i, ".pdf"));
       else if (draft) {
         if (asPdf && snapshot) await saveResultBlob(snapshot, filename.replace(/\.docx$/i, ".pdf"));
         if (!asPdf) await saveResultBlob(draft, filename);
@@ -198,11 +281,11 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
       className="ws-pager"
       style={{display: "flex", alignItems: "center", justifyContent: "center", gap: studio ? 8 : 16}}
     >
-      <Button aria-label={t("上一页")} disabled={page <= 1} onClick={() => setPage(page - 1)}>
+      <Button aria-label={t("上一页")} disabled={page <= 1} onClick={() => go(page - 1)}>
         {studio ? <ChevronLeft size={16} /> : t("上一页")}
       </Button>
       <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
-      <Button aria-label={t("下一页")} disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
+      <Button aria-label={t("下一页")} disabled={page >= pdf.numPages} onClick={() => go(page + 1)}>
         {studio ? <ChevronRight size={16} /> : t("下一页")}
       </Button>
     </div>
@@ -221,8 +304,9 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
               aria-current={n === page ? "page" : undefined}
               title={outline.get(n)}
               aria-pressed={n === page}
-              onClick={() => setPage(n)}
+              onClick={() => go(n)}
             >
+              {detail && <WordPageCanvas thumbnail pdf={pdf} index={n} />}
               <span>{t("第 {0} 页", n)}</span> <span>{outline.get(n)}</span>
             </Button>
           ))}
@@ -258,27 +342,68 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
             </div>
           )}
           {studio && !detail && pager}
-          <div className="ws-downloads" style={studio ? undefined : {display: "contents"}}>
-            <Button
-              icon={studio ? <Download size={14} /> : undefined}
-              disabled={saving}
-              onClick={() => void save(false)}
-            >
-              {t("下载 Word")}
-            </Button>
-            <Button
-              icon={studio ? <Download size={14} /> : undefined}
-              disabled={saving || (!!draft && !snapshot)}
-              onClick={() => void save(true)}
-            >
-              {t("下载 PDF")}
-            </Button>
-          </div>
+          {detail && mode === "pages" && (
+            <div className="ws-engine-select">
+              <Select
+                size="small"
+                aria-label={t("Word 渲染引擎")}
+                value={engineChoice}
+                options={[...available, "server" as const, "browser" as const].map((value) => ({
+                  value,
+                  label: engineLabels[value],
+                }))}
+                onChange={(value) => {
+                  setEngineChoice(value as Engine);
+                  setPage(1);
+                  anchor.current = 1;
+                }}
+              />
+            </div>
+          )}
+          {toolbar ? (
+            createPortal(
+              <Dropdown
+                menu={{
+                  items: [
+                    {key: "word", label: t("下载 Word")},
+                    {key: "pdf", label: t("下载 PDF")},
+                  ],
+                  onClick: ({key}) => void save(key === "pdf"),
+                }}
+              >
+                <Button disabled={saving} icon={<Download size={15} />}>
+                  {t("下载")} <ChevronDown size={14} />
+                </Button>
+              </Dropdown>,
+              toolbar,
+            )
+          ) : (
+            <div className="ws-downloads" style={studio ? undefined : {display: "contents"}}>
+              <Button
+                icon={studio ? <Download size={14} /> : undefined}
+                disabled={saving}
+                onClick={() => void save(false)}
+              >
+                {t("下载 Word")}
+              </Button>
+              <Button
+                icon={studio ? <Download size={14} /> : undefined}
+                disabled={saving || (!!draft && !snapshot)}
+                onClick={() => void save(true)}
+              >
+                {t("下载 PDF")}
+              </Button>
+            </div>
+          )}
         </div>
         {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
         {failed ? (
           <div role="alert">
-            <p>{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
+            <p>
+              {timeout
+                ? t("预览超时，请重试或切换渲染引擎。")
+                : t("无法预览，请检查权限、文件或 LibreOffice。")}
+            </p>
             {detail && <Button onClick={() => setAttempt((n) => n + 1)}>{t("重试")}</Button>}
           </div>
         ) : mode === "text" ? (
@@ -339,7 +464,11 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
             <div className="ws-sheet ws-wait" role="status">
               <div className="ws-placeholder">
                 <div aria-hidden="true" />
-                {t("正在加载分页预览…")}
+                {stage === "parse"
+                  ? t("正在解析 PDF…")
+                  : stage === "fallback"
+                    ? t("正在切换到浏览器预览…")
+                    : t("正在加载分页预览…")}
               </div>
             </div>
           ) : (
@@ -349,38 +478,96 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
           <>
             {!studio && pager}
             <div
-              key={page}
-              className="ws-sheet"
+              key={continuous ? "stream" : page}
+              ref={sheet}
+              className={fitPage ? "ws-sheet ws-fit-page" : "ws-sheet"}
+              onScroll={
+                continuous
+                  ? (e) => {
+                      const root = e.currentTarget;
+                      const middle = root.getBoundingClientRect().top + root.clientHeight / 2;
+                      let left = 0,
+                        right = root.children.length - 1;
+                      while (left < right) {
+                        const mid = Math.floor((left + right) / 2);
+                        if (root.children[mid].getBoundingClientRect().bottom < middle) left = mid + 1;
+                        else right = mid;
+                      }
+                      anchor.current = left + 1;
+                      setPage(left + 1);
+                    }
+                  : undefined
+              }
               style={
                 studio
                   ? undefined
                   : {maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}
               }
             >
-              <canvas
-                ref={canvas}
-                aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
-                style={{
-                  width: detail ? zoom + "%" : "100%",
-                  maxWidth: detail ? (fitWidth ? "none" : zoom * 9.6) : undefined,
-                  display: "block",
-                }}
-              />
+              {continuous ? (
+                Array.from({length: pdf.numPages}, (_, i) => (
+                  <div
+                    className="ws-stream-frame"
+                    key={i}
+                    style={{width: zoom + "%", maxWidth: fitWidth ? "none" : zoom * 9.6}}
+                  >
+                    <WordPageCanvas pdf={pdf} index={i + 1} />
+                  </div>
+                ))
+              ) : (
+                <canvas
+                  ref={canvas}
+                  aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
+                  style={{
+                    width: fitPage ? "auto" : detail ? zoom + "%" : "100%",
+                    maxWidth: fitPage ? "100%" : detail ? (fitWidth ? "none" : zoom * 9.6) : undefined,
+                    display: "block",
+                  }}
+                />
+              )}
             </div>
             {detail && (
               <div className="ws-page-bar">
                 {pager}
+                <Button
+                  aria-pressed={continuous}
+                  onClick={() => {
+                    anchor.current = page;
+                    setContinuous(!continuous);
+                    setFitPage(false);
+                  }}
+                >
+                  {continuous ? t("单页阅读") : t("连续滚动")}
+                </Button>
                 <div className="ws-actions">
-                  <Button aria-label={t("缩小画布")} disabled={zoom <= 50} onClick={() => setZoom(zoom - 10)}>
+                  <Button
+                    aria-label={t("缩小画布")}
+                    disabled={zoom <= 50}
+                    onClick={() => {
+                      setFitPage(false);
+                      setZoom(zoom - 10);
+                    }}
+                  >
                     <Minus size={15} />
                   </Button>
-                  <Button type="text" title={t("重置缩放")} onClick={() => setZoom(100)}>
-                    {zoom}%
+                  <Button
+                    type="text"
+                    title={t("重置缩放")}
+                    onClick={() => {
+                      setFitPage(false);
+                      setZoom(100);
+                      setFitWidth(false);
+                    }}
+                  >
+                    {fitPage ? t("整页") : zoom + "%"}
                   </Button>
                   <Button
                     aria-label={t("放大画布")}
                     disabled={zoom >= 200}
-                    onClick={() => setZoom(zoom + 10)}
+                    onClick={() => {
+                      setFitPage(false);
+                      setZoom(zoom + 10);
+                    }}
                   >
                     <Plus size={15} />
                   </Button>
@@ -389,10 +576,22 @@ export function WordPreview({id = "", filename, markdown, studio, draft, rendere
                     aria-pressed={fitWidth && zoom === 100}
                     onClick={() => {
                       setZoom(100);
+                      setFitPage(false);
                       setFitWidth(!fitWidth || zoom !== 100);
                     }}
                   >
                     {t("适应宽度")}
+                  </Button>
+                  <Button
+                    aria-pressed={fitPage}
+                    onClick={() => {
+                      setContinuous(false);
+                      setZoom(100);
+                      setFitWidth(false);
+                      setFitPage(!fitPage);
+                    }}
+                  >
+                    {t("适应页面")}
                   </Button>
                 </div>
               </div>

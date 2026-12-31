@@ -1,6 +1,11 @@
 import {Button, FilePicker, Input, Modal, Pagination, Textarea} from "@prism/ui";
 import {
   ArrowLeft,
+  Maximize,
+  Minimize,
+  PenLine,
+  Palette,
+  ImagePlus,
   Download,
   Upload,
   FilePlus2,
@@ -28,6 +33,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
+import {WordInsights} from "../../features/artifact-center/WordInsights";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
 import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
 import {WordPreview} from "../../features/artifact-center/WordPreview";
@@ -111,6 +117,7 @@ export function WordStudio() {
 }
 
 const sessionDrafts = new WeakMap<object, Map<string, File>>();
+const documentThreads = new WeakMap<object, Map<string, string[]>>();
 function Studio({id, initial}: {id?: string; initial: string}) {
   const owner = useAuth((s) => s.me);
   const [ignored, setIgnored] = useState(false);
@@ -171,6 +178,17 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
   const [showExpert, setShowExpert] = useState(Boolean(id));
+  const [immersive, setImmersive] = useState(false);
+  const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null);
+  const [pageCount, setPageCount] = useState<number>();
+  useEffect(() => {
+    if (!immersive) return;
+    function exit(event: KeyboardEvent) {
+      if (event.key === "Escape") setImmersive(false);
+    }
+    window.addEventListener("keydown", exit);
+    return () => window.removeEventListener("keydown", exit);
+  }, [immersive]);
   const editor = useRef<HTMLDivElement>(null);
   const [activeTemplate, setActiveTemplate] = useState<string>();
   const [category, setCategory] = useState<WordCategory>("common");
@@ -263,6 +281,11 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       }
       chat.setInput(text);
       const sent = chat.send(attachment ? [attachment] : []);
+      if (owner && id) {
+        const threads = documentThreads.get(owner) ?? new Map<string, string[]>();
+        threads.set(id, [...(threads.get(id) ?? []), conversation.id].slice(-3));
+        documentThreads.set(owner, threads);
+      }
       navigate("/chat");
       if (!(await sent)) useUi.getState().setError(t("未能启动任务，请重试。"));
     } catch (error) {
@@ -311,61 +334,113 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         <PromptAssistant source={draft} hasAttachments={Boolean(name)} disabled={busy} onApply={setDraft} />
       </div>
       {name && (
-        <div className="ws-actions">
-          <Button
-            disabled={busy}
-            onClick={() =>
-              choose(
-                t(
-                  "请先阅读附件并检查逻辑、重复内容和数据来源，保留事实和原有结构，润色正文并另存为可编辑的 DOCX。",
-                ),
-              )
-            }
-          >
-            {t("智能改稿")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              choose(
-                t(
-                  "调用 word.report_status 读取 illustration_plan，逐项核对原表的指标、单位、时间顺序与来源。只对核实且有助理解的数据调用对应的 word.line_chart 或 word.add_chart，传入 title、labels、amounts，保留可编辑工作簿。流程或架构图仅使用有来源且可读取的素材，通过 word.picture 插入，缺图列出需求。保留原表，补充题注，渲染检查图文位置并交付 DOCX 副本。",
-                ),
-              )
-            }
-          >
-            {t("智能配图与原生图表")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              choose(
-                t(
-                  "先用 word.report_status 查缺章、重复段和数据来源，保留事实与原模板。调用 word.finalize 对副本自动排版并重新渲染，比较 quality_before 与 quality_delivered 的分项和总分。用 word.preview 和 word.render 核对 delivered 中的疑点页，检查遮挡、缺字和图片越界。退化时保留前一版，列出未解决的页码与原因，交付可编辑的 DOCX。缺少渲染器时明确说明，不推测分数。",
-                ),
-              )
-            }
-          >
-            {t("自动排版与评分")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              choose(t("请保留附件正文，统一标题层级、字体、段距和表格样式，检查分页并另存为 DOCX。"))
-            }
-          >
-            {t("排版设计")}
-          </Button>
-          <Button
-            disabled={busy}
-            onClick={() =>
-              choose(
-                t("请检查附件的内容、排版与图表，按页码或章节列出问题和修改建议。只做审阅，不修改原文。"),
-              )
-            }
-          >
-            {t("质量检查")}
-          </Button>
+        <div className="ws-expert-scroll">
+          <div className="ws-actions ws-shortcuts">
+            <Button
+              icon={<FileSignature size={17} />}
+              disabled={busy}
+              onClick={() =>
+                choose(
+                  t(
+                    "请先阅读附件并检查逻辑、重复内容和数据来源，保留事实和原有结构，润色正文并另存为可编辑的 DOCX。",
+                  ),
+                )
+              }
+            >
+              {t("智能改稿")}
+            </Button>
+            <Button
+              icon={<ChartColumn size={17} />}
+              disabled={busy}
+              onClick={() =>
+                choose(
+                  t(
+                    "调用 word.report_status 读取 illustration_plan，逐项核对原表的指标、单位、时间顺序与来源。只对核实且有助理解的数据调用对应的 word.line_chart 或 word.add_chart，传入 title、labels、amounts，保留可编辑工作簿。流程或架构图仅使用有来源且可读取的素材，通过 word.picture 插入，缺图列出需求。保留原表，补充题注，渲染检查图文位置并交付 DOCX 副本。",
+                  ),
+                )
+              }
+            >
+              {t("原生图表")}
+            </Button>
+            <Button
+              icon={<Workflow size={17} />}
+              disabled={busy}
+              onClick={() =>
+                choose(
+                  t(
+                    "先用 word.report_status 查缺章、重复段和数据来源，保留事实与原模板。调用 word.finalize 对副本自动排版并重新渲染，比较 quality_before 与 quality_delivered 的分项和总分。用 word.preview 和 word.render 核对 delivered 中的疑点页，检查遮挡、缺字和图片越界。退化时保留前一版，列出未解决的页码与原因，交付可编辑的 DOCX。缺少渲染器时明确说明，不推测分数。",
+                  ),
+                )
+              }
+            >
+              {t("自动排版")}
+            </Button>
+            <Button
+              icon={<Palette size={17} />}
+              disabled={busy}
+              onClick={() =>
+                choose(t("请保留附件正文，统一标题层级、字体、段距和表格样式，检查分页并另存为 DOCX。"))
+              }
+            >
+              {t("排版设计")}
+            </Button>
+            <Button
+              icon={<ListChecks size={17} />}
+              disabled={busy}
+              onClick={() =>
+                choose(
+                  t("请检查附件的内容、排版与图表，按页码或章节列出问题和修改建议。只做审阅，不修改原文。"),
+                )
+              }
+            >
+              {t("质量检查")}
+            </Button>
+            <Button
+              disabled={busy}
+              icon={<ImagePlus size={17} />}
+              onClick={() =>
+                choose(
+                  t(
+                    "请为文档选择能解释正文的配图，标明插入位置、图注与素材来源。仅使用已授权且可读取的图片，缺图时列出需求，检查分页后另存副本。",
+                  ),
+                )
+              }
+            >
+              {t("智能配图")}
+            </Button>
+            <Button
+              disabled={busy}
+              icon={<PenLine size={17} />}
+              onClick={() =>
+                choose(
+                  t(
+                    "请扩写论证不足的段落，保留原意和文风，补充依据、示例和过渡。缺少证据时标记待核实，列出改动位置并另存副本。",
+                  ),
+                )
+              }
+            >
+              {t("内容扩写")}
+            </Button>
+            <Button
+              disabled={busy}
+              icon={<FileText size={17} />}
+              onClick={() =>
+                choose(
+                  t(
+                    "请按原文提炼一页摘要，列出结论、关键数据、风险与行动项，注明对应章节，不推测未提供的信息。",
+                  ),
+                )
+              }
+            >
+              {t("文档摘要")}
+            </Button>
+          </div>
+          <WordInsights
+            id={id}
+            file={edited ?? file}
+            pages={edited || editing ? undefined : pageCount}
+            history={owner && id ? documentThreads.get(owner)?.get(id) : undefined}
+          />
         </div>
       )}
       {dirty ? (
@@ -522,17 +597,30 @@ function Studio({id, initial}: {id?: string; initial: string}) {
     );
   if (id)
     return (
-      <div className="workspace-page word-studio">
+      <div className={`workspace-page word-studio ws-detail${immersive ? " ws-immersive" : ""}`}>
         {discardDialog}
         <div className="ws-actions ws-detail-head">
-          <Button icon={<ArrowLeft size={16} />} onClick={() => guard(() => navigate("/office/word"))}>
-            {t("返回工作台")}
-          </Button>
+          <Button
+            type="text"
+            title={t("返回工作台")}
+            aria-label={t("返回工作台")}
+            icon={<ArrowLeft size={18} />}
+            onClick={() => guard(() => navigate("/office/word"))}
+          />
+          <FileText size={18} />
           <strong title={name}>{name}</strong>
           {item && (
             <>
               <Button type="primary" disabled={dirty || busy} onClick={() => setEditing((v) => !v)}>
-                {editing ? t("原稿预览") : t("段落编辑")}
+                {editing ? t("原稿预览") : t("编辑文档")}
+              </Button>
+              {!editing && <div ref={setToolbar} />}
+              <Button
+                title={immersive ? t("退出全屏") : t("全屏")}
+                aria-label={immersive ? t("退出全屏") : t("全屏")}
+                onClick={() => setImmersive(!immersive)}
+              >
+                {immersive ? <Minimize size={16} /> : <Maximize size={16} />}
               </Button>
               <Button
                 icon={<Sparkles size={16} />}
@@ -549,7 +637,15 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         {item && (
           <div className={`ws-editor${editing ? "" : " ws-reading"}${showExpert ? "" : " ws-wide"}`}>
             <div className="ws-box">
-              {!editing && <WordPreview id={item.id} filename={artifactFilename(item.path)} studio />}
+              {!editing && (
+                <WordPreview
+                  id={item.id}
+                  filename={artifactFilename(item.path)}
+                  studio
+                  toolbar={toolbar}
+                  onPages={setPageCount}
+                />
+              )}
               <div hidden={!editing}>{(editing || edited) && localEditor}</div>
             </div>
             {showExpert && assistant}
