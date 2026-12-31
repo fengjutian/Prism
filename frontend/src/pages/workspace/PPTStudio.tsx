@@ -387,7 +387,12 @@ export default function PPTStudio() {
                         );
                       else if (e.ctrlKey || e.metaKey) {
                         const group = selected.length ? selected : [index];
-                        setSelected(group.includes(i) ? group.filter((n) => n !== i) : [...group, i]);
+                        const next = group.includes(i) ? group.filter((n) => n !== i) : [...group, i];
+                        setSelected(next);
+                        if (next.length && !next.includes(i)) {
+                          setIndex(next[next.length - 1]);
+                          return;
+                        }
                       } else setSelected([]);
                       setIndex(i);
                     }}
@@ -416,7 +421,10 @@ export default function PPTStudio() {
                   aria-label={t("上一页")}
                   disabled={!index}
                   icon={<ChevronLeft size={16} />}
-                  onClick={() => setIndex(index - 1)}
+                  onClick={() => {
+                    setSelected([]);
+                    setIndex(index - 1);
+                  }}
                 />
                 <strong>{t("第 {0} 页，共 {1} 页", index + 1, slides.length)}</strong>
                 <Button
@@ -424,7 +432,10 @@ export default function PPTStudio() {
                   aria-label={t("下一页")}
                   disabled={index === slides.length - 1}
                   icon={<ChevronRight size={16} />}
-                  onClick={() => setIndex(index + 1)}
+                  onClick={() => {
+                    setSelected([]);
+                    setIndex(index + 1);
+                  }}
                 />
               </div>
               <div className="ws-actions">

@@ -72,7 +72,7 @@ export function PPTCanvas({slide, index, update, finish}: CanvasProps) {
       data-cover={layout === "cover" || layout === "end"}
       style={{textAlign: align}}
     >
-      <strong style={{fontSize: (slide.fontSize ?? (title.length > 55 ? 22 : 34)) / 8.25 + "cqi"}}>
+      <strong style={{fontSize: `${(slide.fontSize ?? (title.length > 55 ? 22 : 34)) / 8.25}cqi`}}>
         {render("title")}
       </strong>
       <div className="ppt-copy">{render("body")}</div>

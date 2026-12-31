@@ -138,7 +138,7 @@
 .ppt-fields .ppt-body {
   flex: 1 0 110px;
 }
-.ppt-rail .ppt-slides button span {
+.ppt-rail .ppt-slides button > span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -205,7 +205,7 @@
   color: inherit;
   overflow-wrap: anywhere;
 }
-.ppt-slides strong {
+.ppt-slides button > strong {
   flex: 0 0 22px;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -272,4 +272,130 @@
   .ppt-studio .ws-item > svg {
     display: none;
   }
+}
+.ppt-studio:not(.ws-home) {
+  gap: 10px;
+}
+.ppt-studio .ppt-tools {
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.ppt-tools small {
+  white-space: nowrap;
+}
+.ppt-studio .ppt-name {
+  flex-basis: 275px;
+}
+.ppt-mini {
+  min-width: 0;
+  flex: 1;
+  pointer-events: none;
+}
+.ppt-mini .ppt-canvas,
+.ppt-suggestion .ppt-canvas {
+  width: 100%;
+  gap: 5px;
+  overflow: hidden;
+  box-shadow: none;
+  border: 1px solid var(--border);
+}
+.ppt-studio .ppt-canvas > strong,
+.ppt-show .ppt-canvas > strong,
+.ppt-copy {
+  width: 100%;
+  min-width: 0;
+}
+.ppt-copy {
+  font-size: 2.45cqi;
+  line-height: 1.5;
+}
+.ppt-canvas .ppt-inline {
+  font: inherit;
+  text-align: inherit;
+  color: inherit;
+  width: 100%;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ppt-inline:hover {
+  outline: 1px dashed currentColor;
+  cursor: text;
+}
+.ppt-canvas .ui-textarea {
+  font: inherit;
+  text-align: inherit;
+  resize: none;
+  color: var(--text);
+  background: var(--surface);
+}
+.ppt-canvas[data-layout="split"] {
+  flex-direction: row;
+  align-items: center;
+  gap: 4%;
+}
+.ppt-canvas[data-layout="split"] > strong {
+  width: 44%;
+}
+.ppt-canvas[data-layout="split"] .ppt-copy {
+  width: 52%;
+}
+.ppt-canvas .ppt-cards {
+  display: flex;
+  gap: 1.4cqi;
+  font: inherit;
+  min-width: 0;
+}
+.ppt-canvas .ppt-copy .ppt-cards > span {
+  flex: 1;
+  min-width: 0;
+  background: white;
+  padding: 2cqi;
+  border-radius: 1cqi;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+.ppt-mini .ppt-canvas:before {
+  height: 1px;
+}
+.ppt-mini .ppt-canvas {
+  border-radius: 4px;
+}
+.ppt-fields .ws-actions {
+  gap: 5px;
+}
+.ppt-fields .ppt-body {
+  flex-basis: 88px;
+}
+.ppt-fields .ui-textarea {
+  flex-shrink: 0;
+}
+.ppt-fields p,
+.ppt-compare p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ppt-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  overflow-wrap: anywhere;
+}
+.ppt-show {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: black;
+  color: white;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 10px;
+}
+.ppt-show .ppt-canvas {
+  width: min(100vw, calc((100dvh - 64px) * 16 / 9));
+  height: min(56.25vw, calc(100dvh - 64px));
+  border-radius: 0;
+}
+.ppt-show .ws-actions {
+  font-variant-numeric: tabular-nums;
 }

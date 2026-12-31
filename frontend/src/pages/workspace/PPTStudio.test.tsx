@@ -39,7 +39,30 @@ it("opens the template gallery from recent presentations and edits slide order",
     await click("经营汇报");
     expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
     await click("下一页");
-    expect(host.querySelector(".ppt-canvas")?.textContent).toContain("核心指标");
+    expect(host.querySelector(".ppt-frame .ppt-canvas")?.textContent).toContain("核心指标");
+    expect(host.querySelectorAll(".ppt-mini")).toHaveLength(4);
+    await click("大纲");
+    expect(host.querySelector(".ppt-mini")).toBeNull();
+    await click("从当前页放映");
+    const show = document.querySelector(".ppt-show");
+    expect(show?.textContent).toContain("核心指标");
+    await act(async () => {
+      show?.dispatchEvent(new KeyboardEvent("keydown", {key: "ArrowRight", bubbles: true}));
+    });
+    expect(show?.textContent).toContain("原因分析");
+    await act(async () => {
+      show?.dispatchEvent(new KeyboardEvent("keydown", {key: "Escape", bubbles: true}));
+    });
+    expect(document.querySelector(".ppt-show")).toBeNull();
+    await click("上一页");
+    const items = host.querySelectorAll(".ppt-slides button");
+    await act(async () => {
+      items[2].dispatchEvent(new MouseEvent("click", {shiftKey: true, bubbles: true}));
+    });
+    await click("删除选中页（2）");
+    expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(2);
+    await click("撤销编辑");
+    await click("上一页");
     await click("上一页");
     await click("复制幻灯片");
     expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(5);
