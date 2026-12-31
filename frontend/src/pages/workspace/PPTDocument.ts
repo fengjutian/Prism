@@ -3,6 +3,19 @@ import {strFromU8, unzipSync} from "fflate";
 export interface PPTSlide {
   title: string;
   body: string;
+  notes?: string;
+  seconds?: number;
+  layout?: "cover" | "body" | "split" | "cards" | "end";
+  sourceIndex?: number;
+  align?: "left" | "center" | "right";
+  fontSize?: number;
+}
+export function layoutOf(slide: PPTSlide, index: number) {
+  return slide.layout ?? (index === 0 ? "cover" : "body");
+}
+export function cardLines(body: string) {
+  const lines = body.split("\n");
+  return lines.length <= 3 ? lines : [lines[0], lines[1], lines.slice(2).join("\n")];
 }
 export const themes = [
   {base: "#123553", accent: "#4ed8c2"},
@@ -68,10 +81,16 @@ export async function buildPPT(slides: PPTSlide[], theme: number) {
   const deck = new PowerPoint();
   deck.layout = "LAYOUT_WIDE";
   const base = themes[theme].base.slice(1);
-  slides.forEach(({title, body}, index) => {
+  slides.forEach((item, index) => {
+    const {title, body} = item;
+    const layout = layoutOf(item, index);
+    const dark = layout === "cover" || layout === "end";
+    const split = layout === "split";
+    const align = item.align ?? (layout === "end" ? "center" : "left");
     const slide = deck.addSlide();
-    slide.background = {color: index ? "F3F6FA" : base};
-    const color = index ? base : "FFFFFF";
+    if (item.notes) slide.addNotes(item.notes);
+    slide.background = {color: dark ? base : "F3F6FA"};
+    const color = dark ? "FFFFFF" : base;
     slide.addShape(deck.ShapeType.rect, {
       x: 0.85,
       y: 0.8,
@@ -83,24 +102,43 @@ export async function buildPPT(slides: PPTSlide[], theme: number) {
     slide.addText(title, {
       x: 0.85,
       y: 1.2,
-      w: 11.6,
-      h: body ? 1.9 : 4.9,
-      fontSize: title.length > 55 ? 22 : 34,
+      w: split ? 5 : 11.6,
+      h: body && !split ? 1.9 : 4.9,
+      align,
+      fontSize: item.fontSize ?? (title.length > 55 ? 22 : 34),
       bold: true,
       color,
       margin: 0,
       fit: "shrink",
     });
-    if (body)
+    if (layout === "cards" && body) {
+      const lines = cardLines(body);
+      const step = 11.8 / lines.length;
+      lines.forEach((line, i) => {
+        slide.addText(line, {
+          x: 0.85 + i * step,
+          y: 3.2,
+          w: step - 0.2,
+          h: 3.3,
+          color,
+          align,
+          margin: 12,
+          fill: {color: "FFFFFF"},
+          fontSize: 18,
+          fit: "shrink",
+        });
+      });
+    } else if (body)
       slide.addText(body, {
-        x: 0.85,
-        y: 3.2,
-        w: 11.6,
-        h: 3.65,
+        x: split ? 6.4 : 0.85,
+        y: split ? 1.2 : 3.2,
+        w: split ? 6 : 11.6,
+        h: split ? 4.9 : 3.65,
+        align,
         fontSize: body.length > 200 ? 15 : 20,
         color,
         margin: 0,
-        valign: "top",
+        valign: split ? "middle" : "top",
         fit: "shrink",
       });
   });

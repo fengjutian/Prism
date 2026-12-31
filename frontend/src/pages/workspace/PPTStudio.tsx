@@ -1,3 +1,9 @@
+import {PPTCanvas, PPTShow} from "./PPTCanvas";
+import {PPTAssistant} from "./PPTAssistant";
+import {usePPTDrafts, type Original, type Draft} from "./PPTDrafts";
+import {layoutOf} from "./PPTDocument";
+import {Tabs} from "@prism/ui";
+import {saveResultBlob} from "../../api";
 import {Button, FilePicker, Input, Modal, Pagination, Spin, Textarea, UnstyledButton} from "@prism/ui";
 import {
   ArrowLeft,
@@ -41,6 +47,16 @@ export default function PPTStudio() {
   const [index, setIndex] = useState(0);
   const [theme, setTheme] = useState(0);
   const [name, setName] = useState("");
+  const [draftId, setDraftId] = useState(() => crypto.randomUUID() as string);
+  const [original, setOriginal] = useState<Original>();
+  const [compare, setCompare] = useState(false);
+  const [show, setShow] = useState<number>();
+  const [thumbs, setThumbs] = useState(true);
+  const [tab, setTab] = useState("content");
+  const [selected, setSelected] = useState<number[]>([]);
+  const [review, setReview] = useState(false);
+  const [discard, setDiscard] = useState<string>();
+  const drafts = usePPTDrafts({id: draftId, slides, name, index, theme, original}, editing);
   const [mode, setMode] = useState<"new" | "templates" | "outline" | "import">();
   const [outline, setOutline] = useState("");
   const [busy, setBusy] = useState(false);
@@ -113,6 +129,7 @@ export default function PPTStudio() {
     if (editing) rail.current?.children[index]?.scrollIntoView?.({block: "nearest"});
   }, [index, editing]);
   function remember() {
+    setSelected([]);
     setPast((previous) => [...previous.slice(-49), {slides, index, theme}]);
     setFuture([]);
     typing.current = false;
@@ -124,18 +141,23 @@ export default function PPTStudio() {
     (back ? setPast : setFuture)(stack.slice(0, -1));
     (back ? setFuture : setPast)((previous) => [...previous, {slides, index, theme}]);
     typing.current = false;
+    setSelected([]);
     setSlides(target.slides);
     setIndex(target.index);
     setTheme(target.theme);
   }
-  function open(next: PPTSlide[], title = "", style = 0) {
+  function open(next: PPTSlide[], title = "", style = 0, restored?: Draft) {
+    setSelected([]);
+    setTab("content");
+    setDraftId(restored?.id ?? crypto.randomUUID());
+    setOriginal(restored?.original);
     setPast([]);
     setFuture([]);
     typing.current = false;
     setSlides(next);
     setName(title);
     setTheme(style);
-    setIndex(0);
+    setIndex(restored?.index ?? 0);
     setMode(undefined);
     setError("");
     setEditing(true);
@@ -147,7 +169,12 @@ export default function PPTStudio() {
       const blob = "id" in file ? await fetchArtifactBlob(file.id) : file;
       const filename = "id" in file ? artifactFilename(file.path) : file.name;
       if (blob.size > 50 * 1024 * 1024) throw new Error();
-      open(await readPPT(await blob.arrayBuffer()), filename.replace(/\.pptx$/i, ""));
+      const imported = (await readPPT(await blob.arrayBuffer())).map((slide, sourceIndex) => ({
+        ...slide,
+        sourceIndex,
+      }));
+      open(imported, filename.replace(/\.pptx$/i, ""));
+      setOriginal({name: filename, slides: imported, ...("id" in file ? {artifactId: file.id} : {file})});
     } catch {
       setError(t("无法导入，请选择 50 MB 以内的有效 PPTX 文件。"));
     } finally {
@@ -174,6 +201,40 @@ export default function PPTStudio() {
     setSlides(next);
     setIndex(to);
   }
+  function drop(from: number, to: number) {
+    if (!slides[from] || from === to) return;
+    const positions = selected.includes(from) ? selected : [from];
+    if (positions.includes(to)) return;
+    const moving = slides.filter((_, i) => positions.includes(i));
+    const remaining = slides.filter((_, i) => !positions.includes(i));
+    const at = to - positions.filter((i) => i < to).length + (from < to ? 1 : 0);
+    remaining.splice(at, 0, ...moving);
+    remember();
+    setSlides(remaining);
+    setIndex(at);
+  }
+  const issues = slides.flatMap((slide, i) => {
+    const lines = slide.body
+      .split("\n")
+      .map((line) => line.trim())
+      .filter(Boolean);
+    const problems: string[] = [];
+    if (!content[i]) problems.push(t("空白页"));
+    if (slide.title.trim() && slides.slice(0, i).some((p) => p.title.trim() === slide.title.trim()))
+      problems.push(t("标题重复"));
+    if (
+      lines.some((line, n) =>
+        lines.some((other, m) => n !== m && (line === other || (line.length >= 6 && other.includes(line)))),
+      ) ||
+      (slide.body.trim() && slides.slice(0, i).some((p) => p.body.trim() === slide.body.trim()))
+    )
+      problems.push(t("正文可能重复"));
+    if (slide.title.length > 55 || slide.body.length > 200 || lines.length > 9)
+      problems.push(t("文字较多，请检查排版"));
+    return problems.map((problem) => ({i, problem}));
+  });
+  const originalSlide = current.sourceIndex === undefined ? undefined : original?.slides[current.sourceIndex];
+  const duration = slides.reduce((sum, item) => sum + (item.seconds ?? 0), 0);
   async function save() {
     setBusy(true);
     try {
@@ -181,7 +242,7 @@ export default function PPTStudio() {
       const filename = (name.trim() || t("未命名演示文稿"))
         .replace(/[\\/:*?"<>|]/g, "-")
         .replace(/\.pptx$/i, "");
-      await deck.writeFile({fileName: `${filename}.pptx`});
+      await saveResultBlob((await deck.write({outputType: "blob"})) as Blob, `${filename}.pptx`);
     } catch (e) {
       handle(e);
     } finally {
@@ -244,6 +305,17 @@ export default function PPTStudio() {
             />
           </div>
           <div className="ws-actions ppt-tools">
+            <small role="status">
+              {drafts.status === "saved"
+                ? t("已保存到本机")
+                : drafts.status === "saving"
+                  ? t("正在保存…")
+                  : t("未能自动保存，请导出")}
+            </small>
+            <Button onClick={() => setShow(0)}>{t("从头放映")}</Button>
+            <Button onClick={() => setShow(index)}>{t("从当前页放映")}</Button>
+            <Button onClick={() => setReview(true)}>{t("审阅 · {0}", issues.length)}</Button>
+            {original && <Button onClick={() => setCompare(true)}>{t("对比原稿")}</Button>}
             <Button
               aria-label={t("撤销编辑")}
               title={t("撤销编辑")}
@@ -258,7 +330,11 @@ export default function PPTStudio() {
               icon={<Redo2 size={16} />}
               onClick={() => travel(false)}
             />
-            <Button icon={<Download size={16} />} disabled={!valid || busy} onClick={save}>
+            <Button
+              icon={<Download size={16} />}
+              disabled={busy}
+              onClick={() => (issues.length ? setReview(true) : void save())}
+            >
               {t("导出 PPTX")}
             </Button>
             <Button type="primary" disabled={!valid || loading || busy} onClick={start}>
@@ -268,14 +344,62 @@ export default function PPTStudio() {
         </div>
         <div className="ppt-editor">
           <section className="ws-box ppt-rail">
-            <h3>{t("演示大纲")}</h3>
+            <div className="ws-actions">
+              <Button
+                size="small"
+                aria-pressed={thumbs}
+                type={thumbs ? "primary" : "default"}
+                onClick={() => setThumbs(true)}
+              >
+                {t("缩略图")}
+              </Button>
+              <Button
+                size="small"
+                aria-pressed={!thumbs}
+                type={thumbs ? "default" : "primary"}
+                onClick={() => setThumbs(false)}
+              >
+                {t("大纲")}
+              </Button>
+            </div>
+            <small>{t("拖动排序，Ctrl 或 Shift 多选")}</small>
             <ol className="ppt-slides" ref={rail}>
               {slides.map((slide, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: Slide numbers identify positions in the outline.
                 <li key={i}>
-                  <UnstyledButton aria-pressed={i === index} onClick={() => setIndex(i)}>
+                  <UnstyledButton
+                    draggable
+                    aria-label={t("第 {0} 页：{1}", i + 1, slide.title || t("无标题"))}
+                    aria-pressed={selected.length ? selected.includes(i) : i === index}
+                    onDragStart={(e) => e.dataTransfer.setData("application/x-prism-slide", String(i))}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const raw = e.dataTransfer.getData("application/x-prism-slide");
+                      if (/^\d+$/.test(raw)) drop(Number(raw), i);
+                    }}
+                    onClick={(e) => {
+                      if (e.shiftKey)
+                        setSelected(
+                          slides
+                            .map((_, n) => n)
+                            .filter((n) => n >= Math.min(index, i) && n <= Math.max(index, i)),
+                        );
+                      else if (e.ctrlKey || e.metaKey) {
+                        const group = selected.length ? selected : [index];
+                        setSelected(group.includes(i) ? group.filter((n) => n !== i) : [...group, i]);
+                      } else setSelected([]);
+                      setIndex(i);
+                    }}
+                  >
                     <strong>{i + 1}</strong>
-                    <span title={slide.title}>{slide.title || t("无标题")}</span>
+                    {thumbs ? (
+                      <div className="ppt-mini">
+                        <PPTCanvas slide={slide} index={i} />
+                      </div>
+                    ) : (
+                      <span title={slide.title}>{slide.title || t("无标题")}</span>
+                    )}
                   </UnstyledButton>
                 </li>
               ))}
@@ -326,22 +450,30 @@ export default function PPTStudio() {
                 />
                 <Button
                   size="small"
-                  aria-label={t("删除幻灯片")}
+                  aria-label={selected.length > 1 ? t("删除选中页（{0}）", selected.length) : t("删除幻灯片")}
                   icon={<Trash2 size={15} />}
-                  disabled={slides.length === 1}
+                  disabled={slides.length === 1 || selected.length === slides.length}
                   onClick={() => {
                     remember();
-                    setSlides(slides.filter((_, i) => i !== index));
-                    setIndex(Math.min(index, slides.length - 2));
+                    const next = slides.filter((_, i) =>
+                      selected.length ? !selected.includes(i) : i !== index,
+                    );
+                    setSlides(next);
+                    setIndex(Math.min(index, next.length - 1));
                   }}
                 />
               </div>
             </div>
             <div className="ppt-frame">
-              <div className="ppt-canvas" key={index} data-cover={index === 0}>
-                <strong>{current.title || t("幻灯片标题")}</strong>
-                <span>{current.body}</span>
-              </div>
+              <PPTCanvas
+                key={index}
+                slide={current}
+                index={index}
+                update={update}
+                finish={() => {
+                  typing.current = false;
+                }}
+              />
             </div>
             <div className="ws-actions ppt-palette">
               {palette.map((label, i) => (
@@ -364,32 +496,210 @@ export default function PPTStudio() {
             </div>
           </section>
           <section className="ws-box ppt-fields">
-            <h3>{t("编辑本页")}</h3>
-            <strong>{t("幻灯片标题")}</strong>
-            <Textarea
-              rows={2}
-              onBlur={() => {
-                typing.current = false;
-              }}
-              aria-label={t("幻灯片标题")}
-              value={current.title}
-              onChange={(e) => update({title: e.target.value})}
+            <Tabs
+              size="small"
+              activeKey={tab}
+              onChange={setTab}
+              items={[
+                {key: "content", label: t("内容")},
+                {key: "style", label: t("样式")},
+                {key: "ai", label: t("AI 助手")},
+              ]}
             />
-            <strong>{t("正文要点")}</strong>
-            <Textarea
-              rows={6}
-              className="ppt-body"
-              onBlur={() => {
-                typing.current = false;
-              }}
-              aria-label={t("正文要点")}
-              value={current.body}
-              onChange={(e) => update({body: e.target.value})}
-            />
-            {!valid && <small>{t("请为每页填写标题或正文。")}</small>}
-            <small>{t("草稿仅在当前工作台保留，离开前请导出。")}</small>
+            {tab === "content" ? (
+              <>
+                <strong>{t("幻灯片标题")}</strong>
+                <Textarea
+                  rows={2}
+                  onBlur={() => {
+                    typing.current = false;
+                  }}
+                  aria-label={t("幻灯片标题")}
+                  value={current.title}
+                  onChange={(e) => update({title: e.target.value})}
+                />
+                <strong>{t("正文要点")}</strong>
+                <Textarea
+                  rows={6}
+                  className="ppt-body"
+                  onBlur={() => {
+                    typing.current = false;
+                  }}
+                  aria-label={t("正文要点")}
+                  value={current.body}
+                  onChange={(e) => update({body: e.target.value})}
+                />
+                {!valid && <small>{t("请为每页填写标题或正文。")}</small>}
+                <strong>{t("演讲者备注")}</strong>
+                <Textarea
+                  rows={3}
+                  aria-label={t("演讲者备注")}
+                  value={current.notes ?? ""}
+                  onBlur={() => {
+                    typing.current = false;
+                  }}
+                  onChange={(e) => update({notes: e.target.value})}
+                />
+                <strong>{t("本页时长（秒）")}</strong>
+                <Input
+                  type="number"
+                  min={0}
+                  max={3600}
+                  aria-label={t("本页时长（秒）")}
+                  value={String(current.seconds ?? 0)}
+                  onBlur={() => {
+                    typing.current = false;
+                  }}
+                  onChange={(e) =>
+                    update({seconds: Math.min(3600, Math.max(0, Math.round(Number(e.target.value))))})
+                  }
+                />
+                <small>{t("已设置时长共 {0} 分 {1} 秒", Math.floor(duration / 60), duration % 60)}</small>
+              </>
+            ) : tab === "style" ? (
+              <>
+                <strong>{t("页面布局")}</strong>
+                <div className="ws-actions">
+                  {(["cover", "body", "split", "cards", "end"] as const).map((layout, i) => (
+                    <Button
+                      key={layout}
+                      type={layoutOf(current, index) === layout ? "primary" : "default"}
+                      onClick={() => {
+                        update({layout});
+                        typing.current = false;
+                      }}
+                    >
+                      {[t("封面"), t("正文"), t("双栏"), t("要点卡片"), t("结束页")][i]}
+                    </Button>
+                  ))}
+                </div>
+                <small>{t("卡片按正文换行分组，最多三栏。")}</small>
+                <strong>{t("标题字号")}</strong>
+                <div className="ws-actions">
+                  {[22, 28, 34, 40].map((fontSize) => (
+                    <Button
+                      key={fontSize}
+                      type={
+                        (current.fontSize ?? (current.title.length > 55 ? 22 : 34)) === fontSize
+                          ? "primary"
+                          : "default"
+                      }
+                      onClick={() => {
+                        update({fontSize});
+                        typing.current = false;
+                      }}
+                    >
+                      {fontSize}
+                    </Button>
+                  ))}
+                </div>
+                <strong>{t("对齐方式")}</strong>
+                <div className="ws-actions">
+                  {(["left", "center", "right"] as const).map((align, i) => (
+                    <Button
+                      key={align}
+                      type={
+                        (current.align ?? (layoutOf(current, index) === "end" ? "center" : "left")) === align
+                          ? "primary"
+                          : "default"
+                      }
+                      onClick={() => {
+                        update({align});
+                        typing.current = false;
+                      }}
+                    >
+                      {[t("左对齐"), t("居中"), t("右对齐")][i]}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <PPTAssistant
+                key={index}
+                slide={current}
+                index={index}
+                agentId={expert?.id}
+                apply={(pages) => {
+                  remember();
+                  const next = slides.slice();
+                  next.splice(index, 1, ...pages);
+                  setSlides(next);
+                  setTab("content");
+                }}
+              />
+            )}
           </section>
         </div>
+        {show !== undefined && (
+          <PPTShow
+            start={show}
+            slides={slides}
+            theme={theme}
+            close={(n) => {
+              setShow(undefined);
+              setIndex(n);
+            }}
+          />
+        )}
+        {compare && original && (
+          <Modal open width={880} title={t("对比原稿")} onCancel={() => setCompare(false)} footer={null}>
+            <div className="ppt-compare">
+              <section>
+                <h3>{t("原稿文字")}</h3>
+                <strong>{originalSlide?.title ?? t("新增幻灯片")}</strong>
+                <p>{originalSlide?.body}</p>
+              </section>
+              <section>
+                <h3>{t("编辑稿")}</h3>
+                <strong>{current.title}</strong>
+                <p>{current.body}</p>
+              </section>
+            </div>
+            <Button
+              onClick={() => {
+                if (original.file) void saveResultBlob(original.file, original.name).catch(handle);
+                else if (original.artifactId)
+                  void downloadArtifact(original.artifactId, original.name).catch(handle);
+              }}
+            >
+              {t("下载原稿")}
+            </Button>
+          </Modal>
+        )}
+        {review && (
+          <Modal
+            open
+            title={t("导出前检查")}
+            onCancel={() => setReview(false)}
+            footer={
+              <Button
+                disabled={!valid || busy}
+                onClick={() => {
+                  setReview(false);
+                  void save();
+                }}
+              >
+                {t("导出 PPTX")}
+              </Button>
+            }
+          >
+            <div className="ws-actions">
+              {!issues.length && t("未发现空白页、重复文字或过长内容。")}
+              {issues.map(({i, problem}) => (
+                <Button
+                  key={i + problem}
+                  onClick={() => {
+                    setIndex(i);
+                    setSelected([]);
+                    setReview(false);
+                  }}
+                >
+                  {t("第 {0} 页：{1}", i + 1, problem)}
+                </Button>
+              ))}
+            </div>
+          </Modal>
+        )}
       </div>
     );
 
@@ -440,7 +750,40 @@ export default function PPTStudio() {
             <small>{name || slides[0].title}</small>
           </div>
         )}
-        {slides.length > 0 && <small>{t("新建或导入会替换当前草稿，请先导出。")}</small>}
+        {slides.length > 0 && drafts.status !== "saved" && (
+          <small>{t("新建或导入会替换当前草稿，请先导出。")}</small>
+        )}
+        {drafts.items
+          .filter((d) => d.id !== draftId || !slides.length)
+          .map((d) => (
+            <div className="ws-actions" key={d.id}>
+              <Button onClick={() => open(d.slides, d.name, d.theme, d)}>{t("恢复草稿")}</Button>
+              <strong>{d.name || d.slides[0].title || t("未命名演示文稿")}</strong>
+              <small>{new Date(d.updated).toLocaleString()}</small>
+              <Button size="small" onClick={() => setDiscard(d.id)}>
+                {t("删除草稿")}
+              </Button>
+            </div>
+          ))}
+        {discard && (
+          <Modal
+            open
+            title={t("删除草稿")}
+            onCancel={() => setDiscard(undefined)}
+            footer={
+              <Button
+                onClick={() => {
+                  void drafts.remove(discard);
+                  setDiscard(undefined);
+                }}
+              >
+                {t("删除")}
+              </Button>
+            }
+          >
+            {t("确认删除本机草稿及其本地原稿副本？")}
+          </Modal>
+        )}
         {error && !mode && <span role="alert">{error}</span>}
         {failed ? (
           t("加载失败")
@@ -518,7 +861,9 @@ export default function PPTStudio() {
                 {t("导入 PPTX")}
               </Button>
             </div>
-            {slides.length > 0 && <small>{t("新建或导入会替换当前草稿，请先导出。")}</small>}
+            {slides.length > 0 && drafts.status !== "saved" && (
+              <small>{t("新建或导入会替换当前草稿，请先导出。")}</small>
+            )}
             {mode === "outline" ? (
               <>
                 <Textarea
