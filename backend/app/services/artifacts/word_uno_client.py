@@ -1,4 +1,5 @@
 """Run only with LibreOffice's bundled Python, outside the API interpreter."""
+
 import sys
 import time
 from pathlib import Path
@@ -27,9 +28,16 @@ def convert(pipe, source):
             time.sleep(0.08)
     desktop = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
     doc = desktop.loadComponentFromURL(
-        source.as_uri(), "_blank", 0,
-        (prop("Hidden", True), prop("ReadOnly", True), prop("MacroExecutionMode", 0),
-         prop("UpdateDocMode", 0), prop("PickListEntry", False)),
+        source.as_uri(),
+        "_blank",
+        0,
+        (
+            prop("Hidden", True),
+            prop("ReadOnly", True),
+            prop("MacroExecutionMode", 0),
+            prop("UpdateDocMode", 0),
+            prop("PickListEntry", False),
+        ),
     )
     try:
         doc.storeToURL(source.with_suffix(".pdf").as_uri(), (prop("FilterName", "writer_pdf_Export"),))
