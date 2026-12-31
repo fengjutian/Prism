@@ -1,3 +1,16 @@
+.ui-modal.ws-create-dialog {
+  height: 520px;
+}
+.ws-create-dialog > .ui-modal-body {
+  flex: 1 1 auto;
+  scrollbar-gutter: stable;
+}
+.ws-create-dialog > .ui-modal-foot {
+  flex: none;
+}
+.ws-create-dialog > .ui-modal-foot button:last-child {
+  min-width: 112px;
+}
 .ws-create {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -17,6 +30,17 @@
 }
 .ws-create-templates {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.ws-create-templates button {
+  min-width: 0;
+  min-height: 32px;
+  height: auto;
+  padding: 5px 6px;
+  white-space: normal;
+}
+.ws-create-templates button svg {
+  flex: none;
+  color: var(--accent);
 }
 .ws-create-modes button {
   height: auto;

@@ -741,6 +741,7 @@ function CreateWordDialog({
     <Modal
       open
       width={620}
+      className="ws-create-dialog"
       title={t("新建文档")}
       onCancel={close}
       footer={
@@ -816,11 +817,19 @@ function CreateWordDialog({
                   }}
                 />
                 <div className="ws-create-templates">
-                  {templates.map(([key, label]) => (
-                    <Button key={key} aria-pressed={key === selected} onClick={() => setSelected(key)}>
-                      {label}
-                    </Button>
-                  ))}
+                  {templates.map(([key, label]) => {
+                    const Icon = templateIcons[key] ?? FileText;
+                    return (
+                      <Button
+                        key={key}
+                        icon={<Icon size={16} aria-hidden="true" />}
+                        aria-pressed={key === selected}
+                        onClick={() => setSelected(key)}
+                      >
+                        {label}
+                      </Button>
+                    );
+                  })}
                 </div>
               </>
             )}
