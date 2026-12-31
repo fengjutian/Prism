@@ -2,8 +2,8 @@ import {useState, type CSSProperties} from "react";
 import {paletteParts, paletteTokens, type Mode} from "./palette";
 import {Button, Input, RadioGroup, RadioGroupItem} from "@prism/ui";
 import {Check, Monitor, Moon, Sun} from "lucide-react";
-import {usePreferences} from "./Preferences";
-import {parseTheme, type Theme} from "./translator";
+import {usePreferences} from "../Preferences";
+import {parseTheme, type Theme} from "../translator";
 import "./ThemePicker.css";
 
 type Choice = {value: Theme; label: string};

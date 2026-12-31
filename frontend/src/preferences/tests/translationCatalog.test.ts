@@ -1,6 +1,6 @@
 import {expect, it} from "vitest";
-import {english} from "./english";
-import {translatorFor} from "./translator";
+import {english} from "../english";
+import {translatorFor} from "../translator";
 
 it("resolves every English entry and keeps the original Chinese key", () => {
   const en = translatorFor("en");

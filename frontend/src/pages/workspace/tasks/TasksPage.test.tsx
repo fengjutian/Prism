@@ -186,6 +186,81 @@ it.each(["首次添加", "企业文档专家", "Word 专家"])(
     }
   },
 );
+it.each(["首次添加", "Excel 专家", "Excel Expert"])(
+  "打开 Excel 模板并将预算任务带到对话（%s）",
+  async (source) => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    stubBrowserApis();
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    const previous = useChat.getState();
+    const workspace = useWorkspace.getState();
+    const excel: Agent = {
+      id: "excel",
+      name: source === "首次添加" ? "Excel 专家" : source,
+      description: null,
+      model: "test",
+      system_prompt: "",
+      supports_image_input: false,
+      created_at: "",
+      updated_at: "",
+      skill_names: ["office-documents"],
+    };
+    useWorkspace.setState({
+      agents: source === "首次添加" ? [] : [excel],
+      activeAgentId: null,
+      dockAgentIds: [],
+      loading: false,
+    });
+    const createExcel = vi
+      .spyOn(api, "instantiateAgentTemplate")
+      .mockResolvedValue({agent: excel, truncated: false});
+    vi.spyOn(api, "taskTemplates").mockResolvedValue({items: []});
+    try {
+      await act(async () =>
+        root.render(
+          <PreferencesProvider>
+            <MemoryRouter initialEntries={["/tasks"]}>
+              <Routes>
+                <Route path="/tasks" element={<TasksPage />} />
+                <Route path="/chat" element={<div>对话页</div>} />
+              </Routes>
+            </MemoryRouter>
+          </PreferencesProvider>,
+        ),
+      );
+      await act(async () =>
+        container
+          .querySelector<HTMLElement>(
+            '.task-excel-install .task-compact-hit, [aria-label^="打开任务：生成一份 Excel 表格"]',
+          )
+          ?.click(),
+      );
+      if (source === "首次添加") {
+        expect(createExcel).toHaveBeenCalledWith("excel-expert", {locale: "zh", name: "Excel 专家"});
+      } else {
+        expect(createExcel).not.toHaveBeenCalled();
+      }
+      expect(container.querySelectorAll(".task-excel-install")).toHaveLength(0);
+      for (const label of ["库存台账", "预算跟踪", "开始任务"]) {
+        const button = Array.from(document.querySelectorAll("button")).find(
+          (el) => el.textContent?.trim() === label,
+        );
+        expect(button).toBeTruthy();
+        await act(async () => button?.click());
+      }
+      expect(useChat.getState().pendingPrompt).toContain("余额和执行率");
+      expect(useChat.getState().pendingPrompt).not.toContain("安全库存");
+      expect(useWorkspace.getState().activeAgentId).toBe("excel");
+    } finally {
+      act(() => root.unmount());
+      useChat.setState(previous);
+      useWorkspace.setState(workspace);
+      vi.restoreAllMocks();
+      vi.unstubAllGlobals();
+    }
+  },
+);
 
 it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -254,7 +329,9 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
     });
     const templateCards = ".task-template:not(.task-agent)";
     expect(container.querySelectorAll(templateCards)).toHaveLength(3);
-    expect(container.querySelectorAll(".task-agent:not(.task-word-install):not(.task-excel-install)")).toHaveLength(3);
+    expect(
+      container.querySelectorAll(".task-agent:not(.task-word-install):not(.task-excel-install)"),
+    ).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
     expect(container.textContent).not.toContain("视频 0 秒");

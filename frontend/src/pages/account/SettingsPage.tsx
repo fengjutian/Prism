@@ -16,7 +16,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import {Button, Card, Switch, Text} from "@prism/ui";
-import {AppearancePreferences} from "../../preferences/AppearancePreferences";
+import {AppearancePreferences} from "../../preferences/controls/AppearancePreferences";
 import {usePreferences} from "../../preferences/Preferences";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {ArtifactDirectorySettings} from "../../features/client/LocalDirectorySettings";

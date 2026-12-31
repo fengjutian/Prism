@@ -322,9 +322,27 @@ export function TasksPage() {
   }
   const excelAgent = agents.find((agent) => ["Excel 专家", "Excel Expert"].includes(agent.name));
   const excelTemplates = [
-    ["sales", t("销售月报"), t("一季度各月销售额分别为 80、92、105 万元，目标均为 90 万元。请制作 Excel 月报，用公式计算差额、达成率和季度合计，添加实际与目标对比图，核对后交付可编辑的 .xlsx。")],
-    ["budget", t("预算跟踪"), t("请制作 Excel 预算跟踪表。研发、营销、运营的预算分别为 12、6、4 万元，实际支出分别为 11、7、3 万元。用公式计算余额和执行率，突出超支项，核对后交付 .xlsx。")],
-    ["stock", t("库存台账"), t("请制作可编辑的 Excel 库存台账模板，包含货号、品名、期初、入库、出库、结存和安全库存。用公式计算结存，低于安全库存时标红，空行不提示。交付 .xlsx。")],
+    [
+      "sales",
+      t("销售月报"),
+      t(
+        "一季度各月销售额分别为 80、92、105 万元，目标均为 90 万元。请制作 Excel 月报，用公式计算差额、达成率和季度合计，添加实际与目标对比图，核对后交付可编辑的 .xlsx。",
+      ),
+    ],
+    [
+      "budget",
+      t("预算跟踪"),
+      t(
+        "请制作 Excel 预算跟踪表。研发、营销、运营的预算分别为 12、6、4 万元，实际支出分别为 11、7、3 万元。用公式计算余额和执行率，突出超支项，核对后交付 .xlsx。",
+      ),
+    ],
+    [
+      "stock",
+      t("库存台账"),
+      t(
+        "请制作可编辑的 Excel 库存台账模板，包含货号、品名、期初、入库、出库、结存和安全库存。用公式计算结存，低于安全库存时标红，空行不提示。交付 .xlsx。",
+      ),
+    ],
   ];
   const excelTitle = t("生成一份 Excel 表格");
   if (excelAgent) {
@@ -349,7 +367,6 @@ export function TasksPage() {
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
   const [creatingExcel, setCreatingExcel] = useState(false);
-  const workspaceLoading = useWorkspace((state) => state.loading);
   async function createExcelExpert() {
     if (creatingExcel || workspaceLoading || excelAgent) return;
     setCreatingExcel(true);
@@ -437,7 +454,10 @@ export function TasksPage() {
   const activeTemplates = isExcel ? excelTemplates : wordTemplates;
   const activeKey = isExcel ? excelTemplate : wordTemplate;
   const template = (isExcel || isWord) && activeTemplates.find(([key]) => key === activeKey);
-  const draftKey = template && template !== activeTemplates[0] ? `${selectedRecommendation?.id}:${activeKey}` : selectedRecommendation?.id;
+  const draftKey =
+    template && template !== activeTemplates[0]
+      ? `${selectedRecommendation?.id}:${activeKey}`
+      : selectedRecommendation?.id;
   const selectedCheckOriginal = template ? template[2] : (selectedTask?.prompt ?? "");
   const selectedCheckPrompt = selectedRecommendation
     ? (checkDrafts[draftKey ?? selectedRecommendation.id] ?? selectedCheckOriginal)
@@ -581,9 +601,11 @@ export function TasksPage() {
             )}
             {(isWord || isExcel) && (
               <section>
-                {isWord && <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
-                  {t("进入 Word 工作台")}
-                </Button>}
+                {isWord && (
+                  <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
+                    {t("进入 Word 工作台")}
+                  </Button>
+                )}
                 <h4>{t("企业模板中心")}</h4>
                 <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
                   {activeTemplates.map(([key, label]) => (
@@ -591,22 +613,24 @@ export function TasksPage() {
                       key={key}
                       type={key === activeKey ? "primary" : "default"}
                       aria-pressed={key === activeKey}
-                      onClick={() => isExcel ? setExcelTemplate(key) : setWordTemplate(key)}
+                      onClick={() => (isExcel ? setExcelTemplate(key) : setWordTemplate(key))}
                     >
                       {label}
                     </Button>
                   ))}
                 </div>
-                {isWord && <div style={{marginTop: 12}}>
-                  <Button
-                    aria-pressed={collaborate}
-                    type={collaborate ? "primary" : "default"}
-                    onClick={() => setCollaborate(!collaborate)}
-                  >
-                    {t("联合数据分析、Visio 和 PPT 专家")}
-                  </Button>
-                  {collaborate && <p>{collaboration}</p>}
-                </div>}
+                {isWord && (
+                  <div style={{marginTop: 12}}>
+                    <Button
+                      aria-pressed={collaborate}
+                      type={collaborate ? "primary" : "default"}
+                      onClick={() => setCollaborate(!collaborate)}
+                    >
+                      {t("联合数据分析、Visio 和 PPT 专家")}
+                    </Button>
+                    {collaborate && <p>{collaboration}</p>}
+                  </div>
+                )}
               </section>
             )}
             <TaskContent

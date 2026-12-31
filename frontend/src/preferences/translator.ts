@@ -1,4 +1,4 @@
-import {isPalette, type PaletteTheme} from "./palette";
+import {isPalette, type PaletteTheme} from "./theme/palette";
 import {createInstance} from "i18next";
 import {english} from "./english";
 

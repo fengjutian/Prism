@@ -12,7 +12,7 @@ import {createRoot} from "react-dom/client";
 import type {Root} from "react-dom/client";
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 
-import {PreferencesProvider, usePreferences} from "./Preferences";
+import {PreferencesProvider, usePreferences} from "../Preferences";
 
 const roots: Root[] = [];
 const seen: {renders: number; language: string; t: unknown} = {renders: 0, language: "", t: null};

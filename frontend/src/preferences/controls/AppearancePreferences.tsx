@@ -1,8 +1,8 @@
 import {Check} from "lucide-react";
 import {RadioGroup, RadioGroupItem, Tabs} from "@prism/ui";
-import {usePreferences} from "./Preferences";
-import {ThemePicker} from "./ThemePicker";
-import type {FontFamily, Language} from "./translator";
+import {usePreferences} from "../Preferences";
+import {ThemePicker} from "../theme/ThemePicker";
+import type {FontFamily, Language} from "../translator";
 
 type PreferenceOption<Value extends string> = {
   value: Value;

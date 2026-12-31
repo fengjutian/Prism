@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   setKey: vi.fn(),
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   api: {
     preferences: mocks.preferences,
     savePreferences: mocks.savePreferences,
@@ -26,8 +26,8 @@ vi.mock("../api", () => ({
   tokenStore: {get: mocks.getKey, set: mocks.setKey},
 }));
 
-import {PreferencesProvider, usePreferences} from "./Preferences";
-import {useAuth} from "../stores/auth";
+import {PreferencesProvider, usePreferences} from "../Preferences";
+import {useAuth} from "../../stores/auth";
 
 const roots: ReturnType<typeof createRoot>[] = [];
 

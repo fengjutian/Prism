@@ -1,4 +1,4 @@
-import {paletteParts, paletteTokens, type PaletteTheme} from "./palette";
+import {paletteParts, paletteTokens, type PaletteTheme} from "./theme/palette";
 import {createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useState} from "react";
 import type {ReactNode} from "react";
 import {api} from "../api";

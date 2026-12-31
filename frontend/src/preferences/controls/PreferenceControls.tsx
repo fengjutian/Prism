@@ -1,6 +1,6 @@
-import {paletteParts} from "./palette";
-import {usePreferences} from "./Preferences";
-import {parseTheme} from "./translator";
+import {paletteParts} from "../theme/palette";
+import {usePreferences} from "../Preferences";
+import {parseTheme} from "../translator";
 import {Select} from "@prism/ui";
 import "./preferences.css";
 
