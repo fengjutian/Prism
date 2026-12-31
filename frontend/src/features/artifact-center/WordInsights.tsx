@@ -1,4 +1,5 @@
 import {useEffect, useState} from "react";
+import {ChevronDown, ChevronUp} from "lucide-react";
 import {Button} from "@prism/ui";
 import {api, fetchArtifactBlob} from "../../api";
 import type {Message} from "../../types";
@@ -97,6 +98,7 @@ export function WordInsights({
       stale = true;
     };
   }, [history, refresh]);
+  const [scoresOpen, setScoresOpen] = useState(false);
   const labels = [
     t("内容 · 无占位符"),
     t("结构 · 长段未重复"),
@@ -125,18 +127,30 @@ export function WordInsights({
               </div>
             ))}
           </div>
-          <strong>{t("质量评分")}</strong>
-          <small>{t("按段落通过率计分。长段指至少 30 字的正文，缺少样本时不评分。")}</small>
-          {info.checks.map(([bad, total], i) => (
-            <div key={labels[i]} className="ws-score">
-              <span>{labels[i]}</span>
-              <span>
-                {total
-                  ? t("{0} 分 · {1}/{2}", Math.round(((total - bad) * 100) / total), total - bad, total)
-                  : "—"}
-              </span>
-            </div>
-          ))}
+          <Button
+            type="text"
+            className="ws-score-toggle"
+            aria-expanded={scoresOpen}
+            icon={scoresOpen ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
+            onClick={() => setScoresOpen((open) => !open)}
+          >
+            <strong>{t("质量评分")}</strong>
+          </Button>
+          {scoresOpen && (
+            <>
+              <small>{t("按段落通过率计分。长段指至少 30 字的正文，缺少样本时不评分。")}</small>
+              {info.checks.map(([bad, total], i) => (
+                <div key={labels[i]} className="ws-score">
+                  <span>{labels[i]}</span>
+                  <span>
+                    {total
+                      ? t("{0} 分 · {1}/{2}", Math.round(((total - bad) * 100) / total), total - bad, total)
+                      : "—"}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
         </>
       )}
       <div className="word-studio-row">

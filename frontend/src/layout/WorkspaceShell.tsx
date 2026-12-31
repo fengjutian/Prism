@@ -556,8 +556,12 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             <span className="status-divider" aria-hidden="true">
               ·
             </span>
-            <Button type="button" className="status-server" onClick={() => setServerOpen(true)}>
-              <Server size={12} aria-hidden="true" />
+            <Button
+              type="button"
+              className="status-server"
+              icon={<Server size={12} aria-hidden="true" />}
+              onClick={() => setServerOpen(true)}
+            >
               {server.address}
             </Button>
             <span className="status-spacer" />

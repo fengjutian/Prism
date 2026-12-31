@@ -591,6 +591,12 @@
   display: block;
   overflow-wrap: anywhere;
 }
+.ws-insights .ws-score-toggle {
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  padding-inline: 0 4px;
+  font-size: inherit;
+}
 .ws-score {
   display: flex;
   gap: 6px;

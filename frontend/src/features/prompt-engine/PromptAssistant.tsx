@@ -33,10 +33,10 @@ export function PromptAssistant({source, title, disabled, compact, hasAttachment
         disabled={disabled || !source.trim()}
         aria-label={t("补全提示词")}
         title={t("补全提示词")}
+        icon={<ListChecks size={16} aria-hidden="true" />}
         onClick={open}
       >
-        <ListChecks size={16} aria-hidden="true" />
-        {!compact && t("补全提示词")}
+        {compact ? null : t("补全提示词")}
       </Button>
       {canUndo && (
         <Button
