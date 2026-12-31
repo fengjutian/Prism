@@ -1,0 +1,190 @@
+.ws-local,
+.ws-edit-body,
+.ws-paragraphs aside {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  align-content: start;
+}
+.ws-local {
+  container-type: inline-size;
+}
+.ws-paragraphs {
+  display: grid;
+  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+  gap: 18px;
+}
+.ws-paragraphs aside {
+  max-height: 56vh;
+  overflow: auto;
+  gap: 6px;
+  padding: 2px;
+}
+.ws-paragraphs aside button {
+  height: auto;
+  white-space: normal;
+  text-align: left;
+  justify-content: flex-start;
+  min-width: 0;
+  padding: 10px;
+  line-height: 1.45;
+}
+.ws-paragraphs aside button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border-color: var(--accent);
+}
+.ws-diff p {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  margin: 6px 0 14px;
+  line-height: 1.7;
+}
+.ws-diff del {
+  background: #dc26262b;
+}
+.ws-diff ins {
+  background: #0d948834;
+}
+@container (max-width: 540px) {
+  .ws-paragraphs {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-paragraphs aside {
+    max-height: 26vh;
+  }
+}
+.workspace-page.word-studio {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  overflow: auto;
+  container-type: inline-size;
+  background: var(--surface);
+}
+.word-studio h2,
+.word-studio h3 {
+  margin: 0;
+}
+.word-studio small {
+  color: var(--muted);
+  line-height: 1.6;
+}
+.word-studio strong,
+.word-studio span {
+  overflow-wrap: anywhere;
+}
+.ws-row,
+.ws-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.ws-row {
+  justify-content: space-between;
+}
+.ws-row > :last-child:not(button) {
+  max-width: 260px;
+}
+.ws-launch {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.ws-launch button {
+  height: 84px;
+  font-weight: 600;
+  gap: 12px;
+  border-radius: 12px;
+  background: linear-gradient(110deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface));
+}
+.ws-launch svg,
+.ws-item > svg,
+.ws-write strong svg {
+  color: var(--accent);
+  vertical-align: middle;
+}
+.ws-box {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border, #ccdada);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.ws-write {
+  display: grid;
+  gap: 14px;
+  align-self: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(270px, 24%);
+  gap: 14px;
+}
+.ws-preview {
+  display: grid;
+  grid-template-columns: minmax(120px, 19%) minmax(0, 1fr);
+  gap: 14px;
+}
+.ws-pages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 72vh;
+  overflow: auto;
+}
+.ws-pages button {
+  justify-content: flex-start;
+  white-space: normal;
+  text-align: start;
+  min-height: 36px;
+  height: auto;
+  flex-shrink: 0;
+}
+.ws-item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: 14px;
+  align-items: center;
+  padding: 12px 0;
+}
+.ws-item + .ws-item {
+  border-top: 1px solid var(--border, #ccdada);
+}
+@container (max-width: 960px) {
+  .ws-editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-launch {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container (max-width: 610px) {
+  .ws-preview {
+    display: block;
+  }
+  .ws-pages {
+    flex-direction: row;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .ws-pages strong {
+    display: none;
+  }
+  .ws-item {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 6px;
+  }
+  .ws-item > svg,
+  .ws-item small {
+    display: none;
+  }
+  .ws-launch button {
+    gap: 6px;
+    height: 60px;
+  }
+  .ws-box {
+    padding: 10px;
+  }
+}

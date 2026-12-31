@@ -1335,9 +1335,17 @@ async function downloadResultFile(path: string, filename: string): Promise<strin
   }
   const res = await fetch(`${getApiBase()}${path}`, authedInit(undefined, tokenStore.get()));
   if (!res.ok) throw new ApiError(await describeError(res), res.status);
+  return saveResultBlob(await res.blob(), filename);
+}
+
+export async function saveResultBlob(blob: Blob, filename: string): Promise<string | null | undefined> {
+  if (!isTauri()) {
+    saveBrowserBlob(blob, filename);
+    return undefined;
+  }
   // Binary IPC avoids serializing large files as JSON arrays. Prefix the bytes with a NUL-terminated UTF-8 name.
   const name = filename.split(/[\\/]/).pop() || "download";
-  const payload = new Blob([name.replaceAll("\0", "_"), "\0", await res.arrayBuffer()]);
+  const payload = new Blob([name.replaceAll("\0", "_"), "\0", blob]);
   const {invoke} = await import("@tauri-apps/api/core");
   return invoke<string | null>("save_result_file", await payload.arrayBuffer());
 }
@@ -1457,6 +1465,10 @@ async function downloadFile(path: string, filename: string): Promise<void> {
   const res = await fetch(`${getApiBase()}${path}`, authedInit(undefined, key));
   if (!res.ok) throw new ApiError(await describeError(res), res.status);
   const blob = await res.blob();
+  saveBrowserBlob(blob, filename);
+}
+
+function saveBrowserBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

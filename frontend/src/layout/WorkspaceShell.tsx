@@ -76,6 +76,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
+  const [officeOpen, setOfficeOpen] = useState(view === "office");
+  useEffect(() => {
+    if (view === "office") setOfficeOpen(true);
+  }, [view]);
   const pathParts = location.pathname.split("/").filter(Boolean);
   const currentPluginApp =
     view === "plugin-app"
@@ -178,7 +182,24 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               !hiddenNavItemSet.has(item.id) &&
               (!item.permission || me?.permissions.includes(item.permission)),
           )
-          .map((item) => ({key: item.id, icon: item.icon, label: t(item.label)})),
+          .flatMap((item): MenuItem[] =>
+            item.id === "office"
+              ? [
+                  {
+                    key: "office-toggle",
+                    icon: item.icon,
+                    label: (
+                      <span>
+                        {t("智能办公")}　{officeOpen ? "⌃" : "⌄"}
+                      </span>
+                    ),
+                  },
+                  ...(officeOpen
+                    ? [{key: "office", label: <span style={{paddingInlineStart: 26}}>{t("Word")}</span>}]
+                    : []),
+                ]
+              : [{key: item.id, icon: item.icon, label: t(item.label)}],
+          ),
       }))
       .filter((group) => group.children.length > 0),
     ...(pluginAppItems.length ? [{key: "插件应用", label: t("插件应用"), children: pluginAppItems}] : []),
@@ -444,6 +465,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             onOpenChange={(keys) => setExpandedGroups(keys)}
             items={menuItems}
             onClick={({key}) => {
+              if (key === "office-toggle") {
+                setOfficeOpen((open) => !open);
+                return;
+              }
               if (String(key).startsWith("plugin-app:")) {
                 const [, plugin, appId] = String(key).split(":");
                 navigate(`/plugin-app/${plugin}/${appId}`);

@@ -1,0 +1,390 @@
+import {Button, FilePicker, Input, Textarea} from "@prism/ui";
+import {ArrowLeft, Download, FilePlus2, FileText, FolderOpen, LayoutTemplate, Sparkles} from "lucide-react";
+import {useEffect, useRef, useState} from "react";
+import {useLocation, useNavigate, useParams} from "react-router-dom";
+import {api, downloadArtifact, fetchArtifactBlob} from "../../api";
+import {WordPreview} from "../../features/artifact-center/WordPreview";
+import {WordEditor} from "../../features/artifact-center/WordEditor";
+import {blankWord} from "../../features/artifact-center/docxEditing";
+import {PromptAssistant} from "../../features/prompt-engine/PromptAssistant";
+import {usePreferences} from "../../preferences/Preferences";
+import {artifactFilename} from "../../shared/artifactMedia";
+import {useChat} from "../../stores/chat";
+import {useWorkspace} from "../../stores/workspace";
+import {useUi} from "../../stores/ui";
+import type {Artifact} from "../../types";
+import {wordTaskPrompts} from "./wordTaskPrompts";
+import "./wordStudio.css";
+
+const isDoc = (path: string) => /\.docx$/i.test(path);
+export function WordStudio() {
+  const {documentId} = useParams();
+  const location = useLocation();
+  return (
+    <Studio
+      key={location.key}
+      id={documentId}
+      initial={typeof location.state?.wordPrompt === "string" ? location.state.wordPrompt : ""}
+    />
+  );
+}
+
+function Studio({id, initial}: {id?: string; initial: string}) {
+  const {t} = usePreferences();
+  const navigate = useNavigate();
+  const handle = useUi((s) => s.handle);
+  const agents = useWorkspace((s) => s.agents);
+  const loading = useWorkspace((s) => s.loading);
+  const expert =
+    agents.find((a) => a.name === "Word 专家") ??
+    agents.find(
+      (a) => a.skill_names?.includes("document-authoring") && a.skill_names.includes("office-documents"),
+    );
+  const [items, setItems] = useState<Artifact[]>([]);
+  const [cursor, setCursor] = useState({offset: 0});
+  const [next, setNext] = useState<number>();
+  const [failed, setFailed] = useState(false);
+  const [fetching, setFetching] = useState(true);
+  const [query, setQuery] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [draft, setDraft] = useState(initial);
+  const [file, setFile] = useState<File>();
+  const [edited, setEdited] = useState<File>();
+  const [dirty, setDirty] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [revision, setRevision] = useState(0);
+  function replaceFile(next?: File) {
+    setFile(next);
+    setEdited(undefined);
+    setDirty(false);
+    setRevision((n) => n + 1);
+  }
+  const [selected, setSelected] = useState("");
+  const editor = useRef<HTMLDivElement>(null);
+  const templates = useRef<HTMLDivElement>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
+  useEffect(() => {
+    let stale = false;
+    setFetching(true);
+    setFailed(false);
+    async function read() {
+      if (id) {
+        const artifact = await api.artifact(id);
+        if (artifact.id !== id || !isDoc(artifact.path)) throw new Error();
+        if (!stale) setItems([artifact]);
+        return;
+      }
+      const {offset} = cursor;
+      const result = await api.artifacts({limit: 100, offset});
+      if (stale) return;
+      const docs = result.items.filter((item) => isDoc(item.path));
+      setItems((prev) =>
+        Array.from(new Map([...(offset ? prev : []), ...docs].map((item) => [item.id, item])).values()),
+      );
+      const end = offset + result.items.length;
+      setNext(end < result.total && end > offset ? end : undefined);
+    }
+    void read()
+      .catch(() => {
+        if (!stale) setFailed(true);
+      })
+      .finally(() => {
+        if (!stale) setFetching(false);
+      });
+    return () => {
+      stale = true;
+    };
+  }, [id, cursor]);
+  const item = id ? items[0] : undefined;
+  const name = item ? artifactFilename(item.path) : file?.name;
+  const matches = items.filter((a) =>
+    artifactFilename(a.path).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  function choose(text: string, key = "") {
+    setDraft(text);
+    setSelected(key);
+    editor.current?.scrollIntoView?.({block: "nearest"});
+    editor.current?.querySelector("textarea")?.focus();
+  }
+  async function submit() {
+    if (busy || loading) return;
+    setBusy(true);
+    try {
+      if (!expert) {
+        const {agent} = await api.instantiateAgentTemplate("document-writer", {
+          locale: "zh",
+          name: "Word 专家",
+        });
+        useWorkspace.getState().upsert(agent);
+        return;
+      }
+      if (!draft.trim() || (id && !item)) return;
+      const attachment =
+        edited ??
+        (item
+          ? new File([await fetchArtifactBlob(item.id)], artifactFilename(item.path), {
+              type: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+            })
+          : file);
+      if (!mounted.current) return;
+      const text = attachment ? [t("请先阅读附件，再按以下要求处理。保留原件。"), draft].join("\n\n") : draft;
+      const conversation = await api.createConversation(expert.id, "craft");
+      if (!mounted.current) return;
+      useWorkspace.getState().addToDock(expert.id);
+      useWorkspace.getState().setActive(expert.id);
+      await useChat.getState().load(expert.id, conversation);
+      if (!mounted.current) return;
+      const chat = useChat.getState();
+      if (chat.conversation?.id !== conversation.id || useWorkspace.getState().activeAgentId !== expert.id) {
+        useUi.getState().setError(t("当前对话已变更，请重新发起任务。"));
+        return;
+      }
+      chat.setInput(text);
+      const sent = chat.send(attachment ? [attachment] : []);
+      navigate("/chat");
+      if (!(await sent)) useUi.getState().setError(t("未能启动任务，请重试。"));
+    } catch (error) {
+      handle(error);
+    } finally {
+      if (mounted.current) setBusy(false);
+    }
+  }
+  const localEditor =
+    name && (id || file) ? (
+      <WordEditor
+        key={revision}
+        source={(id || file) as string | File}
+        name={name}
+        busy={busy}
+        onChange={setEdited}
+        onDirty={setDirty}
+      />
+    ) : null;
+  const assistant = (
+    <div className="ws-box ws-write" ref={editor}>
+      <div className="ws-row">
+        <strong>
+          <Sparkles size={16} /> {t("Word 专家")}
+        </strong>
+        <PromptAssistant source={draft} hasAttachments={Boolean(name)} disabled={busy} onApply={setDraft} />
+      </div>
+      {file && (
+        <div className="ws-row">
+          <span>{file.name}</span>
+          <Button size="small" disabled={busy || dirty} onClick={() => replaceFile()}>
+            {t("移除附件")}
+          </Button>
+        </div>
+      )}
+      {name && (
+        <div className="ws-actions">
+          <Button
+            disabled={busy}
+            onClick={() =>
+              choose(
+                t(
+                  "请先阅读附件并检查逻辑、重复内容和数据来源，保留事实和原有结构，润色正文并另存为可编辑的 DOCX。",
+                ),
+              )
+            }
+          >
+            {t("智能改稿")}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              choose(t("请保留附件正文，统一标题层级、字体、段距和表格样式，检查分页并另存为 DOCX。"))
+            }
+          >
+            {t("排版设计")}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() =>
+              choose(
+                t("请检查附件的内容、排版与图表，按页码或章节列出问题和修改建议。只做审阅，不修改原文。"),
+              )
+            }
+          >
+            {t("质量检查")}
+          </Button>
+        </div>
+      )}
+      {dirty ? (
+        <small role="status">{t("请先应用或放弃当前修改。")}</small>
+      ) : (
+        edited && (
+          <strong>
+            {t("将发送修改稿")} · {edited.name}
+          </strong>
+        )
+      )}
+      <Textarea
+        rows={id ? 10 : 6}
+        disabled={busy}
+        value={draft}
+        aria-label={t("任务内容")}
+        placeholder={name ? t("说明要修改的章节、内容或格式。") : t("输入文档主题、读者和交付要求。")}
+        onChange={(e) => setDraft(e.target.value)}
+      />
+      <div className="ws-row">
+        <small>
+          {name
+            ? t("上传的文档和修改要求将在发送时提交到新对话，原稿保留。")
+            : t("发送后将在新对话中生成文档。")}
+        </small>
+        <Button
+          type="primary"
+          loading={busy}
+          disabled={loading || busy || dirty || Boolean(expert && !draft.trim())}
+          onClick={() => void submit()}
+        >
+          {expert ? t("发送给 Word 专家") : t("添加 Word 专家")}
+        </Button>
+      </div>
+    </div>
+  );
+  const retry = failed && (
+    <div role="alert">
+      {id ? t("无法打开此 Word 文档。") : t("文档加载失败")}{" "}
+      <Button onClick={() => setCursor({...cursor})}>{t("重试")}</Button>
+    </div>
+  );
+  if (id)
+    return (
+      <div className="workspace-page word-studio">
+        <div className="ws-actions">
+          <Button icon={<ArrowLeft size={16} />} onClick={() => navigate("/office/word")}>
+            {t("返回工作台")}
+          </Button>
+          <strong>{name}</strong>
+          {item && (
+            <Button disabled={dirty || busy} onClick={() => setEditing((v) => !v)}>
+              {editing ? t("原稿预览") : t("段落编辑")}
+            </Button>
+          )}
+        </div>
+        {retry}
+        {fetching && t("加载中…")}
+        {item && (
+          <div className="ws-editor">
+            <div className="ws-box">
+              {!editing && <WordPreview id={item.id} filename={artifactFilename(item.path)} studio />}
+              <div hidden={!editing}>{(editing || edited) && localEditor}</div>
+            </div>
+            {assistant}
+          </div>
+        )}
+      </div>
+    );
+  return (
+    <div className="workspace-page word-studio">
+      <div className="ws-row">
+        <h2>{t("Word 工作台")}</h2>
+        <Button
+          icon={<FilePlus2 size={16} />}
+          disabled={busy}
+          onClick={() => {
+            replaceFile();
+            choose("");
+          }}
+        >
+          {t("新建文档")}
+        </Button>
+      </div>
+      <div className="ws-launch">
+        <Button disabled={busy} onClick={() => editor.current?.querySelector("textarea")?.focus()}>
+          <Sparkles />
+          {t("AI 写作")}
+        </Button>
+        <Button
+          disabled={busy}
+          onClick={() => {
+            replaceFile(blankWord(t("空白文档.docx")));
+            choose("");
+          }}
+        >
+          <FileText />
+          {t("空白文档")}
+        </Button>
+        <FilePicker
+          accept=".docx"
+          disabled={busy}
+          onFiles={(files) => {
+            const f = files[0];
+            if (!f) return;
+            if (!isDoc(f.name)) {
+              useUi.getState().setError(t("只支持 DOCX 文件。"));
+              return;
+            }
+            replaceFile(f);
+            choose("");
+          }}
+        >
+          <FolderOpen />
+          {t("导入文档")}
+        </FilePicker>
+        <Button onClick={() => templates.current?.scrollIntoView?.({behavior: "smooth"})}>
+          <LayoutTemplate />
+          {t("模板中心")}
+        </Button>
+      </div>
+      <div ref={templates} className="ws-actions">
+        <strong>{t("企业模板中心")}</strong>
+        {wordTaskPrompts(t).map(([key, label, text]) => (
+          <Button
+            key={key}
+            disabled={busy}
+            aria-pressed={selected === key}
+            type={selected === key ? "primary" : "default"}
+            onClick={() => choose(text, key)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+      {file && <div className="ws-box">{localEditor}</div>}
+      {assistant}
+      <div className="ws-row">
+        <h3>{t("最近文档")}</h3>
+        <Input
+          aria-label={t("按文件名搜索")}
+          placeholder={t("按文件名搜索")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </div>
+      <div className="ws-box ws-recent">
+        {matches.map((a) => (
+          <div key={a.id} className="ws-item">
+            <FileText size={19} />
+            <strong>{artifactFilename(a.path)}</strong>
+            <small>{new Date(a.created_at).toLocaleString()}</small>
+            <Button onClick={() => navigate(`/office/word/${encodeURIComponent(a.id)}`)}>{t("打开")}</Button>
+            <Button
+              icon={<Download size={15} />}
+              onClick={() => void downloadArtifact(a.id, artifactFilename(a.path)).catch(handle)}
+            >
+              {t("下载")}
+            </Button>
+          </div>
+        ))}
+        {retry}
+        {fetching
+          ? t("加载中…")
+          : !failed &&
+            !matches.length &&
+            (items.length ? t("未找到匹配的文档") : t("最近产物中暂未找到 Word 文档。"))}
+        {next !== undefined && !fetching && !failed && (
+          <Button onClick={() => setCursor({offset: next})}>{t("加载更多")}</Button>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,107 @@
+import {act} from "react";
+import {createRoot} from "react-dom/client";
+import {MemoryRouter, Routes, Route} from "react-router-dom";
+import {it, expect, vi} from "vitest";
+import {api} from "../../api";
+import * as client from "../../api";
+import {useChat} from "../../stores/chat";
+import type {Agent, Conversation} from "../../types";
+import {useWorkspace} from "../../stores/workspace";
+import {PreferencesProvider} from "../../preferences/Preferences";
+import {WordStudio} from "./WordStudio";
+
+vi.mock("../../features/artifact-center/WordPreview", () => ({
+  WordPreview: ({filename}: {filename: string}) => <div data-testid="preview">{filename}</div>,
+}));
+
+it("keeps a task draft, filters DOCX artifacts and waits for confirmation before sending", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const file = {
+    id: "d1",
+    path: "folder/Report.DOCX",
+    size_bytes: 100,
+    run_id: "run",
+    tool_name: "word.create",
+    invocation_id: "call",
+    sha256: "1",
+    created_at: "2026-12-31T00:00:00Z",
+  };
+  vi.spyOn(api, "artifacts").mockResolvedValue({
+    items: [file, {...file, id: "d2", path: "private.txt"}],
+    offset: 0,
+    limit: 100,
+    total: 2,
+  });
+  vi.spyOn(api, "artifact").mockResolvedValue(file);
+  const create = vi.spyOn(api, "createConversation").mockRejectedValue(new Error("unexpected"));
+  const previous = useWorkspace.getState();
+  const chat = useChat.getState();
+  const send = vi.fn(async (_files?: readonly File[]) => true);
+  const conversation = {id: "new", agent_id: "writer"} as Conversation;
+  useWorkspace.setState({
+    agents: [{name: "Word 专家", id: "writer"} as Agent],
+    loading: false,
+    addToDock: vi.fn(),
+  });
+  useChat.setState({
+    load: async () => {
+      useChat.setState({conversation});
+    },
+    send,
+  });
+  vi.spyOn(client, "fetchArtifactBlob").mockResolvedValue(new Blob(["sample"]));
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(host);
+  const click = async (text: string) =>
+    act(async () => {
+      const button = Array.from(host.querySelectorAll("button")).find((b) => b.textContent?.trim() === text);
+      expect(button).toBeTruthy();
+      button?.click();
+    });
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={[{pathname: "/office/word", state: {wordPrompt: "测试草稿"}}]}>
+          <PreferencesProvider>
+            <Routes>
+              <Route path="/office/word/:documentId?" element={<WordStudio />} />
+              <Route path="/chat" element={<div>chat</div>} />
+            </Routes>
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    expect(host.querySelector("textarea")?.value).toBe("测试草稿");
+    expect(host.textContent).toContain("Report.DOCX");
+    expect(host.textContent).not.toContain("private.txt");
+    await click("投标书");
+    expect(host.querySelector("textarea")?.value).toContain("投标");
+    await click("打开");
+    expect(host.querySelector('[data-testid="preview"]')?.textContent).toBe("Report.DOCX");
+    await click("质量检查");
+    expect(host.querySelector("textarea")?.value).toContain("只做审阅");
+    expect(create).not.toHaveBeenCalled();
+    create.mockResolvedValue(conversation);
+    await click("发送给 Word 专家");
+    expect(create).toHaveBeenCalledWith("writer", "craft");
+    expect(send.mock.calls[0][0]?.[0].name).toBe("Report.DOCX");
+    expect(useChat.getState().input).toContain("只做审阅");
+    expect(host.textContent).toContain("chat");
+  } finally {
+    await act(async () => root.unmount());
+    host.remove();
+    useWorkspace.setState(previous, true);
+    useChat.setState(chat, true);
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  }
+});

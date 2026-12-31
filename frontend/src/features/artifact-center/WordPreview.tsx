@@ -8,15 +8,38 @@ type Changes = {
   total: number;
   changes: Array<{change: string; author?: string; date?: string; text: string}>;
 };
-type Props = {id: string; filename: string; markdown?: string};
+type Props = {id: string; filename: string; markdown?: string; studio?: boolean};
 
-export function WordPreview({id, filename, markdown}: Props) {
+export function WordPreview({id, filename, markdown, studio}: Props) {
   const {t} = usePreferences();
   const [mode, setMode] = useState<"text" | "pages" | "changes">(markdown === undefined ? "pages" : "text");
   const [text, setText] = useState(markdown);
   const [changes, setChanges] = useState<Changes>();
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
   const [page, setPage] = useState(1);
+  const [outline, setOutline] = useState<Map<number, string>>(new Map());
+  useEffect(() => {
+    if (!studio || !pdf) return;
+    let stopped = false;
+    async function loadOutline(document: PDFDocumentProxy) {
+      const entries = await document.getOutline();
+      const titles = new Map<number, string>();
+      for (const item of (entries ?? []).slice(0, 500)) {
+        if (stopped) return;
+        const dest = typeof item.dest === "string" ? await document.getDestination(item.dest) : item.dest;
+        if (!dest?.[0] && dest?.[0] !== 0) continue;
+        const number = 1 + (typeof dest[0] === "number" ? dest[0] : await document.getPageIndex(dest[0]));
+        if (!titles.has(number)) titles.set(number, item.title);
+      }
+      if (!stopped) setOutline(titles);
+    }
+    void loadOutline(pdf).catch(() => {
+      /* Page navigation works without PDF bookmarks. */
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [pdf, studio]);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [downloadFailed, setDownloadFailed] = useState(false);
@@ -103,92 +126,111 @@ export function WordPreview({id, filename, markdown}: Props) {
     }
   }
   return (
-    <section>
-      <div style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}>
-        <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
-          {t("文档正文")}
-        </Button>
-        <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
-          {t("分页预览")}
-        </Button>
-        <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
-          {t("修订记录")}
-        </Button>
-        <Button disabled={saving} onClick={() => void save(false)}>
-          {t("下载 Word")}
-        </Button>
-        <Button disabled={saving} onClick={() => void save(true)}>
-          {t("下载 PDF")}
-        </Button>
-      </div>
-      {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
-      {failed ? (
-        <p role="alert">{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
-      ) : mode === "text" ? (
-        <pre style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}>
-          {text ?? t("加载中…")}
-        </pre>
-      ) : mode === "changes" ? (
-        <div style={{maxHeight: "60vh", overflow: "auto"}}>
-          {!changes ? (
-            t("加载中…")
-          ) : changes.total === 0 ? (
-            t("暂无修订记录")
-          ) : (
-            <>
-              <p>{t("显示 {0} 条，共 {1} 条修订", changes.changes.length, changes.total)}</p>
-              {changes.changes.map((item, index) => (
-                <article
-                  key={index}
-                  style={{borderBottom: "1px solid #8884", paddingBlock: 10, overflowWrap: "anywhere"}}
-                >
-                  <strong>
-                    {item.change === "ins"
-                      ? t("插入文字")
-                      : item.change === "del"
-                        ? t("删除文字")
-                        : t("其他修订")}
-                  </strong>{" "}
-                  {item.author} {item.date}
-                  <div style={{whiteSpace: "pre-wrap"}}>
-                    {item.change === "del" ? (
-                      <del>{item.text}</del>
-                    ) : item.change === "ins" ? (
-                      <ins>{item.text}</ins>
-                    ) : (
-                      item.text
-                    )}
-                  </div>
-                </article>
-              ))}
-            </>
-          )}
-        </div>
-      ) : !pdf ? (
-        t("加载中…")
-      ) : (
-        <>
-          <div style={{display: "flex", alignItems: "center", justifyContent: "center", gap: 16}}>
-            <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
-              {t("上一页")}
+    <section className={studio && pdf && mode === "pages" ? "ws-preview" : undefined}>
+      {studio && pdf && mode === "pages" && (
+        <aside className="ws-pages">
+          <strong>{t("页面导航")}</strong>
+          {Array.from({length: pdf.numPages}, (_, i) => i + 1).map((n) => (
+            <Button
+              key={n}
+              type={n === page ? "primary" : "text"}
+              aria-pressed={n === page}
+              onClick={() => setPage(n)}
+            >
+              {t("第 {0} 页", n)} {outline.get(n)}
             </Button>
-            <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
-            <Button disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
-              {t("下一页")}
-            </Button>
-          </div>
-          <div
-            key={page}
-            style={{maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}}
-          >
-            <canvas
-              ref={canvas}
-              aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
-              style={{width: "100%", display: "block"}}
-            />
-          </div>
-        </>
+          ))}
+        </aside>
       )}
+      <div style={{minWidth: 0}}>
+        <div style={{display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", marginBottom: 12}}>
+          <Button aria-pressed={mode === "text"} onClick={() => setMode("text")}>
+            {t("文档正文")}
+          </Button>
+          <Button aria-pressed={mode === "pages"} onClick={() => setMode("pages")}>
+            {t("分页预览")}
+          </Button>
+          <Button aria-pressed={mode === "changes"} onClick={() => setMode("changes")}>
+            {t("修订记录")}
+          </Button>
+          <Button disabled={saving} onClick={() => void save(false)}>
+            {t("下载 Word")}
+          </Button>
+          <Button disabled={saving} onClick={() => void save(true)}>
+            {t("下载 PDF")}
+          </Button>
+        </div>
+        {downloadFailed && <p role="alert">{t("下载失败，请检查权限或文件。")}</p>}
+        {failed ? (
+          <p role="alert">{t("无法预览，请检查权限、文件或 LibreOffice。")}</p>
+        ) : mode === "text" ? (
+          <pre
+            style={{maxHeight: "60vh", overflow: "auto", whiteSpace: "pre-wrap", overflowWrap: "anywhere"}}
+          >
+            {text ?? t("加载中…")}
+          </pre>
+        ) : mode === "changes" ? (
+          <div style={{maxHeight: "60vh", overflow: "auto"}}>
+            {!changes ? (
+              t("加载中…")
+            ) : changes.total === 0 ? (
+              t("暂无修订记录")
+            ) : (
+              <>
+                <p>{t("显示 {0} 条，共 {1} 条修订", changes.changes.length, changes.total)}</p>
+                {changes.changes.map((item, index) => (
+                  <article
+                    key={index}
+                    style={{borderBottom: "1px solid #8884", paddingBlock: 10, overflowWrap: "anywhere"}}
+                  >
+                    <strong>
+                      {item.change === "ins"
+                        ? t("插入文字")
+                        : item.change === "del"
+                          ? t("删除文字")
+                          : t("其他修订")}
+                    </strong>{" "}
+                    {item.author} {item.date}
+                    <div style={{whiteSpace: "pre-wrap"}}>
+                      {item.change === "del" ? (
+                        <del>{item.text}</del>
+                      ) : item.change === "ins" ? (
+                        <ins>{item.text}</ins>
+                      ) : (
+                        item.text
+                      )}
+                    </div>
+                  </article>
+                ))}
+              </>
+            )}
+          </div>
+        ) : !pdf ? (
+          t("加载中…")
+        ) : (
+          <>
+            <div style={{display: "flex", alignItems: "center", justifyContent: "center", gap: 16}}>
+              <Button disabled={page <= 1} onClick={() => setPage(page - 1)}>
+                {t("上一页")}
+              </Button>
+              <span aria-live="polite">{t("第 {0} 页，共 {1} 页", page, pdf.numPages)}</span>
+              <Button disabled={page >= pdf.numPages} onClick={() => setPage(page + 1)}>
+                {t("下一页")}
+              </Button>
+            </div>
+            <div
+              key={page}
+              style={{maxHeight: "65vh", overflow: "auto", background: "#e8edf2", padding: 12, marginTop: 8}}
+            >
+              <canvas
+                ref={canvas}
+                aria-label={t("第 {0} 页，共 {1} 页", page, pdf.numPages)}
+                style={{width: "100%", display: "block"}}
+              />
+            </div>
+          </>
+        )}
+      </div>
     </section>
   );
 }

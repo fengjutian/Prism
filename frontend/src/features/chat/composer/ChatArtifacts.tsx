@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
+import {WordStudioButton} from "../../artifact-center/WordStudioButton";
 import {isTauri} from "../../../desktop/runtime";
 import {artifactFilename, isImageArtifact} from "../../../shared/artifactMedia";
 import {ArtifactImage, ArtifactThumbnail} from "@shared/app/ArtifactImage";
@@ -464,6 +465,7 @@ export function ChatArtifacts({
                                     {t("预览")}
                                   </Button>
                                 )}
+                                {/\.docx$/i.test(filename) && <WordStudioButton id={item.id} />}
                                 {folderButton({artifactId: item.id})}
                                 <ResultDownload save={() => downloadArtifact(item.id, filename)} />
                                 <Button

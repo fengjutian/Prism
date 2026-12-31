@@ -1,5 +1,6 @@
 import {
   Activity,
+  FileText,
   ClipboardList,
   ClipboardCheck as AuditOutlined,
   ChartNoAxesColumn as BarChartOutlined,
@@ -58,6 +59,7 @@ export const navigation: NavGroup[] = [
       {id: "crawler", label: "爬虫", title: "网页爬虫", icon: <Bug />},
       {id: "memory", label: "记忆", title: "长期记忆", icon: <BulbOutlined />},
       {id: "artifacts", label: "产物", title: "产物", icon: <InboxOutlined />},
+      {id: "office", label: "智能办公", title: "Word 工作台", icon: <FileText />},
       {id: "git", label: "仓库", title: "代码仓库", icon: <BranchesOutlined />},
       {id: "terminal", label: "终端", title: "命令终端", icon: <SquareTerminal />},
     ],

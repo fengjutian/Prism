@@ -524,6 +524,9 @@ export function TasksPage() {
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
             {isWord && (
               <section>
+                <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
+                  {t("进入 Word 工作台")}
+                </Button>
                 <h4>{t("企业模板中心")}</h4>
                 <div style={{display: "flex", gap: 8, flexWrap: "wrap"}}>
                   {wordTemplates.map(([key, label]) => (

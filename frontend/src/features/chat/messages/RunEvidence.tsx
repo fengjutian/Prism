@@ -7,6 +7,7 @@ import type {RunEvent, ToolResultEntry} from "../../../types";
 
 import {runDeliverables} from "./runDeliverables";
 import {WordPreview} from "../../artifact-center/WordPreview";
+import {WordStudioButton} from "../../artifact-center/WordStudioButton";
 
 type Timing = {model?: number; tools: number; retries: string[]};
 
@@ -228,6 +229,7 @@ export function RunFiles({results}: {results: readonly ToolResultEntry[]}) {
             <span className="run-attachment-name" title={filename}>
               {filename}
             </span>
+            {extension === "docx" && <WordStudioButton id={id} />}
             {["svg", "pdf", "png", "pptx", "docx"].includes(extension) && (
               <Button type="text" title={t("预览")} aria-label={t("预览")} onClick={() => setPreview(id)}>
                 <Eye size={16} aria-hidden="true" />
