@@ -440,7 +440,7 @@ export function WordEditor({
   }
   return (
     <section className="ws-local">
-      <div className="ws-actions">
+      <div className="ws-actions ws-engine">
         <Button
           type="primary"
           disabled={busy || invalid}
@@ -470,7 +470,7 @@ export function WordEditor({
       ) : (
         <>
           {recovery && position === 0 && (
-            <div className="ws-row">
+            <div className="word-studio-row">
               <span>{t("发现本次登录期间保留的修改稿。")}</span>
               <Button
                 disabled={dirty || busy}
@@ -489,110 +489,114 @@ export function WordEditor({
               </Button>
             </div>
           )}
-          <div className="ws-row">
-            <strong>{base ? t("已更新文档副本") : t("已修改 {0} 段", edits.size)}</strong>
-            <div className="ws-actions">
-              <Button disabled={busy || dirty || !position} onClick={() => move(history, position - 1)}>
-                {t("撤销")}
-              </Button>
-              <Button
-                disabled={busy || dirty || position === history.length - 1}
-                onClick={() => move(history, position + 1)}
-              >
-                {t("重做")}
-              </Button>
-              <Button
-                disabled={busy || dirty}
-                type="primary"
-                onClick={async () => {
-                  try {
-                    if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null)
-                      setSaved(history[position]);
-                    setError(false);
-                  } catch {
-                    setError(true);
-                  }
-                }}
-              >
-                {t("另存副本")}
-              </Button>
-            </div>
-          </div>
-          <WordObjects key={generation} objects={doc.objects} busy={busy || dirty} apply={structural} />
-          <WordHistory
-            key={JSON.stringify([scope, generation])}
-            scope={scope}
-            busy={busy || dirty}
-            pack={() => doc.pack(edits)}
-            restore={structural}
-          />
-          <small>
-            {unsaved
-              ? t("修改仅保存在当前页面。离开前请另存副本。")
-              : t("按 Enter 分段。每次应用后可撤销，另存时写入原生 Word 段落。")}
-          </small>
-          <div className="ws-actions">
-            {(
-              [
-                ["all", t("全部")],
-                ["body", t("正文")],
-                ["cells", t("表格")],
-                ["changed", t("仅看修改")],
-              ] as const
-            ).map(([key, text]) => (
-              <Button
-                key={key}
-                size="small"
-                disabled={dirty}
-                aria-pressed={filter === key}
-                type={filter === key ? "primary" : "default"}
-                onClick={() => {
-                  setFilter(key);
-                  setPage(0);
-                  setLimit(50);
-                  setQuery("");
-                  const first = doc.displayRows.find(
-                    (r) =>
-                      r.editable &&
-                      (key === "all" ||
-                        (key === "body" && !r.cell) ||
-                        (key === "cells" && r.cell) ||
-                        (key === "changed" && edits.has(r.index))),
-                  );
-                  setActive(first?.index ?? -1);
-                  setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
-                  resetFormatting();
-                }}
-              >
-                {text}
-              </Button>
-            ))}
-          </div>
-          {error && <p role="alert">{t("保存失败，请重试。")}</p>}
-          <div className="ws-actions">
-            <Button
-              aria-pressed={paper}
-              onClick={() => {
-                setPaper(!paper);
-                setPage(0);
-              }}
-            >
-              {paper ? t("返回段落列表") : t("模拟纸张编辑")}
-            </Button>
-            {paper && (
-              <>
-                <Button disabled={!current || dirty || busy} onClick={() => turnPage(current - 1)}>
-                  {t("上一页")}
+          <div className="ws-document-tools">
+            <div className="word-studio-row">
+              <strong>{base ? t("已更新文档副本") : t("已修改 {0} 段", edits.size)}</strong>
+              <div className="ws-actions">
+                <Button disabled={busy || dirty || !position} onClick={() => move(history, position - 1)}>
+                  {t("撤销")}
                 </Button>
-                <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
                 <Button
-                  disabled={current >= pages.length - 1 || dirty || busy}
-                  onClick={() => turnPage(current + 1)}
+                  disabled={busy || dirty || position === history.length - 1}
+                  onClick={() => move(history, position + 1)}
                 >
-                  {t("下一页")}
+                  {t("重做")}
                 </Button>
-              </>
-            )}
+                <Button
+                  disabled={busy || dirty}
+                  type="primary"
+                  onClick={async () => {
+                    try {
+                      if ((await saveResultBlob(doc.save(edits, filename), filename)) !== null)
+                        setSaved(history[position]);
+                      setError(false);
+                    } catch {
+                      setError(true);
+                    }
+                  }}
+                >
+                  {t("另存副本")}
+                </Button>
+              </div>
+            </div>
+            <WordObjects key={generation} objects={doc.objects} busy={busy || dirty} apply={structural} />
+            <WordHistory
+              key={JSON.stringify([scope, generation])}
+              scope={scope}
+              busy={busy || dirty}
+              pack={() => doc.pack(edits)}
+              restore={structural}
+            />
+          </div>
+          <div className="ws-actions ws-view-options">
+            <small>
+              {unsaved
+                ? t("修改仅保存在当前页面。离开前请另存副本。")
+                : t("按 Enter 分段。每次应用后可撤销，另存时写入原生 Word 段落。")}
+            </small>
+            <div className="ws-actions">
+              {(
+                [
+                  ["all", t("全部")],
+                  ["body", t("正文")],
+                  ["cells", t("表格")],
+                  ["changed", t("仅看修改")],
+                ] as const
+              ).map(([key, text]) => (
+                <Button
+                  key={key}
+                  size="small"
+                  disabled={dirty}
+                  aria-pressed={filter === key}
+                  type={filter === key ? "primary" : "default"}
+                  onClick={() => {
+                    setFilter(key);
+                    setPage(0);
+                    setLimit(50);
+                    setQuery("");
+                    const first = doc.displayRows.find(
+                      (r) =>
+                        r.editable &&
+                        (key === "all" ||
+                          (key === "body" && !r.cell) ||
+                          (key === "cells" && r.cell) ||
+                          (key === "changed" && edits.has(r.index))),
+                    );
+                    setActive(first?.index ?? -1);
+                    setDraft(first ? (edits.get(first.index)?.text ?? first.text) : "");
+                    resetFormatting();
+                  }}
+                >
+                  {text}
+                </Button>
+              ))}
+            </div>
+            {error && <p role="alert">{t("保存失败，请重试。")}</p>}
+            <div className="ws-actions">
+              <Button
+                aria-pressed={paper}
+                onClick={() => {
+                  setPaper(!paper);
+                  setPage(0);
+                }}
+              >
+                {paper ? t("返回段落列表") : t("模拟纸张编辑")}
+              </Button>
+              {paper && (
+                <>
+                  <Button disabled={!current || dirty || busy} onClick={() => turnPage(current - 1)}>
+                    {t("上一页")}
+                  </Button>
+                  <small>{t("估算分页 {0} / {1} · 点击段落编辑", current + 1, pages.length)}</small>
+                  <Button
+                    disabled={current >= pages.length - 1 || dirty || busy}
+                    onClick={() => turnPage(current + 1)}
+                  >
+                    {t("下一页")}
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
           <div className={paper ? "ws-paragraphs ws-paper" : "ws-paragraphs"}>
             <aside
@@ -648,7 +652,7 @@ export function WordEditor({
               <div className="ws-edit-body">
                 <strong>{label(row)}</strong>
                 {selection && (
-                  <div className="ws-row">
+                  <div className="word-studio-row">
                     <small>
                       {t("已选中「{0}」", draft.slice(selection.start, selection.end).slice(0, 40))}
                     </small>
@@ -672,6 +676,20 @@ export function WordEditor({
                       : t("请去掉制表符，每次最多新增 1000 段。")}
                   </small>
                 )}
+                <div className="ws-actions ws-apply">
+                  <Button
+                    disabled={busy || !dirty}
+                    onClick={() => {
+                      setDraft(original);
+                      resetFormatting();
+                    }}
+                  >
+                    {t("放弃修改")}
+                  </Button>
+                  <Button type="primary" disabled={busy || !dirty || invalid} onClick={apply}>
+                    {t("应用到副本")}
+                  </Button>
+                </div>
                 {expert && (
                   <WordRewrite
                     key={JSON.stringify([generation, active, draft, selection])}
@@ -717,20 +735,6 @@ export function WordEditor({
                     </p>
                   </div>
                 )}
-                <div className="ws-actions">
-                  <Button
-                    disabled={busy || !dirty}
-                    onClick={() => {
-                      setDraft(original);
-                      resetFormatting();
-                    }}
-                  >
-                    {t("放弃修改")}
-                  </Button>
-                  <Button type="primary" disabled={busy || !dirty || invalid} onClick={apply}>
-                    {t("应用到副本")}
-                  </Button>
-                </div>
               </div>
             )}
           </div>

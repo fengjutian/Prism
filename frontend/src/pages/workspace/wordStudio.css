@@ -9,6 +9,63 @@
 .ws-local {
   container-type: inline-size;
 }
+.ws-local .ws-actions {
+  gap: 6px;
+}
+.ws-local .ws-engine > :nth-child(2) {
+  width: min(220px, 100%);
+}
+.ws-local .ws-engine > small {
+  flex: 1 1 300px;
+}
+.ws-document-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws-document-tools > .word-studio-row {
+  margin-right: auto;
+}
+.ws-document-tools > section {
+  min-width: 0;
+  max-width: 100%;
+}
+.ws-document-tools > section:has(> :nth-child(2)) {
+  flex-basis: 100%;
+}
+.ws-local .ws-view-options {
+  gap: 12px;
+  padding-block: 9px;
+  border-block: 1px solid var(--border);
+}
+.ws-view-options > small {
+  order: 1;
+  margin-left: auto;
+}
+.ws-local .ws-apply {
+  justify-content: flex-end;
+}
+.ws-edit-body > textarea {
+  box-sizing: border-box;
+  height: clamp(135px, 21vh, 260px);
+  resize: vertical;
+}
+.ws-edit-body > .ws-apply + div:not(.ws-diff) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.ws-apply + div > :first-child {
+  flex: 1 1 200px;
+  min-width: 0;
+}
+.ws-apply + div > :is(small, p, .ws-diff) {
+  flex-basis: 100%;
+}
 @container (min-width: 760px) {
   .ws-local .ws-paragraphs.ws-paper {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
@@ -31,14 +88,20 @@
 }
 .ws-paragraphs {
   display: grid;
-  grid-template-columns: minmax(180px, 30%) minmax(0, 1fr);
+  grid-template-columns: clamp(180px, 26cqi, 300px) minmax(0, 1fr);
   gap: 18px;
 }
 .ws-paragraphs aside {
-  max-height: 56vh;
+  max-height: clamp(300px, calc(100dvh - 416px), 65vh);
   overflow: auto;
   gap: 6px;
   padding: 2px;
+}
+.ws-paragraphs:not(.ws-paper) aside > :first-child {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
 }
 .ws-paragraphs aside button {
   height: auto;
@@ -168,15 +231,19 @@
   resize: vertical;
 }
 @container (min-width: 961px) {
-  .ws-reading .ws-write {
+  .ws-editor .ws-write {
     display: flex;
     flex-direction: column;
     align-self: stretch;
   }
-  .ws-reading .ws-write textarea {
+  .ws-editor .ws-write textarea {
+    max-height: 65vh;
     flex: 1 1 160px;
     height: auto;
     resize: none;
+  }
+  .ws-editor .ws-write > .word-studio-row:last-child {
+    margin-top: auto;
   }
 }
 .ws-editor .ws-write > .word-studio-row:last-child {
