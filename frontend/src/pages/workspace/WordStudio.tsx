@@ -91,8 +91,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   const [fetching, setFetching] = useState(true);
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
-  const [draft, setDraft] = useState(initial);
   const [file, setFile] = useState<File>();
+  const homeDraft = useState(initial);
+  const localDraft = useState("");
+  const [draft, setDraft] = file ? localDraft : homeDraft;
   const [edited, setEdited] = useState<File>();
   const [dirty, setDirty] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -112,8 +114,10 @@ function Studio({id, initial}: {id?: string; initial: string}) {
   }
   const [selected, setSelected] = useState("");
   const [creating, setCreating] = useState(false);
+  const [showExpert, setShowExpert] = useState(false);
   const editor = useRef<HTMLDivElement>(null);
-  const templates = useRef<HTMLDivElement>(null);
+  const [activeTemplate, setActiveTemplate] = useState<string>();
+  const [templateDrafts, setTemplateDrafts] = useState<Record<string, string>>({});
   const mounted = useRef(true);
   useEffect(() => {
     mounted.current = true;
@@ -226,37 +230,30 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         onUnsaved={setUnsaved}
       />
     ) : null;
+  const discardDialog = pending && (
+    <Modal
+      open
+      title={t("放弃未保存的修改？")}
+      okText={t("放弃修改")}
+      cancelText={t("取消")}
+      onCancel={() => setPending(undefined)}
+      onOk={() => {
+        setPending(undefined);
+        pending();
+      }}
+    >
+      {t("当前修改尚未另存。继续后将丢失本页的修改。")}
+    </Modal>
+  );
   const assistant = (
     <div className="ws-box ws-write" ref={editor}>
-      {pending && (
-        <Modal
-          open
-          title={t("放弃未保存的修改？")}
-          okText={t("放弃修改")}
-          cancelText={t("取消")}
-          onCancel={() => setPending(undefined)}
-          onOk={() => {
-            setPending(undefined);
-            pending();
-          }}
-        >
-          {t("当前修改尚未另存。继续后将丢失本页的修改。")}
-        </Modal>
-      )}
+      {!file && discardDialog}
       <div className="word-studio-row">
         <strong>
           <Sparkles size={16} /> {t("Word 专家")}
         </strong>
         <PromptAssistant source={draft} hasAttachments={Boolean(name)} disabled={busy} onApply={setDraft} />
       </div>
-      {file && (
-        <div className="word-studio-row">
-          <span>{file.name}</span>
-          <Button size="small" disabled={busy} onClick={() => guard(() => replaceFile())}>
-            {t("移除附件")}
-          </Button>
-        </div>
-      )}
       {name && (
         <div className="ws-actions">
           <Button
@@ -358,6 +355,103 @@ function Studio({id, initial}: {id?: string; initial: string}) {
       <Button onClick={() => setCursor({...cursor})}>{t("重试")}</Button>
     </div>
   );
+  const gallery = (
+    <div className="ws-box ws-templates">
+      <strong>{t("企业模板中心")}</strong>
+      <div className="ws-template-grid">
+        {wordTaskPrompts(t).map(([key, label, text]) => {
+          const Icon = templateIcons[key] ?? FileText;
+          return (
+            <Button
+              key={key}
+              icon={<Icon size={20} />}
+              disabled={busy}
+              aria-pressed={(activeTemplate ?? selected) === key}
+              type={(activeTemplate ?? selected) === key ? "primary" : "default"}
+              onClick={() => (activeTemplate === undefined ? choose(text, key) : setActiveTemplate(key))}
+            >
+              {label}
+            </Button>
+          );
+        })}
+      </div>
+    </div>
+  );
+  if (activeTemplate !== undefined) {
+    const template = wordTaskPrompts(t).find(([key]) => key === activeTemplate);
+    const content = templateDrafts[activeTemplate] ?? template?.[2] ?? "";
+    return (
+      <div key="template-center" className="workspace-page word-studio">
+        <div className="ws-actions">
+          <Button icon={<ArrowLeft size={16} />} onClick={() => setActiveTemplate(undefined)}>
+            {t("返回工作台")}
+          </Button>
+        </div>
+        {gallery}
+        {template && (
+          <section className="ws-box ws-edit-body">
+            <div className="word-studio-row">
+              <strong>{template[1]}</strong>
+              <Button
+                type="primary"
+                disabled={!content.trim()}
+                onClick={() => {
+                  setActiveTemplate(undefined);
+                  choose(content, activeTemplate);
+                  requestAnimationFrame(() => editor.current?.querySelector("textarea")?.focus());
+                }}
+              >
+                {t("套用模板")}
+              </Button>
+            </div>
+            <Textarea
+              key={activeTemplate}
+              aria-label={t("编辑模板")}
+              rows={12}
+              value={content}
+              onChange={(e) => setTemplateDrafts({...templateDrafts, [activeTemplate]: e.target.value})}
+            />
+            <small>{t("确认后将要求填入 Word 专家写作区，由你检查并发送。")}</small>
+          </section>
+        )}
+      </div>
+    );
+  }
+  if (file)
+    return (
+      <div key="local-document" className="workspace-page word-studio">
+        {discardDialog}
+        <div className="word-studio-row">
+          <div className="ws-actions">
+            <Button
+              disabled={busy}
+              icon={<ArrowLeft size={16} />}
+              onClick={() =>
+                guard(() => {
+                  setShowExpert(false);
+                  localDraft[1]("");
+                  replaceFile();
+                })
+              }
+            >
+              {t("返回工作台")}
+            </Button>
+            <strong>{file.name}</strong>
+          </div>
+          <Button
+            icon={<Sparkles size={16} />}
+            aria-expanded={showExpert}
+            onClick={() => setShowExpert(!showExpert)}
+          >
+            {t("Word 专家")}
+          </Button>
+        </div>
+        <div className={showExpert ? "ws-editor" : undefined}>
+          <div className="ws-box">{localEditor}</div>
+          {showExpert && assistant}
+        </div>
+      </div>
+    );
   if (id)
     return (
       <div className="workspace-page word-studio">
@@ -408,7 +502,6 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             guard(() => {
               if ("file" in result) {
                 replaceFile(result.file);
-                setSelected("");
               } else {
                 replaceFile();
                 choose(result.text, result.template);
@@ -428,7 +521,6 @@ function Studio({id, initial}: {id?: string; initial: string}) {
           onClick={() => {
             guard(() => {
               replaceFile(blankWord(t("空白文档.docx")));
-              choose("");
             });
           }}
         >
@@ -447,40 +539,19 @@ function Studio({id, initial}: {id?: string; initial: string}) {
             }
             guard(() => {
               replaceFile(f);
-              choose("");
             });
           }}
         >
           {t("导入文档")}
         </FilePicker>
-        <Button onClick={() => templates.current?.scrollIntoView?.({behavior: "smooth"})}>
+        <Button disabled={busy} onClick={() => setActiveTemplate(selected || "minutes")}>
           <LayoutTemplate />
           {t("模板中心")}
         </Button>
       </div>
-      {file && <div className="ws-box">{localEditor}</div>}
       <div className="ws-compose">
         {assistant}
-        <div ref={templates} className="ws-box ws-templates">
-          <strong>{t("企业模板中心")}</strong>
-          <div className="ws-template-grid">
-            {wordTaskPrompts(t).map(([key, label, text]) => {
-              const Icon = templateIcons[key] ?? FileText;
-              return (
-                <Button
-                  key={key}
-                  icon={<Icon size={20} />}
-                  disabled={busy}
-                  aria-pressed={selected === key}
-                  type={selected === key ? "primary" : "default"}
-                  onClick={() => choose(text, key)}
-                >
-                  {label}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
+        {gallery}
       </div>
       <section className="ws-box ws-recent" ref={recent} aria-busy={fetching}>
         <div className="word-studio-row">
