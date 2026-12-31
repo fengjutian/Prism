@@ -10,7 +10,7 @@ import type {IWorkbookData} from "@univerjs/presets";
 import "./grid.css";
 
 const Chart = lazy(() => import("./GridChart"));
-type Snapshot = {data: IWorkbookData; time: string};
+type Snapshot = {data: IWorkbookData; id: number; time: string};
 function read(range: NonNullable<ReturnType<Engine["book"]["getActiveRange"]>>) {
   const area = range.getRange();
   if ((area.endRow - area.startRow + 1) * (area.endColumn - area.startColumn + 1) > 50000) throw Error();
@@ -83,7 +83,11 @@ export default function GridStudio({
         engine.current = instance;
         function snapshot() {
           if (disposed) return;
-          const next = {data: instance.book.save(), time: new Date().toLocaleTimeString()};
+          const next = {
+            id: performance.now(),
+            data: instance.book.save(),
+            time: new Date().toLocaleTimeString(),
+          };
           save((prev) => [next, ...prev.slice(0, 3)]);
         }
         snapshot();
@@ -139,7 +143,7 @@ export default function GridStudio({
     if ((mode === "diff" || mode === "reconcile") && !second) throw Error();
     if (mode === "trace") {
       const output: Matrix = [[t("单元格"), t("公式"), t("引用区域")]];
-      range.getFormulas().forEach((row, r) =>
+      range.getFormulas().forEach((row, r) => {
         row.forEach((formula, c) => {
           if (formula)
             output.push([
@@ -152,8 +156,8 @@ export default function GridStudio({
                 .match(/(?:'[^']+'!|[\w]+!)?\$?[A-Z]{1,3}\$?\d+(?::\$?[A-Z]{1,3}\$?\d+)?/gi)
                 ?.join(", ") ?? "",
             ]);
-        }),
-      );
+        });
+      });
       show(output);
       return;
     }
@@ -335,9 +339,9 @@ export default function GridStudio({
             </FilePicker>
             <strong>{t("会话快照（最多 4 份）")}</strong>
             <div className="xs-actions">
-              {history.map((item, i) => (
+              {history.map((item) => (
                 <Button
-                  key={item.time + i}
+                  key={item.id}
                   onClick={() => {
                     reset();
                     setReady(false);
@@ -359,7 +363,7 @@ export default function GridStudio({
               disabled={busy || working || !prompt.trim()}
               onClick={() =>
                 void run(async () =>
-                  send(await file(), prompt + "\n" + t("先提供变更预览，等我确认后再生成副本。")),
+                  send(await file(), `${prompt}\n${t("先提供变更预览，等我确认后再生成副本。")}`),
                 )
               }
             >

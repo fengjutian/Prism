@@ -17,7 +17,8 @@ it("opens the template gallery from recent presentations and edits slide order",
   const root = createRoot(host);
   const click = async (label: string) =>
     act(async () => {
-      const button = Array.from(host.querySelectorAll("button")).find(
+      const scope = document.querySelector(".ppt-gallery") ?? host;
+      const button = Array.from(scope.querySelectorAll("button")).find(
         (b) => b.getAttribute("aria-label") === label || b.textContent?.startsWith(label),
       );
       expect(button).toBeTruthy();
@@ -36,6 +37,10 @@ it("opens the template gallery from recent presentations and edits slide order",
     expect(list).toHaveBeenCalledWith(expect.objectContaining({filename: ".pptx"}));
     expect(host.querySelector(".ws-home")).toBeTruthy();
     expect(host.querySelector("textarea")).toBeNull();
+    const empty = host.querySelector('.ws-recent [role="status"]');
+    expect(empty?.textContent).toBe("暂无演示文稿");
+    expect(empty?.querySelector("svg")).toBeTruthy();
+    await click("模板中心");
     await click("经营汇报");
     expect(host.querySelectorAll(".ppt-slides li")).toHaveLength(4);
     await click("下一页");
