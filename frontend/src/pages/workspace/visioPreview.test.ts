@@ -26,3 +26,33 @@ it("rejects broken drawings and non-Visio archives", () => {
   expect(() => drawingPages(zipSync({"visio/pages/page1.xml": encode("<broken>")}))).toThrow();
   expect(() => drawingPages(zipSync({"word/document.xml": encode("<doc/>")}))).toThrow();
 });
+
+it("uses embedded swimlanes before drawing native container shapes", () => {
+  const flow = {
+    lanes: ["员工", "主管"],
+    nodes: [
+      {id: "a", text: "提交", lane: 1},
+      {id: "b", text: "审批", lane: 2},
+    ],
+    edges: [{from: "a", to: "b", label: "申请"}],
+  };
+  const [page] = drawingPages(
+    zipSync({
+      "prism/flow.json": encode(JSON.stringify({pages: [flow]})),
+      "visio/pages/page1.xml": encode("<PageContents/>"),
+    }),
+  );
+  expect(page.flow).toEqual(flow);
+});
+it("translates child pins and ignores empty group wrappers when metadata is invalid", () => {
+  const [page] = drawingPages(
+    zipSync({
+      "prism/flow.json": encode("invalid"),
+      "visio/pages/page1.xml": encode(
+        `<PageContents><Shapes><Shape ID="1" Type="Group"><Cell N="PinX" V="7"/><Cell N="PinY" V="8"/><Cell N="Width" V="4"/><Cell N="Height" V="4"/><Shapes><Shape ID="2"><Cell N="PinX" V="1"/><Cell N="PinY" V="1"/><Cell N="Width" V="2"/><Cell N="Height" V="1"/><Text>审批</Text></Shape></Shapes></Shape></Shapes></PageContents>`,
+      ),
+    }),
+  );
+  expect(page.nodes).toHaveLength(1);
+  expect(page.nodes[0]).toMatchObject({x: 5, y: -7.5});
+});

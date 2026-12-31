@@ -1,0 +1,70 @@
+.word-studio.visio-detail {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+  box-sizing: border-box;
+}
+.visio-detail > .word-studio-row {
+  flex-wrap: nowrap;
+}
+.visio-detail h2 {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 17px;
+}
+.visio-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(265px, 24cqi, 340px);
+  gap: 14px;
+  min-height: 0;
+}
+.visio-columns > .ws-write {
+  align-self: stretch;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  overflow: auto;
+  gap: 12px;
+}
+.visio-columns > .ws-write:last-child {
+  grid-template-rows: auto minmax(130px, 1fr) auto auto;
+}
+.visio-columns textarea {
+  height: 100%;
+  box-sizing: border-box;
+  resize: none;
+}
+.visio-tools,
+.visio-tools > span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.visio-tools {
+  flex-wrap: wrap;
+}
+.visio-sheet {
+  min-height: 0;
+  overflow: auto;
+  background: radial-gradient(var(--border) 0.7px, transparent 0.9px) center / 18px 18px;
+  border-radius: 8px;
+}
+.visio-sheet svg {
+  display: block;
+  margin: auto;
+  max-width: none;
+}
+@container (max-width: 840px) {
+  .visio-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(460px, 65vh) auto;
+  }
+  .visio-detail > .word-studio-row {
+    flex-wrap: wrap;
+  }
+}

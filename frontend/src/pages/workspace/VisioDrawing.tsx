@@ -1,3 +1,5 @@
+import {VisioFlow} from "./VisioFlow";
+import "./visioDrawing.css";
 import {Button, Textarea} from "@prism/ui";
 import {ArrowLeft, ZoomIn, ZoomOut} from "lucide-react";
 import {useEffect, useState, useRef} from "react";
@@ -118,100 +120,117 @@ export function VisioDrawing({
   }, [source, name]);
   const current = pages?.[page];
   return (
-    <div className="workspace-page word-studio">
+    <div className="workspace-page word-studio visio-detail">
       <div className="word-studio-row">
         <Button disabled={busy} icon={<ArrowLeft size={16} />} onClick={close}>
           {t("最近图纸")}
         </Button>
-        <h2>{name}</h2>
+        <h2 title={name}>{name}</h2>
         {!(source instanceof File) && (
           <Button onClick={() => void downloadArtifact(source.id, name).catch(useUi.getState().handle)}>
             {t("下载原件")}
           </Button>
         )}
       </div>
-      <div className="ws-editor">
+      <div className="visio-columns">
         <section className="ws-box ws-write">
           <div className="word-studio-row">
             <h3>{t("结构预览")}</h3>
             {pages && (
-              <div className="ws-actions">
-                <Button disabled={!page} onClick={() => setPage(page - 1)}>
-                  {t("上一页")}
-                </Button>
-                {page + 1} / {pages.length}
-                <Button disabled={page + 1 === pages.length} onClick={() => setPage(page + 1)}>
-                  {t("下一页")}
-                </Button>
-                <Button
-                  aria-label={t("缩小画布")}
-                  disabled={zoom <= 100}
-                  icon={<ZoomOut size={16} />}
-                  onClick={() => setZoom(zoom - 25)}
-                />
-                {zoom}%
-                <Button
-                  aria-label={t("放大画布")}
-                  disabled={zoom >= 300}
-                  icon={<ZoomIn size={16} />}
-                  onClick={() => setZoom(zoom + 25)}
-                />
+              <div className="visio-tools">
+                {pages.length > 1 && (
+                  <span>
+                    <Button disabled={!page} onClick={() => setPage(page - 1)}>
+                      {t("上一页")}
+                    </Button>
+                    {page + 1} / {pages.length}
+                    <Button disabled={page + 1 === pages.length} onClick={() => setPage(page + 1)}>
+                      {t("下一页")}
+                    </Button>
+                  </span>
+                )}
+                <span>
+                  <Button
+                    aria-label={t("缩小画布")}
+                    disabled={zoom <= 50}
+                    icon={<ZoomOut size={16} />}
+                    onClick={() => setZoom(zoom - 25)}
+                  />
+                  <Button
+                    type="text"
+                    title={t("适应页面")}
+                    aria-label={t("适应页面")}
+                    onClick={() => setZoom(100)}
+                  >
+                    {zoom}%
+                  </Button>
+                  <Button
+                    aria-label={t("放大画布")}
+                    disabled={zoom >= 300}
+                    icon={<ZoomIn size={16} />}
+                    onClick={() => setZoom(zoom + 25)}
+                  />
+                </span>
               </div>
             )}
           </div>
-          {failed || (current && !(current.nodes.length || current.lines.length)) ? (
+          {failed || (current && !current.flow && !(current.nodes.length || current.lines.length)) ? (
             <p role="alert">{file ? t("此图纸无法预览，可提交给专家处理。") : t("加载图纸失败")}</p>
           ) : current ? (
-            <div style={{overflow: "auto", height: "60vh"}}>
-              <svg
-                role="img"
-                aria-label={name}
-                viewBox={current.viewBox}
-                width={`${zoom}%`}
-                height={`${zoom}%`}
-              >
-                {current.lines.map((l) => (
-                  <line
-                    key={l.id}
-                    x1={l.x1}
-                    y1={l.y1}
-                    x2={l.x2}
-                    y2={l.y2}
-                    stroke="currentColor"
-                    strokeWidth=".018"
-                  />
-                ))}
-                {current.nodes.map((n) => (
-                  <g key={n.id}>
-                    <title>{n.label}</title>
-                    <rect
-                      x={n.x}
-                      y={n.y}
-                      width={n.width}
-                      height={n.height}
-                      rx=".05"
-                      stroke="var(--accent)"
-                      strokeWidth=".016"
-                      fill="var(--surface)"
-                      fillOpacity=".85"
+            <div className="visio-sheet" key={page}>
+              {current.flow ? (
+                <VisioFlow flow={current.flow} zoom={zoom} name={name} />
+              ) : (
+                <svg
+                  role="img"
+                  aria-label={name}
+                  viewBox={current.viewBox}
+                  width={`${zoom}%`}
+                  height={`${zoom}%`}
+                >
+                  {current.lines.map((l) => (
+                    <line
+                      key={l.id}
+                      x1={l.x1}
+                      y1={l.y1}
+                      x2={l.x2}
+                      y2={l.y2}
+                      stroke="currentColor"
+                      strokeWidth=".018"
                     />
-                    <text
-                      x={n.x + n.width / 2}
-                      y={n.y + n.height / 2}
-                      textAnchor="middle"
-                      dominantBaseline="central"
-                      fontSize={Math.min(
-                        0.17,
-                        n.height * 0.65,
-                        (n.width * 0.9) / Math.max(1, n.label.length),
-                      )}
-                      fill="currentColor"
-                    >
-                      {n.label}
-                    </text>
-                  </g>
-                ))}
-              </svg>
+                  ))}
+                  {current.nodes.map((n) => (
+                    <g key={n.id}>
+                      <title>{n.label}</title>
+                      <rect
+                        x={n.x}
+                        y={n.y}
+                        width={n.width}
+                        height={n.height}
+                        rx=".05"
+                        stroke="var(--accent)"
+                        strokeWidth=".016"
+                        fill="var(--surface)"
+                        fillOpacity={n.label ? ".96" : ".03"}
+                      />
+                      <text
+                        x={n.x + n.width / 2}
+                        y={n.y + n.height / 2}
+                        textAnchor="middle"
+                        dominantBaseline="central"
+                        fontSize={Math.min(
+                          0.17,
+                          n.height * 0.65,
+                          (n.width * 0.9) / Math.max(1, n.label.length),
+                        )}
+                        fill="currentColor"
+                      >
+                        {n.label}
+                      </text>
+                    </g>
+                  ))}
+                </svg>
+              )}
             </div>
           ) : (
             t("加载中…")
