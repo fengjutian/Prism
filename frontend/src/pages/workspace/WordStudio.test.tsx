@@ -5,6 +5,7 @@ import {it, expect, vi} from "vitest";
 import {api} from "../../api";
 import * as client from "../../api";
 import {useChat} from "../../stores/chat";
+import {useUi} from "../../stores/ui";
 import type {Agent, Conversation} from "../../types";
 import {useWorkspace} from "../../stores/workspace";
 import {PreferencesProvider} from "../../preferences/Preferences";
@@ -14,7 +15,7 @@ vi.mock("../../features/artifact-center/WordPreview", () => ({
   WordPreview: ({filename}: {filename: string}) => <div data-testid="preview">{filename}</div>,
 }));
 
-it("keeps a task draft, filters DOCX artifacts and waits for confirmation before sending", async () => {
+it.each([true, false])("keeps the DOCX draft and respects the chat send result (%s)", async (success) => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({matches: false, addEventListener() {}, removeEventListener() {}}));
   vi.stubGlobal(
@@ -53,7 +54,11 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
   const create = vi.spyOn(api, "createConversation").mockRejectedValue(new Error("unexpected"));
   const previous = useWorkspace.getState();
   const chat = useChat.getState();
-  const send = vi.fn(async (_files?: readonly File[]) => true);
+  const ui = useUi.getState();
+  const send = vi.fn(async (_files?: readonly File[]) => {
+    if (!success) useUi.getState().setError("Attachment could not be parsed");
+    return success;
+  });
   const conversation = {id: "new", agent_id: "writer"} as Conversation;
   useWorkspace.setState({
     agents: [{name: "Word 专家", id: "writer"} as Agent],
@@ -172,11 +177,13 @@ it("keeps a task draft, filters DOCX artifacts and waits for confirmation before
     expect(send.mock.calls[0][0]?.[0].name).toBe("Report.DOCX");
     expect(useChat.getState().input).toContain("只做审阅");
     expect(host.textContent).toContain("chat");
+    if (!success) expect(useUi.getState().error).toBe("Attachment could not be parsed");
   } finally {
     await act(async () => root.unmount());
     host.remove();
     useWorkspace.setState(previous, true);
     useChat.setState(chat, true);
+    useUi.setState(ui, true);
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
   }

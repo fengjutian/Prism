@@ -19,6 +19,7 @@ import {
   Upload,
 } from "@prism/ui";
 import {Plus, List as ListIcon, Puzzle, Server, ShieldCheck} from "lucide-react";
+import {PluginIcon} from "./PluginIcon";
 import {ToolAccessPanel} from "./ToolAccessPanel";
 import {api} from "../../api";
 import {PluginMarketPanel} from "./PluginMarketPanel";
@@ -364,203 +365,199 @@ export function ToolsPanel({
   }
 
   const pluginPanel = (
-    <Card size="small" className="plugin-card">
-      <Tabs
-        className="plugin-subtabs"
-        lazy
-        activeKey={pluginTab}
-        onChange={setPluginTab}
-        items={[
-          {
-            key: "catalog",
-            label: t("插件目录"),
-            children: (
-              <>
-                {failed.apps && (
-                  <Alert
-                    type="warning"
-                    message={t("无法加载插件应用")}
-                    action={
-                      <Button size="small" onClick={() => void reload()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
-                {onOpenApp && apps.length > 0 && (
-                  <List
-                    className="plugin-app-entries"
-                    size="small"
-                    header={t("插件应用")}
-                    dataSource={apps}
-                    renderItem={(app) => (
-                      <List.Item
-                        actions={[
-                          <Button key="open" type="primary" onClick={() => onOpenApp(app)}>
-                            {t("打开")}
-                          </Button>,
-                        ]}
-                      >
-                        <List.Item.Meta
-                          title={app.labels[language] ?? app.labels.en ?? app.name}
-                          description={app.description || app.plugin}
-                        />
-                      </List.Item>
-                    )}
-                  />
-                )}
-                <Text as="p" type="secondary">
-                  {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
-                </Text>
-                {failed.plugins && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message={t("插件目录加载失败")}
-                    description={t("下面的空列表不代表没有插件——服务端插件接口当前不可用。")}
-                    action={
-                      <Button size="small" onClick={() => void reload()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
-                {!failed.plugins && failed.hooks && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    message={t("钩子状态加载失败")}
-                    description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
-                    action={
-                      <Button size="small" onClick={() => void reload()}>
-                        {t("重试")}
-                      </Button>
-                    }
-                  />
-                )}
+    <Tabs
+      className={pluginsOnly ? "workspace-tabs plugin-subtabs" : "plugin-subtabs"}
+      lazy
+      activeKey={pluginTab}
+      onChange={setPluginTab}
+      items={[
+        {
+          key: "catalog",
+          label: t("插件目录"),
+          children: (
+            <>
+              {failed.apps && (
+                <Alert
+                  type="warning"
+                  message={t("无法加载插件应用")}
+                  action={
+                    <Button size="small" onClick={() => void reload()}>
+                      {t("重试")}
+                    </Button>
+                  }
+                />
+              )}
+              {onOpenApp && apps.length > 0 && (
                 <List
-                  className="plugin-grid"
+                  className="plugin-app-entries"
                   size="small"
-                  loading={loading}
-                  dataSource={plugins}
-                  locale={{
-                    emptyText: (
-                      <Empty
-                        image={Empty.PRESENTED_IMAGE_SIMPLE}
+                  header={t("插件应用")}
+                  dataSource={apps}
+                  renderItem={(app) => (
+                    <List.Item
+                      actions={[
+                        <Button key="open" type="primary" onClick={() => onOpenApp(app)}>
+                          {t("打开")}
+                        </Button>,
+                      ]}
+                    >
+                      <List.Item.Meta
+                        title={app.labels[language] ?? app.labels.en ?? app.name}
+                        description={app.description || app.plugin}
+                      />
+                    </List.Item>
+                  )}
+                />
+              )}
+              <Text as="p" type="secondary">
+                {t("插件由运维放在服务端插件目录里，界面只能发现与装上，不能上传插件代码。")}
+              </Text>
+              {failed.plugins && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={t("插件目录加载失败")}
+                  description={t("下面的空列表不代表没有插件——服务端插件接口当前不可用。")}
+                  action={
+                    <Button size="small" onClick={() => void reload()}>
+                      {t("重试")}
+                    </Button>
+                  }
+                />
+              )}
+              {!failed.plugins && failed.hooks && (
+                <Alert
+                  type="warning"
+                  showIcon
+                  message={t("钩子状态加载失败")}
+                  description={t("插件可以照常使用，但钩子开关显示的状态可能不准。")}
+                  action={
+                    <Button size="small" onClick={() => void reload()}>
+                      {t("重试")}
+                    </Button>
+                  }
+                />
+              )}
+              <List
+                className="plugin-grid"
+                size="small"
+                loading={loading}
+                dataSource={plugins}
+                locale={{
+                  emptyText: (
+                    <Empty
+                      image={Empty.PRESENTED_IMAGE_SIMPLE}
+                      description={
+                        failed.plugins ? t("加载失败：无法判断是否有插件。") : t("插件目录里没有可用插件。")
+                      }
+                    />
+                  ),
+                }}
+                renderItem={(plugin) => {
+                  const kindLabel =
+                    plugin.kind === "skill" ? t("技能") : plugin.kind === "hook" ? t("钩子") : "";
+                  const imported = importedSkills[plugin.name];
+                  const hookEnabled = hooks.bindings.some(
+                    (binding) => binding.plugin_name === plugin.name && binding.enabled,
+                  );
+                  return (
+                    <List.Item
+                      actions={[
+                        plugin.kind === "hook" ? (
+                          <Switch
+                            key="hook"
+                            size="small"
+                            checked={hookEnabled}
+                            disabled={!canWriteTools || busy}
+                            checkedChildren={t("启用")}
+                            unCheckedChildren={t("停用")}
+                            onChange={(value) => void toggleHook(plugin, value)}
+                          />
+                        ) : plugin.kind === "skill" ? (
+                          <Button
+                            key="skills"
+                            size="small"
+                            disabled={!canWriteTools || busy}
+                            onClick={() => void importSkills(plugin)}
+                          >
+                            {t("导入技能")}
+                          </Button>
+                        ) : (
+                          <Button
+                            key="install"
+                            size="small"
+                            disabled={!canWriteTools || busy || plugin.installed}
+                            onClick={() => void installPlugin(plugin)}
+                          >
+                            {plugin.installed ? t("已装上") : t("装上")}
+                          </Button>
+                        ),
+                        plugin.config_fields.length > 0 ? (
+                          <Button
+                            key="config"
+                            size="small"
+                            disabled={!canWriteTools || busy || !agentId}
+                            onClick={() => openPluginConfig(plugin)}
+                          >
+                            {t("配置")}
+                          </Button>
+                        ) : null,
+                      ].filter(Boolean)}
+                    >
+                      <List.Item.Meta
+                        avatar={<PluginIcon id={plugin.name} icon={plugin.icon} />}
+                        title={
+                          <Inline size={6} wrap>
+                            <span>{plugin.name}</span>
+                            <Tag>v{plugin.version}</Tag>
+                            {kindLabel && <Tag color="blue">{kindLabel}</Tag>}
+                            {plugin.ui?.entry && <Tag color="purple">{t("自带界面")}</Tag>}
+                            {imported && (
+                              <Tag color="success">{t("已导入 {0} 个技能", imported.length)}</Tag>
+                            )}
+                          </Inline>
+                        }
                         description={
-                          failed.plugins ? t("加载失败：无法判断是否有插件。") : t("插件目录里没有可用插件。")
+                          <>
+                            {plugin.description || t("（无描述）")}
+                            {plugin.skills.length ? ` · ${t("{0} 个技能", plugin.skills.length)}` : ""}
+                            {plugin.config_fields.length
+                              ? ` · ${t("{0} 项可配置", plugin.config_fields.length)}`
+                              : ""}
+                            {plugin.permissions.length ? ` · ${plugin.permissions.join("、")}` : ""}
+                            {plugin.requires_approval ? t(" · 需人工审批") : ""}
+                            {plugin.read_only ? t(" · 只读") : ""}
+                          </>
                         }
                       />
-                    ),
-                  }}
-                  renderItem={(plugin) => {
-                    const kindLabel =
-                      plugin.kind === "skill" ? t("技能") : plugin.kind === "hook" ? t("钩子") : "";
-                    const imported = importedSkills[plugin.name];
-                    const hookEnabled = hooks.bindings.some(
-                      (binding) => binding.plugin_name === plugin.name && binding.enabled,
-                    );
-                    return (
-                      <List.Item
-                        actions={[
-                          plugin.kind === "hook" ? (
-                            <Switch
-                              key="hook"
-                              size="small"
-                              checked={hookEnabled}
-                              disabled={!canWriteTools || busy}
-                              checkedChildren={t("启用")}
-                              unCheckedChildren={t("停用")}
-                              onChange={(value) => void toggleHook(plugin, value)}
-                            />
-                          ) : plugin.kind === "skill" ? (
-                            <Button
-                              key="skills"
-                              size="small"
-                              disabled={!canWriteTools || busy}
-                              onClick={() => void importSkills(plugin)}
-                            >
-                              {t("导入技能")}
-                            </Button>
-                          ) : (
-                            <Button
-                              key="install"
-                              size="small"
-                              disabled={!canWriteTools || busy || plugin.installed}
-                              onClick={() => void installPlugin(plugin)}
-                            >
-                              {plugin.installed ? t("已装上") : t("装上")}
-                            </Button>
-                          ),
-                          plugin.config_fields.length > 0 ? (
-                            <Button
-                              key="config"
-                              size="small"
-                              disabled={!canWriteTools || busy || !agentId}
-                              onClick={() => openPluginConfig(plugin)}
-                            >
-                              {t("配置")}
-                            </Button>
-                          ) : null,
-                        ].filter(Boolean)}
-                      >
-                        <List.Item.Meta
-                          title={
-                            <Inline size={6} wrap>
-                              <span>
-                                {plugin.icon ? `${plugin.icon} ` : ""}
-                                {plugin.name}
-                              </span>
-                              <Tag>v{plugin.version}</Tag>
-                              {kindLabel && <Tag color="blue">{kindLabel}</Tag>}
-                              {plugin.ui?.entry && <Tag color="purple">{t("自带界面")}</Tag>}
-                              {imported && (
-                                <Tag color="success">{t("已导入 {0} 个技能", imported.length)}</Tag>
-                              )}
-                            </Inline>
-                          }
-                          description={
-                            <>
-                              {plugin.description || t("（无描述）")}
-                              {plugin.skills.length ? ` · ${t("{0} 个技能", plugin.skills.length)}` : ""}
-                              {plugin.config_fields.length
-                                ? ` · ${t("{0} 项可配置", plugin.config_fields.length)}`
-                                : ""}
-                              {plugin.permissions.length ? ` · ${plugin.permissions.join("、")}` : ""}
-                              {plugin.requires_approval ? t(" · 需人工审批") : ""}
-                              {plugin.read_only ? t(" · 只读") : ""}
-                            </>
-                          }
-                        />
-                      </List.Item>
-                    );
-                  }}
-                />
-              </>
-            ),
-          },
-          {
-            key: "market",
-            label: t("插件市场"),
-            children: (
-              <PluginMarketPanel
-                market={market}
-                marketLoading={marketLoading}
-                marketFailed={marketFailed}
-                canManageMarket={canManageMarket}
-                busy={busy}
-                reloadMarket={reloadMarket}
-                uploadMarketPackage={uploadMarketPackage}
-                installMarket={installMarket}
-                uninstallMarket={uninstallMarket}
-                upgradePlugin={upgradePlugin}
-                onSelect={setDetail}
+                    </List.Item>
+                  );
+                }}
               />
-            ),
-          },
-        ]}
-      />
-    </Card>
+            </>
+          ),
+        },
+        {
+          key: "market",
+          label: t("插件市场"),
+          children: (
+            <PluginMarketPanel
+              market={market}
+              marketLoading={marketLoading}
+              marketFailed={marketFailed}
+              canManageMarket={canManageMarket}
+              busy={busy}
+              reloadMarket={reloadMarket}
+              uploadMarketPackage={uploadMarketPackage}
+              installMarket={installMarket}
+              uninstallMarket={uninstallMarket}
+              upgradePlugin={upgradePlugin}
+              onSelect={setDetail}
+            />
+          ),
+        },
+      ]}
+    />
   );
 
   function renderToolTabs() {
@@ -685,7 +682,11 @@ export function ToolsPanel({
             key: "plugins",
             icon: <Puzzle className="workspace-tab-icon" aria-hidden="true" />,
             label: t("插件"),
-            children: pluginPanel,
+            children: (
+              <Card size="small" className="plugin-card">
+                {pluginPanel}
+              </Card>
+            ),
           },
           {
             key: "mcp",

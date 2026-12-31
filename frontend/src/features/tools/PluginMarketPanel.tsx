@@ -2,6 +2,7 @@ import {useMemo, useState} from "react";
 import {Button, Empty, Input, List, Pagination, Select, Inline, Tag, Text, Upload} from "@prism/ui";
 import {usePreferences} from "../../preferences/Preferences";
 import type {MarketPlugin} from "../../types";
+import {PluginIcon} from "./PluginIcon";
 
 /** 插件市场每页条数：市场是本地目录，客户端分页即可，翻页不必再请求。 */
 const MARKET_PAGE_SIZE = 10;
@@ -199,11 +200,10 @@ export function PluginMarketPanel({
             ].filter(Boolean)}
           >
             <List.Item.Meta
+              avatar={<PluginIcon id={item.id} icon={item.icon} />}
               title={
                 <Inline size={6} wrap>
-                  <span>
-                    {item.icon} {item.title}
-                  </span>
+                  <span>{item.title}</span>
                   <Tag>v{item.version}</Tag>
                   {item.installed && <Tag color="success">{t("已装 v{0}", item.installed_version)}</Tag>}
                   {item.installed && item.upgrade_available && <Tag color="orange">{t("有新版本")}</Tag>}

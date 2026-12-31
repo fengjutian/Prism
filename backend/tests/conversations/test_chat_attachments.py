@@ -84,6 +84,26 @@ def test_attachment_only_is_processed_and_persisted(client, conversation, suffix
     assert "Budget" in items[1]["content"]
 
 
+def test_word_studio_docx_starts_stream_and_preserves_upload(client, conversation):
+    path = f"/api/v1/conversations/{conversation['id']}/messages"
+    doc = Document()
+    doc.add_paragraph("客服助手试点上线评审纪要")
+    buffer = BytesIO()
+    doc.save(buffer)
+    data = buffer.getvalue()
+    response = client.post(
+        path + "/stream",
+        json={"content": "请阅读附件", "attachments": [_attachment("word-apply_theme.docx", data)]},
+    )
+    assert response.status_code == 200, response.text
+    messages = client.get(path).json()["items"]
+    assert len(messages) == 2
+    assert "客服助手试点上线评审纪要" in messages[0]["content"]
+    with SessionLocal() as db:
+        upload = db.scalars(select(ToolArtifact).where(ToolArtifact.tool_name == "upload")).one()
+        assert upload.sha256 == hashlib.sha256(data).hexdigest()
+
+
 def test_attachment_is_registered_as_upload_artifact(client, conversation):
     path = f"/api/v1/conversations/{conversation['id']}/messages"
     data = b"<p>Budget</p>"

@@ -991,6 +991,7 @@ it("工作区插件入口展示目录、应用和市场，跳过其他工具请�
     );
   });
   expect(container.textContent).toContain("weather_card");
+  expect(container.querySelector(".workspace-page > .workspace-tabs.plugin-subtabs")).not.toBeNull();
   expect(container.querySelector("#tab-registered")).toBeNull();
   expect(mocks.tools).not.toHaveBeenCalled();
   expect(mocks.mcpServers).not.toHaveBeenCalled();

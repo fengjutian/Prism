@@ -91,6 +91,9 @@
   border-top: 1px solid var(--line);
 }
 
+.workspace-page > .plugin-subtabs > .ui-tabs-content > .ui-tabs-pane {
+  padding-inline: var(--workspace-padding);
+}
 .plugin-subtabs .ui-tabs-pane {
   container-type: inline-size;
   padding-top: 14px;
@@ -119,6 +122,18 @@
 .plugin-subtabs .plugin-filters {
   display: flex;
   margin-bottom: 14px;
+}
+.plugin-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 18px;
+  line-height: 1;
+  overflow: hidden;
 }
 .plugin-grid .ui-list-items {
   display: grid;
