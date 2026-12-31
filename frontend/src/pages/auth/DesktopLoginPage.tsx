@@ -7,7 +7,6 @@ import {usePreferences} from "../../preferences/Preferences";
 import {getOidcConfig, startOidcLogin} from "../../auth/oidc";
 import {api} from "../../api";
 import {useAuth} from "../../stores/auth";
-import {BrandMark} from "../../desktop/BrandMark";
 import {useServerStatus} from "../../desktop/useServerStatus";
 import {loadClientInfo, shouldPromptForServer} from "../../desktop/runtime";
 import {FirstRunSetup} from "./FirstRunSetup";
@@ -123,15 +122,8 @@ export function DesktopLoginPage() {
 
   return (
     <div className="login-screen">
+      <div className="login-grid" aria-hidden="true" />
       <section className="login-visual">
-        <div className="login-grid" aria-hidden="true" />
-        <header className="login-visual-brand">
-          <BrandMark size={38} />
-          <div>
-            <strong>Prism</strong>
-            <small>DESKTOP CLIENT</small>
-          </div>
-        </header>
         <div className="login-hero">
           <span className="login-eyebrow">
             <Sparkles size={14} />
@@ -242,39 +234,38 @@ export function DesktopLoginPage() {
                   </Button>
                 </form>
 
-                <div className="auth-divider">
-                  <span>{t("或")}</span>
-                </div>
+                {oidcConfigured && (
+                  <>
+                    <div className="auth-divider">
+                      <span>{t("或")}</span>
+                    </div>
 
-                <Button
-                  block
-                  loading={ssoBusy}
-                  disabled={!oidcConfigured}
-                  icon={<LogIn size={17} />}
-                  onClick={() => void loginWithOidc()}
-                >
-                  {ssoBusy ? t("正在跳转…") : t("使用企业账号登录")}
-                </Button>
-                {!oidcConfigured && (
-                  <p className="login-hint">{t("尚未配置 OIDC 单点登录；管理员可继续使用账号密码登录。")}</p>
+                    <Button
+                      block
+                      loading={ssoBusy}
+                      icon={<LogIn size={17} />}
+                      onClick={() => void loginWithOidc()}
+                    >
+                      {ssoBusy ? t("正在跳转…") : t("使用企业账号登录")}
+                    </Button>
+                  </>
                 )}
               </>
             )}
-          </div>
 
-          <Button type="button" className="login-server" onClick={() => setServerOpen(true)}>
-            <span className={`status-dot is-${server.status}`} aria-hidden="true" />
-            <Server size={13} aria-hidden="true" />
-            <span>{server.address}</span>
-            <em>
-              {server.status === "online"
-                ? t("已连接")
-                : server.status === "checking"
-                  ? t("连接中")
-                  : t("未连接")}
-            </em>
-          </Button>
-          <p className="login-footnote">{t("API Key 仍保留给脚本与运维自动化使用，不再用于客户端登录。")}</p>
+            <Button type="text" className="login-server" onClick={() => setServerOpen(true)}>
+              <span className={`status-dot is-${server.status}`} aria-hidden="true" />
+              <Server size={13} aria-hidden="true" />
+              <span>{server.address}</span>
+              <em>
+                {server.status === "online"
+                  ? t("已连接")
+                  : server.status === "checking"
+                    ? t("连接中")
+                    : t("未连接")}
+              </em>
+            </Button>
+          </div>
         </div>
       </section>
       <ServerSettingsDialog
