@@ -1,8 +1,8 @@
 import {create} from "zustand";
-import {api} from "../api";
-import type {Agent} from "../types";
-import {useUi} from "./ui";
-import {DEFAULT_SYSTEM_PROMPT} from "../shared/defaultPrompt";
+import {api} from "../../api";
+import type {Agent} from "../../types";
+import {useUi} from "../ui";
+import {DEFAULT_SYSTEM_PROMPT} from "../../shared/defaultPrompt";
 
 interface WorkspaceState {
   /** 真实 Agent（含专家、子代理）。 */

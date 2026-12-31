@@ -75,7 +75,7 @@ OIDC/OAuth 回调是**跨站导航**（302 落地）。`SameSite=Strict` 会让 
   ——默认的 `same-origin` 在前后端不同源时**不会**带 cookie；
 - **只有写方法**才加 `X-CSRF-Token` 头：给 GET 加自定义头会让跨域 GET
   变成「非简单请求」，浏览器先发 OPTIONS 预检（`api.ts` 里同一个坑的注释）；
-- `frontend/src/stores/auth.ts`：cookie 模式下**不把 access token 存进 sessionStorage**
+- `frontend/src/stores/auth/index.ts`：cookie 模式下**不把 access token 存进 sessionStorage**
   ——那正是这套机制要消掉的 XSS 窃取面。状态里的 `token` 只作「已登录」标记，
   用 `COOKIE_SESSION_MARKER` 占位；刷新页面后靠 cookie 恢复登录态。
 

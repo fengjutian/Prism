@@ -1,6 +1,6 @@
 import {create} from "zustand";
-import {api, readCsrfToken, tokenStore} from "../api";
-import type {Me} from "../types";
+import {api, readCsrfToken, tokenStore} from "../../api";
+import type {Me} from "../../types";
 
 /**
  * cookie 会话模式的标记。

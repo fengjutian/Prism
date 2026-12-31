@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   token: "",
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   request: mocks.request,
   api: {
     cancelChatRun: mocks.cancelChatRun,
@@ -49,21 +49,21 @@ vi.mock("../api", () => ({
   },
 }));
 
-vi.mock("../features/chat/transport/wsTransport", () => ({
+vi.mock("../../features/chat/transport/wsTransport", () => ({
   sendMessageOverWs: mocks.sendMessageOverWs,
 }));
 
-import type {Conversation, Message} from "../types";
-import {ApiError, type StreamHandlers} from "../api";
-import {useUi} from "./ui";
+import type {Conversation, Message} from "../../types";
+import {ApiError, type StreamHandlers} from "../../api";
+import {useUi} from "../ui";
 import {
   reconnectBackground,
   recoverCompletedRun,
   resetWsTransportCache,
   resumeCheckpoint,
   useChat,
-} from "./chat";
-import {enqueue, deskFor, patchDesk} from "../features/chat/tasks/taskState";
+} from "./index";
+import {enqueue, deskFor, patchDesk} from "../../features/chat/tasks/taskState";
 
 const conversation: Conversation = {
   id: "c1",

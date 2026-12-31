@@ -7,7 +7,7 @@
 - frontend/package.json、src/App.tsx 和 vite.config.ts 显示 React 19、React Router 7、Vite 8，页面动态导入，开发环境同源代理 /api。前端 Nginx 配置将 API 转到 backend:8000。桌面端与 Web 部署需分开测量。
 - backend/requirements/core.txt 和 app/db/session.py 显示 FastAPI、同步 SQLAlchemy 2、SQLite 或外部数据库，HTTPX 调用 OAuth、模型及连接器。Compose 定义 MySQL 8、后端、渠道网关、前端、出站代理与持久卷。Redis 可作限流后端。未确认运行中的独立消息代理、CDN 或远程对象存储。未向外部模型发起计费请求。
 - 本机 Windows 11，API 监听 8011，CPU 快照 31%，可用内存约 1.96 GiB。磁盘队列快照 0，不能排除间歇性 I/O 等待。Docker 引擎不可达。GitNexus 本地别名 Prism 的流程查询未返回完整链路，以下按源码与请求交叉核对。
-- **任务页**。frontend/src/stores/workspace.ts 调 api.agents(0, 200, true, false)，GET /api/v1/agents → backend/app/api/v1/agents/crud.py 的 list_agents → 鉴权、可选默认智能体初始化、过滤和分页、ABAC 可见性 → Page[AgentRead] → 工作区状态 → TasksPage.tsx 去重、生成推荐、分组绘制。直接请求列表也可能触发初始化，基准没有使用该参数写入。
+- **任务页**。frontend/src/stores/workspace/index.ts 调 api.agents(0, 200, true, false)，GET /api/v1/agents → backend/app/api/v1/agents/crud.py 的 list_agents → 鉴权、可选默认智能体初始化、过滤和分页、ABAC 可见性 → Page[AgentRead] → 工作区状态 → TasksPage.tsx 去重、生成推荐、分组绘制。直接请求列表也可能触发初始化，基准没有使用该参数写入。
 - **对话历史**。会话消息请求 → backend/app/api/v1/conversations/crud.py 的 list_messages → 会话及智能体权限检查 → COUNT、按 created_at 和 id 分页、按消息 ID 批量取附件 → MessageRead 返回前端。版本快照另走 services/conversations/conversation_history.py，会先加载全部消息再检查条数。未把快照成本计入普通翻页。
 
 ## 九项检查与证据

@@ -1,6 +1,6 @@
 import {create} from "zustand";
-import {ApiError} from "../api";
-import {tr} from "../preferences/translator";
+import {ApiError} from "../../api";
+import {tr} from "../../preferences/translator";
 
 /**
  * 错误分类：`network` 表示请求根本没到达服务端（ApiError.status === 0）。

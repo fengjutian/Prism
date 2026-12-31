@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
   createAgent: vi.fn(),
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   api: {agents: mocks.agents, createAgent: mocks.createAgent},
   ApiError: class ApiError extends Error {
     readonly status: number;
@@ -16,8 +16,8 @@ vi.mock("../api", () => ({
   },
 }));
 
-import type {Agent} from "../types";
-import {AGENT_DOCK_STORAGE_KEY, AGENT_ORDER_STORAGE_KEY, useWorkspace} from "./workspace";
+import type {Agent} from "../../types";
+import {AGENT_DOCK_STORAGE_KEY, AGENT_ORDER_STORAGE_KEY, useWorkspace} from "./index";
 
 function agent(id: string, name = id, createdAt = "2026-12-01T00:00:00Z"): Agent {
   return {

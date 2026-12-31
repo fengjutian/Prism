@@ -2,7 +2,7 @@
 
 > 状态：已实现。
 > 代码：`app/evals/__init__.py`（命名约定）、`app/evals/runner.py`、`api/v1/agents/crud.py`（`include_eval`）、
-> `services/agents/catalog/default_agent.py`、`frontend/src/stores/workspace.ts`、`frontend/src/layout/WorkspaceShell.tsx`。
+> `services/agents/catalog/default_agent.py`、`frontend/src/stores/workspace/index.ts`、`frontend/src/layout/WorkspaceShell.tsx`。
 
 ## 1. 问题
 
@@ -82,4 +82,4 @@ store 里分成两组：`agents` 与 `evalAgents`，`toggleEvalAgents()` 负责�
 - `tests/agents/test_agents_api.py::test_eval_agents_are_hidden_from_the_list_by_default`
 - `tests/agents/test_agents_api.py::test_ensure_default_ignores_eval_agents`
 - `tests/platform/test_evals.py`（runner 仍按约定的名字建 Agent，套件照常跑通）
-- `frontend/src/stores/workspace.test.ts`（分组、默认不选评测、收起时回落）
+- `frontend/src/stores/workspace/workspace.test.ts`（分组、默认不选评测、收起时回落）

@@ -1,6 +1,6 @@
 import {beforeEach, describe, expect, it, vi} from "vitest";
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   ApiError: class ApiError extends Error {
     readonly status: number;
     readonly failure: string;
@@ -12,8 +12,8 @@ vi.mock("../api", () => ({
   },
 }));
 
-import {ApiError} from "../api";
-import {useUi} from "./ui";
+import {ApiError} from "../../api";
+import {useUi} from "./index";
 
 describe("ui store", () => {
   it("普通提示 4 秒后关闭，重复提示重新计时，不影响错误计时", () => {

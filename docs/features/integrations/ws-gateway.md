@@ -219,7 +219,7 @@ app.include_router(ws_router)
 - **默认关闭**：`WS_ENABLED` 不开时，握手直接 `close(1008)`，对现有回归零影响。
 - **双通道并存**：服务端是广播语义，不会「抢事件」；重复只发生在客户端同时订阅
   两条通道时。前端要用 store 的 `busy` 状态二选一。前端**一次只走一条通道**
-  （`stores/chat.ts` 的 `send` 里二选一，不同时开）。
+  （`stores/chat/index.ts` 的 `send` 里二选一，不同时开）。
 - **WS 与 cookie 会话模式不兼容**：握手凭据只能走 query，而 cookie 模式下前端
   没有 token。此时自动回落 SSE（见 §3.10）。
 - **事件总线可切换**：默认 `RunHub` 在进程内；开启 `RUN_STREAM_BACKEND=redis` 后，

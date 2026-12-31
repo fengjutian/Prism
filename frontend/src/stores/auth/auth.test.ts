@@ -8,13 +8,13 @@ const mocks = vi.hoisted(() => ({
   passwordLogout: vi.fn(() => Promise.resolve()),
 }));
 
-vi.mock("../api", () => ({
+vi.mock("../../api", () => ({
   readCsrfToken: () => "",
   tokenStore: {get: mocks.get, set: mocks.set},
   api: {me: mocks.me, passwordLogout: mocks.passwordLogout},
 }));
 
-import {useAuth} from "./auth";
+import {useAuth} from "./index";
 
 describe("auth store", () => {
   beforeEach(() => {

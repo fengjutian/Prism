@@ -1,7 +1,7 @@
 /**
  * 流式渲染的记忆化契约。
  *
- * 背景：`stores/chat.ts` 每收到一个 SSE 增量就 `setState` 一次，于是 `ChatMessages`
+ * 背景：`stores/chat/index.ts` 每收到一个 SSE 增量就 `setState` 一次，于是 `ChatMessages`
  * 在一次回复里会重渲染上千次。如果历史气泡跟着重渲染，每条消息都要重新解析一遍
  * Markdown——O(消息数 × token 数) 的纯 CPU 开销，长会话直接卡死。
  *

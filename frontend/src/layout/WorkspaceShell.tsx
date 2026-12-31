@@ -199,7 +199,10 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                         },
                         {key: "office/ppt", label: <span style={{paddingInlineStart: 27}}>{t("PPT")}</span>},
                         {key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>},
-                        {key: "office/excel", label: <span style={{paddingInlineStart: 27}}>{t("Excel")}</span>},
+                        {
+                          key: "office/excel",
+                          label: <span style={{paddingInlineStart: 27}}>{t("Excel")}</span>,
+                        },
                       ]
                     : []),
                 ]

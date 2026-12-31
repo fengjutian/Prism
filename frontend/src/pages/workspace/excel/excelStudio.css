@@ -1,0 +1,65 @@
+.xs-studio {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(320px, 1fr);
+  gap: 20px;
+  align-items: start;
+  padding: 24px;
+  overflow: auto;
+  height: 100%;
+}
+.xs-studio section {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  padding: 22px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow-wrap: anywhere;
+}
+.xs-studio h2,
+.xs-studio h3,
+.xs-studio p {
+  margin: 0;
+}
+.xs-actions,
+.xs-studio h2 {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.xs-studio h2 svg {
+  color: var(--accent);
+}
+.xs-studio small,
+.xs-studio p {
+  color: var(--muted);
+}
+.xs-scroll {
+  overflow: auto;
+  max-height: 52vh;
+}
+.xs-grid {
+  display: grid;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.xs-grid :is(span, strong) {
+  border: 1px solid var(--border);
+  padding: 7px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.xs-grid strong {
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  text-align: center;
+}
+@media (max-width: 900px) {
+  .xs-studio {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+}

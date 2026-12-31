@@ -1,5 +1,5 @@
 import type {Translate} from "../../../preferences/translator";
-export function excelTaskPrompts(t: Translate): [string,string,string][] {
+export function excelTaskPrompts(t: Translate): [string, string, string][] {
   return [
     [
       "sales",

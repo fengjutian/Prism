@@ -234,7 +234,7 @@
 | 前端目录（服务端为主 + 内置兜底） | `frontend/src/features/chat/slash/slashCommands.ts` |
 | 客户端命令的落地计划 | `frontend/src/features/chat/slash/slashCommands.ts`（`planSlashCommand`） |
 | 结果卡片 | `frontend/src/features/chat/slash/SlashResultCard.tsx` + `slash-card.css` |
-| 执行与卡片状态 | `frontend/src/stores/chat.ts`（`executeSlash` / `slashResults` / `clearSlashResults`） |
+| 执行与卡片状态 | `frontend/src/stores/chat/index.ts`（`executeSlash` / `slashResults` / `clearSlashResults`） |
 | 前端 API | `frontend/src/api.ts`（`listSlashCommands` / `executeSlashCommand`） |
 
 ## 7. 测试

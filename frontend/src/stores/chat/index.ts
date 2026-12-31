@@ -1,5 +1,5 @@
 import {create} from "zustand";
-import {ApiError, api, request, resumeRunStream, sendMessageStream, tokenStore} from "../api";
+import {ApiError, api, request, resumeRunStream, sendMessageStream, tokenStore} from "../../api";
 import {
   deskFor,
   forgetDesk,
@@ -7,23 +7,23 @@ import {
   patchDesk,
   prepareTask,
   takeNext,
-} from "../features/chat/tasks/taskState";
-import {deskOwner} from "../features/chat/tasks/taskState";
-import {withLocks} from "../features/chat/conversation/conversationHelpers";
-import {instructions} from "../features/chat/workspace/projectState";
-import type {StreamHandlers} from "../api";
+} from "../../features/chat/tasks/taskState";
+import {deskOwner} from "../../features/chat/tasks/taskState";
+import {withLocks} from "../../features/chat/conversation/conversationHelpers";
+import {instructions} from "../../features/chat/workspace/projectState";
+import type {StreamHandlers} from "../../api";
 import type {
   Conversation,
   KnowledgeDocumentMetadata,
   Message,
   SlashCommandSpec,
   ToolResultEntry,
-} from "../types";
-import {matchSlashCommand, slashCommandArgs} from "../features/chat/slash/slashCommands";
-import {sendMessageOverWs} from "../features/chat/transport/wsTransport";
-import {tr} from "../preferences/translator";
-import {useUi} from "./ui";
-import {useWorkspace} from "./workspace";
+} from "../../types";
+import {matchSlashCommand, slashCommandArgs} from "../../features/chat/slash/slashCommands";
+import {sendMessageOverWs} from "../../features/chat/transport/wsTransport";
+import {tr} from "../../preferences/translator";
+import {useUi} from "../ui";
+import {useWorkspace} from "../workspace";
 
 /** 只保留最后一次消息加载，避免快速切换会话时旧响应覆盖新状态。 */
 let messageLoad = 0;
@@ -167,7 +167,7 @@ interface ChatState {
   pendingText: string;
   runStartedAt: number | null;
   recoverableRunId: string | null;
-  runProgress: import("../client/runProgress").RunProgress | null;
+  runProgress: import("../../client/runProgress").RunProgress | null;
   streamText: string;
   /** 运行中模型的思考增量：只用于实时展示，运行结束即清空。 */
   streamReasoning: string;

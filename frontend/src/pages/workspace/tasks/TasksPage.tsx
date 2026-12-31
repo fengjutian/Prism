@@ -580,7 +580,11 @@ export function TasksPage() {
             )}
             {(isWord || isExcel) && (
               <section>
-                {isExcel && <Button onClick={() => navigate("/office/excel", {state:{excelPrompt:launchPrompt}})}>{t("进入 Excel 工作台")}</Button>}
+                {isExcel && (
+                  <Button onClick={() => navigate("/office/excel", {state: {excelPrompt: launchPrompt}})}>
+                    {t("进入 Excel 工作台")}
+                  </Button>
+                )}
                 {isWord && (
                   <Button onClick={() => navigate("/office/word", {state: {wordPrompt: launchPrompt}})}>
                     {t("进入 Word 工作台")}

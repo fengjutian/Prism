@@ -147,7 +147,7 @@ channel.publish({
 
 - `frontend/src/api.ts:251` 新增 `onToolLog?(tool, stream, text)` 回调，
   `api.ts:274` 分发 `tool.log` 事件；
-- `frontend/src/stores/chat.ts:84` 新增 `streamLogs` 状态，
+- `frontend/src/stores/chat/index.ts:84` 新增 `streamLogs` 状态，
   `appendStreamLog`（`chat.ts:48`）累计上限 **20000 字符**，超了丢最旧的、
   保留尾部；单条超限则截断它的正文、保留尾部；
 - `frontend/src/features/chat/ChatPanel.tsx:28` 的 `StreamLogBlock`

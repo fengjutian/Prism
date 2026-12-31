@@ -541,7 +541,7 @@
 - **B 结果卡片**：新建 「frontend/src/features/chat/slash/SlashResultCard.tsx」（计划新建）
   （用 `frontend/packages/ui/src/kit.tsx` 导出的 `Card`），展示 `command` + `title` + `content` +
   可选的 `data` 表格（`/memory` 的 `data.memories` 是结构化数组 `slash.py:199-207`）；
-  `stores/chat.ts` 加 `slashResults` + `clearSlashResults()`；
+  `stores/chat/index.ts` 加 `slashResults` + `clearSlashResults()`；
   **卡片不进 `messages` 表**（`docs/features/conversations/slash-commands.md:142-143` 明确要求），切会话时清空。
 - **C 渠道侧命令**：在 `core.py:90` 之前插入判定（**会话解析之后**，
   渠道会话是按 `ChannelLink` 隐式绑定的 `core.py:23-61`）→ 命中 `action="server"` 就
