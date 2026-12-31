@@ -389,13 +389,14 @@ export function ToolsPanel({
                 )}
                 {onOpenApp && apps.length > 0 && (
                   <List
+                    className="plugin-app-entries"
                     size="small"
                     header={t("插件应用")}
                     dataSource={apps}
                     renderItem={(app) => (
                       <List.Item
                         actions={[
-                          <Button key="open" onClick={() => onOpenApp(app)}>
+                          <Button key="open" type="primary" onClick={() => onOpenApp(app)}>
                             {t("打开")}
                           </Button>,
                         ]}
@@ -438,6 +439,7 @@ export function ToolsPanel({
                   />
                 )}
                 <List
+                  className="plugin-grid"
                   size="small"
                   loading={loading}
                   dataSource={plugins}

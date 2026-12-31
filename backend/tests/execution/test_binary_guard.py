@@ -19,6 +19,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from docx import Document
 from PIL import Image
 
 from app.core.config import settings
@@ -226,6 +227,22 @@ def test_assert_text_readable_passes_for_text():
 
 def _attachment(filename: str, data: bytes) -> MessageAttachment:
     return MessageAttachment(filename=filename, data_base64=base64.b64encode(data).decode("ascii"))
+
+
+def test_chat_docx_uses_office_parser_and_retains_original():
+    doc = Document()
+    doc.add_paragraph("上线评审纪要")
+    buffer = io.BytesIO()
+    doc.save(buffer)
+    data = buffer.getvalue()
+    payload = MessageCreate(content="润色", attachments=[_attachment("review.docx", data)])
+    prepared = asyncio.run(prepare_message_content(payload))
+    assert "上线评审纪要" in prepared.content
+    assert prepared.attachments[0].data == data
+    disguised = MessageCreate(content="润色", attachments=[_attachment("review.txt", data)])
+    with pytest.raises(AppError) as exc:
+        asyncio.run(prepare_message_content(disguised))
+    assert exc.value.status_code == 415
 
 
 def test_chat_attachment_rejects_binary_named_as_text():

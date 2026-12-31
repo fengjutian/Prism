@@ -82,10 +82,10 @@ export function PluginMarketPanel({
       <Text as="p" type="secondary">
         {t("市场里的插件包由运维投放；安装等于把可执行代码放到服务端，只有平台超管能做。")}
       </Text>
-      <Inline style={{marginBottom: 10}} wrap>
+      <Inline className="plugin-filters" wrap>
         <Input
           size="small"
-          style={{width: 220}}
+          style={{flex: "1 1 240px", minWidth: 0}}
           allowClear
           placeholder={t("搜索插件（名称 / 描述 / 标签）")}
           value={marketQuery}
@@ -137,11 +137,12 @@ export function PluginMarketPanel({
               return false;
             }}
           >
-            <Button size="small">{t("上传插件包")}</Button>
+            <Button size="small" type="primary">{t("上传插件包")}</Button>
           </Upload>
         )}
       </Inline>
       <List
+        className="plugin-grid"
         size="small"
         loading={marketLoading}
         dataSource={pagedMarket}

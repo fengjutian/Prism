@@ -290,7 +290,9 @@ function Studio({id, initial}: {id?: string; initial: string}) {
         documentThreads.set(owner, threads);
       }
       navigate("/chat");
-      if (!(await sent)) useUi.getState().setError(t("未能启动任务，请重试。"));
+      if (!(await sent) && !useUi.getState().error && !useChat.getState().interruptedReply) {
+        useUi.getState().setError(t("未能启动任务，请重试。"));
+      }
     } catch (error) {
       handle(error);
     } finally {
