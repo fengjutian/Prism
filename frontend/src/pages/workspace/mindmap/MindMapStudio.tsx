@@ -9,20 +9,27 @@ import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
 import {installExpert, mindMapExpert} from "./expert";
 import {MapCanvas} from "./MapCanvas";
-import {blank, colors, detach, find, layouts, merge, parseMap, topic, type MapDoc} from "./model";
+import {LiveMap} from "./LiveMap";
+import {Versions} from "./Versions";
+import {importMap} from "./importMap";
+import {blank, colors, detach, find, layouts, merge, parseMap, topic, type MapDoc, type Topic} from "./model";
 import {exportMap} from "./export";
 import "./mindmap.css";
 
-type Draft = {doc: MapDoc; revision: string};
-function draft(doc: MapDoc): Draft {
-  return {doc, revision: crypto.randomUUID()};
+type Draft = {doc: MapDoc; revision: string; documentKey: string};
+function draft(doc: MapDoc, documentKey: string = crypto.randomUUID()): Draft {
+  return {doc, revision: crypto.randomUUID(), documentKey};
 }
 function restore(key: string, title: string) {
   try {
     const saved = localStorage.getItem(key);
     if (saved) {
       const data = JSON.parse(saved);
-      return {doc: parseMap(JSON.stringify(data.doc)), revision: data.revision as string};
+      return {
+        doc: parseMap(JSON.stringify(data.doc)),
+        revision: data.revision as string,
+        documentKey: typeof data.documentKey === "string" ? data.documentKey : crypto.randomUUID(),
+      };
     }
   } catch {
     return null;
@@ -56,6 +63,64 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(!!initial);
   const svg = useRef<SVGSVGElement>(null);
+  const titleInput = useRef<HTMLInputElement>(null);
+  const [query, setQuery] = useState("");
+  const [menu, setMenu] = useState<{x: number; y: number}>();
+  const [focusMode, setFocusMode] = useState(false);
+  useEffect(() => {
+    function close(e: PointerEvent) {
+      if (!(e.target instanceof Element && e.target.closest(".mm-context"))) setMenu(undefined);
+    }
+    const controller = new AbortController();
+    document.addEventListener(
+      "keydown",
+      (e) => {
+        if (e.key === "Escape") {
+          setMenu(undefined);
+          setFocusMode(false);
+        }
+      },
+      {signal: controller.signal},
+    );
+    document.addEventListener("pointerdown", close);
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      controller.abort();
+    };
+  }, []);
+  const matches: Topic[] = [];
+  function search(n: Topic) {
+    if (n.text.toLowerCase().includes(query.trim().toLowerCase())) matches.push(n);
+    for (const child of n.children) search(child);
+  }
+  if (query.trim()) search(doc.root);
+  function locate() {
+    if (!matches.length) return;
+    setFolded(new Set());
+    select(matches[(matches.indexOf(node) + 1) % matches.length].id);
+  }
+  function editTitle() {
+    setFocusMode(false);
+    requestAnimationFrame(() => {
+      titleInput.current?.focus();
+      titleInput.current?.select();
+    });
+  }
+  function insert(id: string, sibling = false) {
+    const child = topic(t("新分支"));
+    if (
+      change((d) => {
+        const parent = sibling ? parentOf(d.root, id) : find(d.root, id);
+        if (!parent) throw Error();
+        const at = sibling ? parent.children.findIndex((c) => c.id === id) + 1 : parent.children.length;
+        parent.children.splice(at, 0, child);
+      }, child.id)
+    )
+      editTitle();
+  }
+  function remove(id: string) {
+    if (id !== doc.root.id) change((d) => detach(d.root, id), parentOf(doc.root, id)?.id);
+  }
   const expert = useWorkspace((s) => mindMapExpert(s.agents));
   const handle = useUi((s) => s.handle);
   const invalid = t("导图无效。请检查节点 ID、标题和层级，最多 500 个节点、12 层，每个标题限 100 字。");
@@ -83,7 +148,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
     return () => controller.abort();
   }, [artifactId, t]);
 
-  function change(edit: (d: MapDoc) => void, id = node.id) {
+  function change(edit: (d: MapDoc) => void, id = node.id, documentKey = current.documentKey) {
     try {
       const next = structuredClone(doc);
       edit(next);
@@ -91,7 +156,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
       setPast([...past.slice(-49), current]);
       setFolded(new Set());
       setFuture([]);
-      setCurrent(draft(valid));
+      setCurrent(draft(valid, documentKey));
       select(id);
       setError("");
       return true;
@@ -100,11 +165,15 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
       return false;
     }
   }
-  function replace(next: MapDoc) {
+  function replace(next: MapDoc, documentKey: string = crypto.randomUUID()) {
     if (
-      change((d) => {
-        Object.assign(d, next, {base: undefined});
-      }, next.root.id)
+      change(
+        (d) => {
+          Object.assign(d, next, {base: undefined});
+        },
+        next.root.id,
+        documentKey,
+      )
     ) {
       setIncoming(undefined);
       setSource("");
@@ -152,19 +221,27 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
   }
   const layoutLabels = [t("中心放射"), t("向右逻辑"), t("组织结构图"), t("大纲视图")];
   return (
-    <section className="mm-studio">
+    <section className={focusMode ? "mm-studio mm-focus" : "mm-studio"}>
       <div className="mm-bar">
         <strong>{t("智能导图")}</strong>
         <Button onClick={() => replace(blank(t("中心主题")))}>{t("新建导图")}</Button>
         <FilePicker
-          accept=".json"
+          accept=".json,.xmind,.md,.txt,.docx,.pptx,.xlsx,.pdf"
           onFiles={(files) => {
             const file = files[0];
-            if (file)
-              void file
-                .text()
-                .then(read)
-                .catch(() => setError(invalid));
+            if (file) {
+              setIncoming(undefined);
+              setError("");
+              void importMap(file)
+                .then(setIncoming)
+                .catch(() =>
+                  setError(
+                    t(
+                      "文件无法导入。请选择单画布 XMind、Markdown、Office、文本 PDF 或导图 JSON，文件不超过 20 MB，最多 500 个节点。",
+                    ),
+                  ),
+                );
+            }
           }}
         >
           {t("打开导图")}
@@ -192,6 +269,14 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           {t("重做")}
         </Button>
         <small>{saved ? t("草稿已保存到本机") : t("未能保存草稿，请导出源文件")}</small>
+        <Versions
+          key={current.documentKey}
+          documentKey={current.documentKey}
+          doc={doc}
+          storage={storage}
+          restore={replace}
+        />
+        <Button onClick={() => setFocusMode(!focusMode)}>{focusMode ? t("退出专注") : t("专注模式")}</Button>
       </div>
       <div className="mm-body">
         <div className="mm-main">
@@ -233,6 +318,18 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             </Button>
           </div>
           <MapCanvas
+            context={(id, x, y) => {
+              select(id);
+              setMenu({x, y});
+            }}
+            command={(id, key) => {
+              select(id);
+              if (key === "Tab") insert(id);
+              if (key === "Enter") insert(id, id !== doc.root.id);
+              if (key === "Delete") remove(id);
+              if (key === "F2") editTitle();
+            }}
+            setZoom={setZoom}
             folded={folded}
             doc={doc}
             zoom={zoom}
@@ -243,6 +340,21 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           />
         </div>
         <aside>
+          <div className="mm-row">
+            <Input
+              placeholder={t("查找节点")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") locate();
+              }}
+            />
+            {query && (
+              <Button disabled={!matches.length} onClick={locate}>
+                {t("下一处 · {0} 个匹配", matches.length)}
+              </Button>
+            )}
+          </div>
           {error && <p role="alert">{error}</p>}
           {incoming && (
             <div className="mm-import">
@@ -251,7 +363,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
                 <Button
                   onClick={() => {
                     try {
-                      replace(merge(doc, incoming, revision));
+                      replace(merge(doc, incoming, revision), current.documentKey);
                     } catch {
                       setError(t("原图已更改或分支不匹配，请重新生成。"));
                     }
@@ -279,6 +391,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           )}
           <Input
             key={revision + node.id}
+            ref={titleInput}
             aria-label={t("节点标题")}
             defaultValue={node.text}
             maxLength={100}
@@ -304,6 +417,9 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             >
               {t("添加子节点")}
             </Button>
+            <Button disabled={node === doc.root} onClick={() => insert(node.id, true)}>
+              {t("添加同级")}
+            </Button>
             <Button
               danger
               disabled={node === doc.root}
@@ -319,6 +435,14 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             placeholder={t("输入新主题，或描述如何修改选中分支")}
             value={prompt}
             onChange={(e) => setPrompt(e.target.value)}
+          />
+          <LiveMap
+            key={current.documentKey}
+            doc={doc}
+            node={node}
+            revision={revision}
+            prompt={prompt}
+            apply={(next) => replace(next, next.root.id === doc.root.id ? current.documentKey : undefined)}
           />
           <div className="mm-row">
             <Button disabled={busy || !prompt.trim()} onClick={() => void ask(false)}>
@@ -355,6 +479,72 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           </Button>
         </aside>
       </div>
+      {menu && (
+        <div
+          className="mm-context"
+          style={{
+            left: Math.max(0, Math.min(menu.x, window.innerWidth - 220)),
+            top: Math.max(0, Math.min(menu.y, window.innerHeight - 290)),
+          }}
+        >
+          <Button
+            onClick={() => {
+              setMenu(undefined);
+              editTitle();
+            }}
+          >
+            {t("编辑节点")} · F2
+          </Button>
+          <Button
+            onClick={() => {
+              setMenu(undefined);
+              insert(node.id);
+            }}
+          >
+            {t("添加子节点")} · Tab
+          </Button>
+          <Button
+            disabled={node === doc.root}
+            onClick={() => {
+              setMenu(undefined);
+              insert(node.id, true);
+            }}
+          >
+            {t("添加同级")} · Enter
+          </Button>
+          <Button
+            onClick={() => {
+              setMenu(undefined);
+              setFocusMode(false);
+              setPrompt(t("展开两层"));
+              requestAnimationFrame(() =>
+                document.querySelector<HTMLElement>(".mm-studio aside textarea")?.focus(),
+              );
+            }}
+          >
+            {t("AI 展开或修改")}
+          </Button>
+          <Button
+            danger
+            disabled={node === doc.root}
+            onClick={() => {
+              setMenu(undefined);
+              remove(node.id);
+            }}
+          >
+            {t("删除分支")} · Del
+          </Button>
+          <Button onClick={() => setMenu(undefined)}>{t("关闭")}</Button>
+        </div>
+      )}
     </section>
   );
+}
+
+function parentOf(n: Topic, id: string): Topic | undefined {
+  if (n.children.some((c) => c.id === id)) return n;
+  for (const child of n.children) {
+    const hit = parentOf(child, id);
+    if (hit) return hit;
+  }
 }

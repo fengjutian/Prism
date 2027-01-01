@@ -35,12 +35,75 @@
   min-height: 0;
 }
 .mm-viewport {
+  cursor: grab;
+  user-select: none;
   flex: 1;
   min-height: 0;
   overflow: auto;
   background: #f7fafc;
   display: grid;
   align-items: center;
+}
+.mm-surface {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.mm-overview {
+  position: absolute;
+  bottom: 16px;
+  right: 18px;
+  display: grid;
+  gap: 6px;
+}
+.mm-overview .mm-mini {
+  height: 76px;
+  width: 132px;
+  padding: 0;
+  overflow: hidden;
+  background: #fffffff2;
+}
+.mm-context {
+  position: fixed;
+  display: grid;
+  gap: 4px;
+  z-index: 50;
+  padding: 10px;
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  box-shadow: 0 8px 32px #092a4133;
+  max-height: 95vh;
+  overflow: auto;
+}
+.mm-context > * {
+  justify-content: flex-start;
+}
+.mm-history {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex-basis: 100%;
+  max-height: 160px;
+  overflow: auto;
+}
+.mm-proposal {
+  max-height: 265px;
+  overflow: auto;
+  padding: 12px;
+  background: #0d948814;
+  border-radius: 10px;
+  line-height: 1.8;
+  overflow-wrap: anywhere;
+}
+.mm-focus aside {
+  display: none;
+}
+.mm-focus .mm-body {
+  grid-template-columns: 1fr;
+}
+.mm-studio .mm-hit:focus-visible {
+  outline: 3px dashed #0d9488;
 }
 .mm-viewport > div {
   overflow: hidden;
