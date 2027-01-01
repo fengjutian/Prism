@@ -8,6 +8,10 @@ import {
   Check,
   ChevronDown,
   Ellipsis,
+  FileText,
+  Presentation,
+  Sheet,
+  Workflow,
   Menu as MenuIcon,
   PanelLeftClose,
   PanelLeftOpen,
@@ -77,10 +81,22 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
   const runningAgentIds = useChat((state) => state.runningAgentIds);
 
   const view = location.pathname.split("/")[1] || "chat";
-  const [officeOpen, setOfficeOpen] = useState(view === "office");
+  const [officeOpen, setOfficeOpen] = useState(() => {
+    try {
+      return localStorage.getItem("workspace.officeOpen") === "true";
+    } catch {
+      return false;
+    }
+  });
   useEffect(() => {
     if (view === "office") setOfficeOpen(true);
-  }, [view]);
+  }, [view, location.pathname]);
+  const officeApps = [
+    {key: "office", app: "Word", label: t("智能文档"), icon: <FileText color="#3478d4" />, hint: t("撰写和编辑 Word 文档")},
+    {key: "office/excel", app: "Excel", label: t("智能表格"), icon: <Sheet color="#17945c" />, hint: t("整理和分析 Excel 数据")},
+    {key: "office/ppt", app: "PPT", label: t("智能演示"), icon: <Presentation color="#df632e" />, hint: t("制作 PowerPoint 演示文稿")},
+    {key: "office/visio", app: "Visio", label: t("智能绘图"), icon: <Workflow color="#8561ca" />, hint: t("绘制 Visio 流程图")},
+  ];
   const pathParts = location.pathname.split("/").filter(Boolean);
   const currentPluginApp =
     view === "plugin-app"
@@ -192,18 +208,16 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
                     ),
                   },
                   ...(officeOpen
-                    ? [
-                        {
-                          key: "office/visio",
-                          label: <span style={{paddingInlineStart: 27}}>{t("Visio")}</span>,
-                        },
-                        {key: "office/ppt", label: <span style={{paddingInlineStart: 27}}>{t("PPT")}</span>},
-                        {key: "office", label: <span style={{paddingInlineStart: 27}}>{t("Word")}</span>},
-                        {
-                          key: "office/excel",
-                          label: <span style={{paddingInlineStart: 27}}>{t("Excel")}</span>,
-                        },
-                      ]
+                    ? officeApps.map(({key, app, icon, label, hint}) => ({
+                        key,
+                        icon,
+                        label: (
+                          <span className="office-app-label" title={hint}>
+                            {label}
+                            <small>{app}</small>
+                          </span>
+                        ),
+                      }))
                     : []),
                 ]
               : [{key: item.id, icon: item.icon, label: t(item.label)}],
@@ -480,7 +494,12 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
             items={menuItems}
             onClick={({key}) => {
               if (key === "office-toggle") {
-                setOfficeOpen((open) => !open);
+                setOfficeOpen(!officeOpen);
+                try {
+                  localStorage.setItem("workspace.officeOpen", String(!officeOpen));
+                } catch {
+                  // Storage may be disabled in embedded browsers.
+                }
                 return;
               }
               navigate(viewPath(String(key)));
@@ -517,6 +536,19 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               onClick={() => setSidebarCollapsed(false)}
             />
           )}
+          {!compact && sidebarCollapsed && view === "office" && !hiddenNavItemSet.has("office") &&
+            officeApps.map(({key, app, icon, label}) => (
+              <Tooltip key={key} title={label}>
+                <Button
+                  type="text"
+                  aria-label={app}
+                  aria-current={selectedKeys.includes(key) ? "page" : undefined}
+                  className="office-shortcut"
+                  icon={icon}
+                  onClick={() => navigate(viewPath(key))}
+                />
+              </Tooltip>
+            ))}
           {compact && (
             <Button
               type="text"

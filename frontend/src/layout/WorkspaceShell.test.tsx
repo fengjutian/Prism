@@ -9,6 +9,41 @@ import {WorkspaceShell} from "./WorkspaceShell";
 
 vi.mock("../desktop/useServerStatus", () => ({useServerStatus: () => ({})}));
 
+it("opens the office section on deep links and keeps app shortcuts when collapsed", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal("matchMedia", () => ({
+    matches: true,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+  const host = document.createElement("div");
+  const root = createRoot(host);
+  try {
+    await act(async () =>
+      root.render(
+        <MemoryRouter initialEntries={["/office/excel"]}>
+          <PreferencesProvider>
+            <WorkspaceShell>
+              <div />
+            </WorkspaceShell>
+          </PreferencesProvider>
+        </MemoryRouter>,
+      ),
+    );
+    expect(Array.from(host.querySelectorAll(".office-app-label small"), (el) => el.textContent)).toEqual([
+      "Word", "Excel", "PPT", "Visio",
+    ]);
+    expect(host.querySelector(".is-selected .office-app-label small")?.textContent).toBe("Excel");
+    await act(async () => host.querySelector<HTMLElement>('[aria-label="收起主导航"]')!.click());
+    expect(host.querySelectorAll(".office-shortcut")).toHaveLength(4);
+    await act(async () => host.querySelector<HTMLElement>('.office-shortcut[aria-label="Visio"]')!.click());
+    expect(host.querySelector('.office-shortcut[aria-current="page"]')?.getAttribute("aria-label")).toBe("Visio");
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
 it("keeps every pinned agent in order when an unpinned agent is active", async () => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal("matchMedia", () => ({

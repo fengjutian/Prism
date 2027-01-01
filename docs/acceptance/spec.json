@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "description": "验收口径的唯一来源：每条能力登记状态、涉及文档、未完成的验收项与证据文件。scripts/check_acceptance.py 按本文件校验文档口径。",
+  "capabilities": [
+    {
+      "id": "firecracker-microvm",
+      "title": "Firecracker microVM 沙箱后端",
+      "status": "implemented_pending_env",
+      "status_label": "端到端未在真实 KVM 上验证",
+      "docs": [
+        "docs/features/execution/executor-firecracker.md",
+        "docs/roadmap.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/firecracker-microvm.md",
+      "pending": [
+        {
+          "id": "real-kvm-e2e",
+          "desc": "在真实 Linux + KVM 主机上跑通 microVM 端到端",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "durable-workflows-temporal",
+      "title": "Temporal 持久化工作流适配层",
+      "status": "implemented_pending_env",
+      "status_label": "待真实 Temporal 服务验证",
+      "docs": [
+        "docs/features/workflows/durable-workflows.md",
+        "docs/roadmap.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/durable-workflows-temporal.md",
+      "pending": [
+        {
+          "id": "real-temporal-service",
+          "desc": "对着真实 Temporal 服务跑通一次工作流",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "container-image-build",
+      "title": "容器镜像构建",
+      "status": "deferred",
+      "status_label": "镜像未实际构建过",
+      "docs": [
+        "docs/roadmap.md",
+        "docs/features/operations/private-deployment.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/container-image-build.md",
+      "pending": [
+        {
+          "id": "compose-build-backend",
+          "desc": "docker compose build backend 能装上 prism-memory 并启动",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "local-first-boot",
+      "title": "宿主机本地启动（全流程验收）",
+      "status": "implemented_pending_env",
+      "status_label": "全新本地环境无需 Docker 即可启动",
+      "docs": [
+        "docs/roadmap.md"
+      ],
+      "evidence": "docs/acceptance/evidence/local-first-boot.md",
+      "pending": [
+        {
+          "id": "fresh-host-boot",
+          "desc": "全新环境装依赖、起前后端、配置两家供应商并重启验证配置保留",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "antd-removal-acceptance",
+      "title": "移除 Ant Design 的浏览器验收",
+      "status": "implemented_pending_env",
+      "status_label": "浏览器复核浅色、深色和窄屏",
+      "docs": [
+        "docs/roadmap.md"
+      ],
+      "evidence": "docs/acceptance/evidence/antd-removal-acceptance.md",
+      "pending": [
+        {
+          "id": "browser-review",
+          "desc": "浅色/深色/窄屏、弹窗焦点归还、键盘导航、权限可见性人工复核",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "memory-library-browser-review",
+      "title": "独立记忆库的界面与 PG 运维",
+      "status": "implemented_pending_env",
+      "status_label": "记忆页浏览器复核未完成",
+      "docs": [
+        "docs/roadmap.md",
+        "docs/features/knowledge/memory-library.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/memory-library-browser-review.md",
+      "pending": [
+        {
+          "id": "memory-page-browser-review",
+          "desc": "待审列表、情景与日志、详情抽屉、MCP 令牌管理人工点过",
+          "state": "pending"
+        },
+        {
+          "id": "pg-bundle-and-snapshot",
+          "desc": "PG 下的 .hmpkg 整包迁移与 SQLite 快照",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "im-gateway-compose",
+      "title": "IM 网关的真实部署与安全评审",
+      "status": "implemented_pending_env",
+      "status_label": "真实 compose 双容器闭环未跑通",
+      "docs": [
+        "docs/features/integrations/im-gateway-package.md",
+        "docs/features/integrations/im-gateway-security-review.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/im-gateway-compose.md",
+      "pending": [
+        {
+          "id": "compose-dual-container",
+          "desc": "真实 compose 双容器 + 真实平台回调闭环",
+          "state": "pending"
+        },
+        {
+          "id": "security-review-checklist",
+          "desc": "安全评审清单 6 条逐条落实",
+          "state": "pending"
+        },
+        {
+          "id": "feishu-live",
+          "desc": "真实飞书渠道联调",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "live-benchmark",
+      "title": "自主交付在线评测",
+      "status": "implemented_pending_env",
+      "status_label": "7 个场景 4 个完整通过",
+      "docs": [
+        "docs/features/execution/live-benchmark.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/live-benchmark.md",
+      "pending": [
+        {
+          "id": "remaining-scenarios",
+          "desc": "剩下 3 个场景跑通完整链路",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "workflow-general-nodes",
+      "title": "通用流程引擎（http / form / delay / subflow 节点）",
+      "status": "implemented",
+      "status_label": "通用节点已落地",
+      "docs": [
+        "docs/features/workflows/workflow-dsl.md",
+        "docs/features/workflows/workflow-general-nodes.md",
+        "docs/features/planning/planned-backlog.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/workflow-general-nodes.md",
+      "pending": [],
+      "forbidden_phrases": [
+        "通用引擎待做",
+        "明确不做 HTTP / 脚本 / 人工填表节点"
+      ]
+    },
+    {
+      "id": "semantic-cache",
+      "title": "语义缓存",
+      "status": "implemented",
+      "status_label": "语义缓存已落地",
+      "docs": [
+        "docs/features/models/ai-gateway.md",
+        "docs/features/models/semantic-cache.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/semantic-cache.md",
+      "pending": [],
+      "forbidden_phrases": [
+        "本版不做语义缓存"
+      ]
+    },
+    {
+      "id": "prompt-firewall",
+      "title": "Prompt 防火墙 / 内容审核",
+      "status": "implemented",
+      "status_label": "Prompt 防火墙已落地",
+      "docs": [
+        "docs/features/models/ai-gateway.md",
+        "docs/features/governance/guardrails.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/prompt-firewall.md",
+      "pending": [],
+      "forbidden_phrases": [
+        "本版不做 prompt 防火墙 / 内容审核网关"
+      ]
+    },
+    {
+      "id": "cross-tenant-admin-view",
+      "title": "跨租户管理员视图（平台超管控制台）",
+      "status": "implemented",
+      "status_label": "跨租户管理员视图已落地",
+      "docs": [
+        "docs/security.md",
+        "docs/features/governance/admin-console.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/cross-tenant-admin-view.md",
+      "pending": [],
+      "forbidden_phrases": [
+        "没有跨租户管理员视图"
+      ]
+    },
+    {
+      "id": "tool-call-quota",
+      "title": "按工具调用次数配额与人工审批",
+      "status": "implemented",
+      "status_label": "按工具调用次数配额已落地",
+      "docs": [
+        "docs/requirements.md",
+        "docs/features/governance/tool-call-quota.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/tool-call-quota.md",
+      "pending": [],
+      "forbidden_phrases": [
+        "人工审批与调用配额仍待做"
+      ]
+    },
+    {
+      "id": "planned-backlog-v12",
+      "title": "V1.1 / V1.2 已立项待开发清单",
+      "status": "implemented",
+      "status_label": "9 项已全部实现",
+      "docs": [
+        "docs/features/planning/planned-backlog.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/planned-backlog-v12.md",
+      "pending": []
+    },
+    {
+      "id": "gap-closing-plan",
+      "title": "半成品缺口补齐计划",
+      "status": "implemented",
+      "status_label": "21 项已全部实现",
+      "docs": [
+        "docs/features/planning/gap-closing-plan.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/gap-closing-plan.md",
+      "pending": []
+    }
+  ]
+}
