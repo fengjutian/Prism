@@ -1,4 +1,5 @@
 import {commandPreview} from "./gridCommands";
+import {GridAssistant} from "./GridAssistant";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
 import {queryLocal, readPdf} from "./gridImport";
@@ -306,8 +307,9 @@ export default function GridStudio({
       {message && <strong role="status">{message}</strong>}
       <div className="grid-body">
         <div className="grid-host" ref={host} />
-        {panel && ready && (
-          <aside>
+        {ready && (
+          <aside style={panel ? undefined : {display: "none"}}>
+            <GridAssistant current={current} agentId={agentId} />
             <strong>{t("分析与自动化")}</strong>
             <Input
               value={command}
