@@ -1,5 +1,5 @@
 import {strToU8, zipSync} from "fflate";
-import {type Evidence,readEvidence} from "./evidence";
+import {type Evidence, readEvidence} from "./evidence";
 
 export type Topic = Evidence & {id: string; text: string; children: Topic[]};
 export const layouts = ["radial", "right", "org", "outline"] as const;
@@ -40,7 +40,12 @@ export function parseMap(raw: string): MapDoc {
     )
       throw Error();
     seen.add(n.id);
-    return {id: n.id, text: n.text, ...readEvidence(n),children: (n.children ?? []).map((c) => read(c, depth + 1))};
+    return {
+      id: n.id,
+      text: n.text,
+      ...readEvidence(n),
+      children: (n.children ?? []).map((c) => read(c, depth + 1)),
+    };
   }
   if (
     d.version !== "1.0" ||

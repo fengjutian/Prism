@@ -13,6 +13,9 @@ import {LiveMap} from "./LiveMap";
 import {Versions} from "./Versions";
 import {TemplateCenter} from "./TemplateCenter";
 import {OfficeTransfer} from "./OfficeTransfer";
+import {ResearchPanel} from "./ResearchPanel";
+import {NodeEvidence} from "./NodeEvidence";
+import {withoutEvidence} from "./evidence";
 import {importMap} from "./importMap";
 import {blank, colors, detach, find, layouts, merge, parseMap, topic, type MapDoc, type Topic} from "./model";
 import {exportMap} from "./export";
@@ -182,7 +185,9 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
       setSource("");
       setZoom(1);
       if (artifactId) navigate("/office/mindmap", {replace: true});
+      return true;
     }
+    return false;
   }
   function move(id: string, target: string) {
     if (id === target || !find(doc.root, id) || find(find(doc.root, id) ?? doc.root, target)) return;
@@ -208,7 +213,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
         ? t(
             "按要求修改这个分支，保留根 ID，返回含原 base 的 .mindmap.json，仅包含此分支。要求：{0}。数据：{1}",
             prompt.trim() || t("展开两层"),
-            JSON.stringify({...doc, root: node, base: `${revision}:${node.id}`}),
+            JSON.stringify({...doc, root: node, base: `${revision}:${node.id}`}, withoutEvidence),
           )
         : t("请生成可编辑的 .mindmap.json 思维导图。主题与要求：{0}", prompt.trim());
       useWorkspace.getState().addToDock(agent.id);
@@ -279,6 +284,20 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           {t("重做")}
         </Button>
         <small>{saved ? t("草稿已保存到本机") : t("未能保存草稿，请导出源文件")}</small>
+        <ResearchPanel
+          selected={node}
+          revision={revision}
+          apply={(next, append) => {
+            if (!append) return replace(next);
+            return change((d) => {
+              const target = find(d.root, node.id);
+              if (!target) throw Error();
+              if (target.text === next.root.text && !next.root.sources?.length)
+                target.children.push(...next.root.children);
+              else target.children.push(next.root);
+            });
+          }}
+        />
         <Versions
           key={current.documentKey}
           documentKey={current.documentKey}
@@ -389,6 +408,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             </div>
           )}
           <strong>{t("选中节点")}</strong>
+          <NodeEvidence key={revision + node.id} node={node} />
           {node.children.length > 0 && (
             <Button
               onClick={() => {
@@ -415,7 +435,11 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
               else if (value !== node.text)
                 change((d) => {
                   const n = find(d.root, node.id);
-                  if (n) n.text = value;
+                  if (n) {
+                    n.text = value;
+                    delete n.sources;
+                    delete n.contributors;
+                  }
                 });
             }}
           />
