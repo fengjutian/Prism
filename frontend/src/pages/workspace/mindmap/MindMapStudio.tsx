@@ -8,7 +8,7 @@ import {useChat} from "../../../stores/chat";
 import {useWorkspace} from "../../../stores/workspace";
 import {useUi} from "../../../stores/ui";
 import {installExpert, mindMapExpert} from "./expert";
-import {MapCanvas} from "./MapCanvas";
+import {MapCanvas, MapPreview} from "./MapCanvas";
 import {LiveMap} from "./LiveMap";
 import {Versions} from "./Versions";
 import {importMap} from "./importMap";
@@ -65,6 +65,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
   const svg = useRef<SVGSVGElement>(null);
   const titleInput = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
+  const [preview, setPreview] = useState<Topic>();
   const [menu, setMenu] = useState<{x: number; y: number}>();
   const [focusMode, setFocusMode] = useState(false);
   useEffect(() => {
@@ -338,6 +339,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             select={select}
             move={move}
           />
+          {preview && <MapPreview doc={{...doc, root: preview}} />}
         </div>
         <aside>
           <div className="mm-row">
@@ -437,6 +439,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
             onChange={(e) => setPrompt(e.target.value)}
           />
           <LiveMap
+            preview={setPreview}
             key={current.documentKey}
             doc={doc}
             node={node}

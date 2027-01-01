@@ -30,9 +30,39 @@
   min-height: 360px;
 }
 .mm-main {
+  position: relative;
   display: flex;
   flex-direction: column;
   min-height: 0;
+}
+.mm-visual {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #f7fafc;
+  color: #115e59;
+  padding: 18px;
+  overflow: hidden;
+  z-index: 1;
+}
+.mm-visual > div {
+  flex: 1;
+  display: grid;
+  align-items: center;
+  overflow: auto;
+}
+.mm-visual svg {
+  max-width: 100%;
+  height: auto;
+  min-width: 420px;
+}
+.mm-proposal .mm-row {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0;
+  background: var(--surface, #fff);
 }
 .mm-viewport {
   cursor: grab;

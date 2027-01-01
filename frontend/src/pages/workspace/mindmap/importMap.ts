@@ -55,7 +55,7 @@ export function archive(bytes: Uint8Array, ext: string, title: string) {
   const parts = unzipSync(bytes, {
     filter(f) {
       if (
-        !/^(content\.json|word\/document\.xml|ppt\/slides\/slide\d+\.xml|xl\/(sharedStrings|workbook|worksheets\/sheet\d+)\.xml)$/.test(
+        !/^(content\.json|word\/document\.xml|ppt\/(_rels\/presentation\.xml\.rels|presentation\.xml|slides\/slide\d+\.xml)|xl\/(_rels\/workbook\.xml\.rels|(sharedStrings|workbook|worksheets\/sheet\d+)\.xml))$/.test(
           f.name,
         )
       )
@@ -97,8 +97,27 @@ export function archive(bytes: Uint8Array, ext: string, title: string) {
     );
   }
   const names = Object.keys(parts).sort((a, b) => a.localeCompare(b, "en", {numeric: true}));
+  // The order in the package directory can differ from the order visible in Office.
+  function ordered(folder: string, relsPath: string, entries: Element[]) {
+    const available = names.filter((n) => n.startsWith(folder));
+    if (!parts[relsPath]) return available;
+    const links = new Map(
+      tags(xml(parts[relsPath]), "Relationship")
+        .filter((rel) => rel.getAttribute("TargetMode") !== "External")
+        .map((rel) => [rel.getAttribute("Id"), rel.getAttribute("Target")]),
+    );
+    return entries.map((entry) => {
+      const id = Array.from(entry.attributes).find((attr) => attr.localName === "id" && attr.prefix)?.value;
+      const target = id && links.get(id);
+      if (!target) throw Error();
+      const path = target.startsWith("/") ? target.slice(1) : `${folder.split("/")[0]}/${target}`;
+      if (!available.includes(path)) throw Error();
+      return path;
+    });
+  }
   if (ext === "pptx") {
-    for (const path of names.filter((n) => n.startsWith("ppt/"))) {
+    const slides = parts["ppt/presentation.xml"] ? tags(xml(parts["ppt/presentation.xml"]), "sldId") : [];
+    for (const path of ordered("ppt/slides/", "ppt/_rels/presentation.xml.rels", slides)) {
       const [first, ...rest] = tags(xml(parts[path]), "p").map(words).filter(Boolean);
       if (!first) continue;
       const slide = append(doc.root, first);
@@ -109,18 +128,16 @@ export function archive(bytes: Uint8Array, ext: string, title: string) {
       ? tags(xml(parts["xl/sharedStrings.xml"]), "si").map(words)
       : [];
     const sheets = tags(xml(parts["xl/workbook.xml"]), "sheet");
-    names
-      .filter((n) => n.startsWith("xl/worksheets/"))
-      .forEach((path, i) => {
-        const sheet = append(doc.root, sheets[i]?.getAttribute("name") || path);
-        for (const row of tags(xml(parts[path]), "row")) {
-          const cells = tags(row, "c").map((c) => {
-            const v = tags(c, "v")[0]?.textContent ?? "";
-            return c.getAttribute("t") === "s" ? strings[Number(v)] : words(c) || v;
-          });
-          append(sheet, cells.filter(Boolean).join(" · "));
-        }
-      });
+    ordered("xl/worksheets/", "xl/_rels/workbook.xml.rels", sheets).forEach((path, i) => {
+      const sheet = append(doc.root, sheets[i]?.getAttribute("name") || path);
+      for (const row of tags(xml(parts[path]), "row")) {
+        const cells = tags(row, "c").map((c) => {
+          const v = tags(c, "v")[0]?.textContent ?? "";
+          return c.getAttribute("t") === "s" ? strings[Number(v)] : words(c) || v;
+        });
+        append(sheet, cells.filter(Boolean).join(" · "));
+      }
+    });
   }
   if (!doc.root.children.length) throw Error();
   return checked(doc);

@@ -80,44 +80,7 @@ export function MapCanvas({
               position: "absolute",
             }}
           >
-            <svg ref={svg} width={w} height={h} aria-hidden="true">
-              <rect width={w} height={h} fill="#f7fafc" />
-              {boxes.map((b) => (
-                <path
-                  key={b.node.id}
-                  d={edge(b, doc.layout)}
-                  fill="none"
-                  stroke={b.color}
-                  strokeOpacity=".55"
-                  strokeWidth="2"
-                />
-              ))}
-              {boxes.map((b) => (
-                <g key={b.node.id} transform={`translate(${b.x} ${b.y})`}>
-                  <rect
-                    width={width}
-                    height={height(b)}
-                    rx="12"
-                    stroke={b.color}
-                    fill={b.parent ? "white" : b.color}
-                  />
-                  {b.lines.map((line, i) => (
-                    <text
-                      key={b.lines.slice(0, i + 1).join("")}
-                      x={width / 2}
-                      y={26 + i * 20}
-                      fontFamily="system-ui,sans-serif"
-                      fontWeight="600"
-                      fontSize="14"
-                      fill={b.parent ? b.color : "white"}
-                      textAnchor="middle"
-                    >
-                      {line}
-                    </text>
-                  ))}
-                </g>
-              ))}
-            </svg>
+            <MapDiagram svg={svg} diagram={{boxes, w, h}} doc={doc} />
             {boxes.map((b) => (
               <Button
                 key={b.node.id}
@@ -205,6 +168,71 @@ export function MapCanvas({
         >
           {t("适应画布")}
         </Button>
+      </div>
+    </div>
+  );
+}
+
+function MapDiagram({
+  doc,
+  diagram,
+  svg,
+}: {
+  doc: MapDoc;
+  diagram: ReturnType<typeof layout>;
+  svg?: RefObject<SVGSVGElement | null>;
+}) {
+  const {boxes, w, h} = diagram;
+  return (
+    <svg ref={svg} width={w} height={h} aria-hidden="true">
+      <rect width={w} height={h} fill="#f7fafc" />
+      {boxes.map((b) => (
+        <path
+          key={b.node.id}
+          d={edge(b, doc.layout)}
+          fill="none"
+          stroke={b.color}
+          strokeOpacity=".55"
+          strokeWidth="2"
+        />
+      ))}
+      {boxes.map((b) => (
+        <g key={b.node.id} transform={`translate(${b.x} ${b.y})`}>
+          <rect
+            width={width}
+            height={height(b)}
+            rx="12"
+            stroke={b.color}
+            fill={b.parent ? "white" : b.color}
+          />
+          {b.lines.map((line, i) => (
+            <text
+              key={b.lines.slice(0, i + 1).join("")}
+              x={width / 2}
+              y={26 + i * 20}
+              fontFamily="system-ui,sans-serif"
+              fontWeight="600"
+              fontSize="14"
+              fill={b.parent ? b.color : "white"}
+              textAnchor="middle"
+            >
+              {line}
+            </text>
+          ))}
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+export function MapPreview({doc}: {doc: MapDoc}) {
+  const {t} = usePreferences();
+  const diagram = useMemo(() => layout(doc, new Set()), [doc]);
+  return (
+    <div className="mm-visual">
+      <strong>{t("预览 · {0} 个节点", diagram.boxes.length)}</strong>
+      <div>
+        <MapDiagram diagram={diagram} doc={doc} />
       </div>
     </div>
   );

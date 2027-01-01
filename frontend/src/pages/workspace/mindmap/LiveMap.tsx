@@ -36,14 +36,25 @@ export function streamedTree(raw: string, final: boolean): Topic | undefined {
   }
   return stack[0];
 }
-type Props = {doc: MapDoc; node: Topic; revision: string; prompt: string; apply: (next: MapDoc) => void};
-export function LiveMap({doc, node, revision, prompt, apply}: Props) {
+type Props = {
+  doc: MapDoc;
+  node: Topic;
+  revision: string;
+  prompt: string;
+  apply: (next: MapDoc) => void;
+  preview?: (next: Topic | undefined) => void;
+};
+export function LiveMap({doc, node, revision, prompt, apply, preview}: Props) {
   const {t, language} = usePreferences();
   const agent = useWorkspace((s) => mindMapExpert(s.agents));
   const active = useRef<{chat?: string; run?: string} | undefined>(undefined);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [proposal, setProposal] = useState<{root: Topic; base: string; target?: string}>();
+  useEffect(() => {
+    preview?.(proposal?.root);
+  }, [preview, proposal]);
+  useEffect(() => () => preview?.(undefined), [preview]);
   function cancel() {
     const job = active.current;
     active.current = undefined;
