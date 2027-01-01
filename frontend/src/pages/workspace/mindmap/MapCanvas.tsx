@@ -219,6 +219,7 @@ function MapDiagram({
               {line}
             </text>
           ))}
+          {(b.node.sources?.length||b.node.contributors?.length)?<g transform={`translate(${width-5} 4)`}><circle r="10" fill={b.node.sources?.length?"#0369a1":"#7e22ce"} stroke="#fff"/><text y="4" fill="white" fontSize="11" textAnchor="middle">{b.node.sources?.length?"↗":"✦"}</text></g>:null}
         </g>
       ))}
     </svg>

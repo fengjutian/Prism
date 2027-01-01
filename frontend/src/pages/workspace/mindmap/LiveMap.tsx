@@ -1,4 +1,5 @@
 import {Button} from "@prism/ui";
+import {withoutEvidence} from "./evidence";
 import {useEffect, useRef, useState} from "react";
 import {api, sendMessageStream} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
@@ -87,7 +88,7 @@ export function LiveMap({doc, node, revision, prompt, apply, preview}: Props) {
       const instruction = t(
         "导图实时预览。仅返回逐行 JSON，每行格式为 [层级,标题]，从唯一的 0 级根节点开始，按深度优先输出，不跳级。最多 100 个节点，标题不超过 60 字。不要写文件，不要解释。任务：{0}。参考数据：{1}",
         operation,
-        branch ? JSON.stringify(node) : "",
+        branch ? JSON.stringify(node,withoutEvidence) : "",
       );
       let text = "",
         complete = "",

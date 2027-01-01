@@ -72,6 +72,7 @@ def test_builtin_skills_are_seeded_disabled_without_office_image(monkeypatch):
             "office-documents",
             "document-authoring",
             "deck-authoring",
+            "mindmap-authoring",
             "market-research",
             "chart-authoring",
             "regression-testing",

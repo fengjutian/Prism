@@ -22,7 +22,7 @@ const decl = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
 function attr(text: string) {
   return text
     .replace(/_x[0-9a-f]{4}_/gi, (m) => `_x005F_${m.slice(1)}`)
-    .replace(/\p{Cc}/gu, (c) => c.charCodeAt(0) >= 32 || "\t\n\r".includes(c) ? c : "")
+    .replace(/\p{Cc}/gu, (c) => (c.charCodeAt(0) >= 32 || "\t\n\r".includes(c) ? c : ""))
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")

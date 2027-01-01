@@ -1,6 +1,7 @@
 import {strToU8, zipSync} from "fflate";
+import {type Evidence,readEvidence} from "./evidence";
 
-export type Topic = {id: string; text: string; children: Topic[]};
+export type Topic = Evidence & {id: string; text: string; children: Topic[]};
 export const layouts = ["radial", "right", "org", "outline"] as const;
 export const colors = {
   teal: ["#115e59", "#0f766e", "#0369a1", "#6d28d9", "#b45309"],
@@ -39,7 +40,7 @@ export function parseMap(raw: string): MapDoc {
     )
       throw Error();
     seen.add(n.id);
-    return {id: n.id, text: n.text, children: (n.children ?? []).map((c) => read(c, depth + 1))};
+    return {id: n.id, text: n.text, ...readEvidence(n),children: (n.children ?? []).map((c) => read(c, depth + 1))};
   }
   if (
     d.version !== "1.0" ||
@@ -75,6 +76,8 @@ export function merge(doc: MapDoc, branch: MapDoc, base: string) {
   const next = structuredClone(doc);
   const target = find(next.root, branch.root.id);
   if (!target || !base || `${base}:${target.id}` !== branch.base) throw Error();
+  delete target.sources;
+  delete target.contributors;
   Object.assign(target, branch.root);
   return parseMap(JSON.stringify(next));
 }
