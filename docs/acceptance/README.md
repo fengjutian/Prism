@@ -33,13 +33,15 @@
 每份被登记的文档都要带两样东西：
 
 ```markdown
-<!-- acceptance: firecracker-microvm | status: implemented_pending_env -->
+<!-- acceptance: firecracker-microvm status: implemented_pending_env -->
 验收状态：**真实 KVM 端到端未验证**（[验收证据](evidence/firecracker-microvm.md)）
 ```
 
 - HTML 注释里是**机器值**：状态必须与 `spec.json` 一致，否则门禁失败。
 - 注释下面那行是**人看到的口径**：其中的状态文案必须与 `spec.json` 的
   `status_label` 逐字相同——机器对了、人看到的还是旧的，门禁同样失败。
+- 标记里刻意不用 `|` 分隔字段：功能索引是 Markdown 表格，裸竖线会被当成
+  单元格分隔符，把表格行劈开。
 
 ## 门禁
 

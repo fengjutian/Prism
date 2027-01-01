@@ -3,6 +3,7 @@ import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
 import {queryLocal, readPdf} from "./gridImport";
 import {draftStore} from "./gridDraft";
+import {cellDifferences, shareRows, snapshotTimer} from "./gridHistory";
 import {useGridJob} from "./gridJobs";
 import {useState, useEffect, useRef, lazy, Suspense} from "react";
 import {Button, Select, Input, Textarea, FilePicker} from "@prism/ui";
@@ -41,6 +42,8 @@ export default function GridStudio({
   const [auto, setAuto] = useState(false);
   const draftKey = JSON.stringify([getApiBase(), userId, source?.name ?? null]);
   const [history, save] = useState<Snapshot[]>([]);
+  const [difference, setDifference] = useState<ReturnType<typeof cellDifferences>>();
+  const capture = useRef<(() => void) | null>(null);
   const [restore, setRestore] = useState<Snapshot>();
   const [initial] = useState({language, t});
   const [ready, setReady] = useState(false);
@@ -80,7 +83,7 @@ export default function GridStudio({
   };
   useEffect(() => {
     let disposed = false;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof snapshotTimer> | undefined;
     const {language, t} = initial;
     async function init() {
       try {
@@ -99,13 +102,15 @@ export default function GridStudio({
             data: instance.book.save(),
             time: new Date().toLocaleTimeString(),
           };
-          save((prev) => [next, ...prev.slice(0, 3)]);
+          save((prev) => {
+            const data = shareRows(prev[0]?.data, next.data);
+            return data === prev[0]?.data ? prev : [{...next, data}, ...prev.slice(0, 3)];
+          });
         }
         snapshot();
-        instance.watch(() => {
-          clearTimeout(timer);
-          timer = setTimeout(snapshot, 1800);
-        });
+        timer = snapshotTimer(snapshot);
+        capture.current = timer.flush;
+        instance.watch(timer.request);
         setReady(true);
       } catch {
         if (!disposed) notify(t("无法加载工作簿，请检查文件格式与大小。"));
@@ -115,7 +120,8 @@ export default function GridStudio({
     return () => {
       disposed = true;
       cancel();
-      clearTimeout(timer);
+      timer?.stop();
+      capture.current = null;
       engine.current?.dispose();
       engine.current = null;
     };
@@ -277,7 +283,21 @@ export default function GridStudio({
         {confirm && (
           <>
             <span>{t("离开将清除本次编辑和快照。")}</span>
-            <Button onClick={close}>{t("确认离开")}</Button>
+            <Button
+              disabled={working}
+              onClick={() => {
+                if (!auto || !ready) {
+                  close();
+                  return;
+                }
+                void run(async () => {
+                  await draftStore(draftKey, current().save());
+                  close();
+                });
+              }}
+            >
+              {t("确认离开")}
+            </Button>
             <Button onClick={() => setConfirm(false)}>{t("取消")}</Button>
           </>
         )}
@@ -434,7 +454,7 @@ export default function GridStudio({
                         setAuto(false);
                         await draftStore(draftKey, null);
                       } else {
-                        await draftStore(draftKey, current().save());
+                        capture.current?.();
                         setAuto(true);
                       }
                     })
@@ -464,18 +484,34 @@ export default function GridStudio({
             <strong>{t("会话快照（最多 4 份）")}</strong>
             <div className="xs-actions">
               {history.map((item) => (
-                <Button
-                  key={item.id}
-                  onClick={() => {
-                    reset();
-                    setReady(false);
-                    setRestore({...item});
-                  }}
-                >
-                  {item.time}
-                </Button>
+                <div key={item.id} className="xs-actions">
+                  <Button
+                    disabled={working}
+                    onClick={() => {
+                      reset();
+                      setDifference(undefined);
+                      capture.current?.();
+                      setReady(false);
+                      setRestore({...item});
+                    }}
+                  >
+                    {item.time}
+                  </Button>
+                  <Button
+                    disabled={working}
+                    onClick={() => setDifference(cellDifferences(item.data, current().save()))}
+                  >
+                    {t("版本差异")}
+                  </Button>
+                </div>
               ))}
             </div>
+            {difference && (
+              <>
+                <small>{t("位置差异 {0} 处（展示前 20 处）", difference.count)}</small>
+                <pre>{difference.lines.join("\n")}</pre>
+              </>
+            )}
             <strong>{t("Excel 专家")}</strong>
             <Select
               placeholder={t("选择专家任务")}

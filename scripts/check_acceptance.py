@@ -12,7 +12,7 @@
 1. `docs/acceptance/spec.json` 是**唯一来源**：每条能力登记状态、涉及文档、
    未完成的验收项，以及验收证据文件的位置。
 2. 每份登记文档必须带一行机器标记
-   `<!-- acceptance: <id> | status: <status> -->`，并原样包含 spec 里的状态文案；
+   `<!-- acceptance: <id> status: <status> -->`，并原样包含 spec 里的状态文案；
    标记里的状态与 spec 不一致 → 失败（这正是三份文档互相打架的现场）。
 3. 状态与证据**强绑定**：写 `implemented` 就不许还有待验收项；
    写 `implemented_pending_env` 就必须至少有一条待验收项。
@@ -34,7 +34,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import sys
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -234,8 +233,7 @@ def check_status_against_pending(capability: Capability) -> list[str]:
         )
     if capability.status == "deferred" and not capability.pending:
         problems.append(
-            f"{capability.id}: 状态是 deferred，必须挂至少一条待验收项——"
-            "暂缓也要写清欠的是哪一条",
+            f"{capability.id}: 状态是 deferred，必须挂至少一条待验收项——暂缓也要写清欠的是哪一条",
         )
     if capability.status in {"planned", "not_started"} and capability.pending:
         problems.append(
@@ -261,8 +259,7 @@ def check_evidence_file(capability: Capability, root: Path = ROOT) -> list[str]:
             problems.append(f"{capability.id}: 证据文件缺「验收结论」 → {capability.evidence}")
         if not DATE_RE.search(text):
             problems.append(
-                f"{capability.id}: 状态是 implemented，但证据文件里没有验收时间"
-                f" → {capability.evidence}",
+                f"{capability.id}: 状态是 implemented，但证据文件里没有验收时间 → {capability.evidence}",
             )
     for item in capability.pending:
         section = sections.get(item.id)
@@ -315,8 +312,7 @@ def check_doc_markers(capability: Capability, root: Path = ROOT) -> list[str]:
         wrong = sorted({status for _, status in mine if status != capability.status})
         if wrong:
             problems.append(
-                f"{capability.id}: 文档写的状态与清单不一致 → {doc}"
-                f"（文档：{wrong}；清单：{capability.status}）",
+                f"{capability.id}: 文档写的状态与清单不一致 → {doc}（文档：{wrong}；清单：{capability.status}）",
             )
         if capability.label and capability.label not in text:
             problems.append(

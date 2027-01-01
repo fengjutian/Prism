@@ -11,7 +11,6 @@ import json
 from pathlib import Path
 
 import pytest
-
 from check_acceptance import ROOT, run  # type: ignore[import-not-found]
 
 SPEC_DIR = ("docs", "acceptance")
@@ -24,13 +23,24 @@ def _write(path: Path, text: str) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _fixture(root: Path, *, status: str = "implemented_pending_env", pending: list[dict] | None = None,
-             doc_body: str | None = None, evidence_body: str | None = None,
-             label: str = "真实 KVM 端到端未验证", forbidden: list[str] | None = None) -> Path:
+def _fixture(
+    root: Path,
+    *,
+    status: str = "implemented_pending_env",
+    pending: list[dict] | None = None,
+    doc_body: str | None = None,
+    evidence_body: str | None = None,
+    label: str = "真实 KVM 端到端未验证",
+    forbidden: list[str] | None = None,
+) -> Path:
     """搭一个最小仓库：清单 + 证据 + 一份文档。"""
-    pending = pending if pending is not None else [
-        {"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "pending"},
-    ]
+    pending = (
+        pending
+        if pending is not None
+        else [
+            {"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "pending"},
+        ]
+    )
     spec = {
         "schema_version": 1,
         "capabilities": [
@@ -90,9 +100,7 @@ def test_status_mismatch_between_doc_and_spec_is_caught(tmp_path: Path) -> None:
     _fixture(
         tmp_path,
         doc_body=(
-            "# 示例能力\n\n"
-            "<!-- acceptance: demo status: implemented -->\n"
-            "验收状态：**真实 KVM 端到端未验证**\n"
+            "# 示例能力\n\n<!-- acceptance: demo status: implemented -->\n验收状态：**真实 KVM 端到端未验证**\n"
         ),
     )
     problems = _problems(tmp_path)
@@ -103,9 +111,7 @@ def test_missing_status_label_is_caught(tmp_path: Path) -> None:
     _fixture(
         tmp_path,
         doc_body=(
-            "# 示例能力\n\n"
-            "<!-- acceptance: demo status: implemented_pending_env -->\n"
-            "验收状态：**已实现**\n"
+            "# 示例能力\n\n<!-- acceptance: demo status: implemented_pending_env -->\n验收状态：**已实现**\n"
         ),
     )
     problems = _problems(tmp_path)
@@ -127,11 +133,7 @@ def test_pending_env_without_pending_item_is_caught(tmp_path: Path) -> None:
 def test_evidence_must_state_reason_and_precondition(tmp_path: Path) -> None:
     _fixture(
         tmp_path,
-        evidence_body=(
-            "# 示例能力 · 验收证据\n\n"
-            "## real-kvm · 真实 KVM 上跑通\n\n"
-            "- 状态：待验证\n"
-        ),
+        evidence_body=("# 示例能力 · 验收证据\n\n## real-kvm · 真实 KVM 上跑通\n\n- 状态：待验证\n"),
     )
     problems = _problems(tmp_path)
     assert any("缺「原因」" in p for p in problems)
