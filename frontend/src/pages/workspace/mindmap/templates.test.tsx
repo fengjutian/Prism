@@ -71,7 +71,11 @@ it("previews templates and fills the prompt only on confirmation", async () => {
     await click("项目管理");
     await click("WBS 工作分解");
     expect(apply).not.toHaveBeenCalled();
-    expect(document.querySelector(".mm-sample svg")?.textContent).toContain("范围清单");
+    const preview = document.querySelector(".mm-sample svg");
+    expect(preview?.textContent).toContain("范围清单");
+    expect(preview?.getAttribute("viewBox")).toBe(
+      `0 0 ${preview?.getAttribute("width")} ${preview?.getAttribute("height")}`,
+    );
     await click("使用此模板");
     expect(apply.mock.calls[0][0].root.text).toBe("WBS 工作分解");
     expect(apply.mock.calls[0][1]).toContain("范围清单");

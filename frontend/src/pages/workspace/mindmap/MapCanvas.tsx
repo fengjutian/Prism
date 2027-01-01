@@ -184,7 +184,7 @@ function MapDiagram({
 }) {
   const {boxes, w, h} = diagram;
   return (
-    <svg ref={svg} width={w} height={h} aria-hidden="true">
+    <svg ref={svg} width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
       <rect width={w} height={h} fill="#f7fafc" />
       {boxes.map((b) => (
         <path
