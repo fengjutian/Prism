@@ -325,11 +325,11 @@ def check_doc_markers(capability: Capability, root: Path = ROOT) -> list[str]:
     return problems
 
 
-def check_forbidden_phrases(capability: Capability) -> list[str]:
+def check_forbidden_phrases(capability: Capability, root: Path = ROOT) -> list[str]:
     """登记过的「禁止表述」不许再出现（能力早已落地，旧口径还在）。"""
     problems: list[str] = []
     for doc in capability.docs:
-        path = ROOT / doc
+        path = root / doc
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")

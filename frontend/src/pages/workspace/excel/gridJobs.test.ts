@@ -6,14 +6,7 @@ afterEach(() => {
 });
 function setup() {
   const worker = {terminate: vi.fn(), postMessage: vi.fn(), onmessage: vi.fn(), onerror: vi.fn()};
-  vi.stubGlobal(
-    "Worker",
-    class {
-      constructor() {
-        return worker;
-      }
-    },
-  );
+  vi.stubGlobal("Worker", new Proxy(class {}, {construct: () => worker}));
   return worker;
 }
 const job = {kind: "open" as const, source: new File([], "test.xlsx")};

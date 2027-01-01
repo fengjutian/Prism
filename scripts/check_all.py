@@ -190,6 +190,21 @@ def build_gates(fast: bool) -> list[Gate]:
             ROOT,
             env=common,
         ),
+        # 验收口径机读化：文档里说「已实现」的能力，必须在 docs/acceptance/spec.json
+        # 里登记状态与证据，且各文档口径一致。防止 roadmap / feature 文档 / 功能索引
+        # 三处对同一件事给出互斥状态。
+        Gate(
+            "验收口径一致",
+            [py, str(ROOT / "scripts" / "check_acceptance.py")],
+            ROOT,
+            env=common,
+        ),
+        Gate(
+            "验收口径门禁单测",
+            [py, "-m", "pytest", "-q", "--no-header", str(ROOT / "scripts" / "test_acceptance.py")],
+            ROOT,
+            env=common,
+        ),
         Gate(
             "前后端类型契约",
             [py, str(ROOT / "scripts" / "check_api_types.py")],

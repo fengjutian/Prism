@@ -95,6 +95,13 @@ jobs:
         working-directory: .
         if: ${{ !cancelled() }}
         run: python scripts/check_docs_contract.py
+      # 验收口径机读化：文档说「已实现」的能力必须在 docs/acceptance/spec.json 登记
+      # 状态与证据，且 roadmap / feature 文档 / 功能索引三处口径一致。
+      # 不一致时，文档可以「看起来完成」而机器知道它没验完。
+      - name: Acceptance criteria match the registry
+        working-directory: .
+        if: ${{ !cancelled() }}
+        run: python scripts/check_acceptance.py
       # 前端 types.ts 不能声明后端不返回的字段：TypeScript 不会报，
       # 运行时只会拿到 undefined。反向（后端多字段）是允许的。
       - name: Frontend types match backend contract
@@ -432,10 +439,10 @@ jobs:
         run: pip install -e "packages/quality-gates[test]" ruff==0.12.3
       - name: Lint package and compatibility entrypoint
         if: ${{ !cancelled() }}
-        run: ruff check packages/quality-gates scripts/check_all.py
+        run: ruff check packages/quality-gates scripts/check_all.py scripts/check_acceptance.py scripts/test_acceptance.py
       - name: Test package
         if: ${{ !cancelled() }}
-        run: pytest packages/quality-gates/tests
+        run: pytest packages/quality-gates/tests scripts/test_acceptance.py
 
   dependency-audit:
     runs-on: ubuntu-latest
