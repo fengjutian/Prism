@@ -1,4 +1,4 @@
-import {commandPreview} from "./gridCommands";
+import {calculatePreview} from "./gridPreview";
 import {GridAssistant} from "./GridAssistant";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
@@ -11,7 +11,7 @@ import {Button, Select, Input, Textarea, FilePicker} from "@prism/ui";
 import {api, saveResultBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {startGrid, type Engine} from "./gridEngine";
-import {analyzeGrid, type Matrix} from "./gridAnalysis";
+import type {Matrix} from "./gridAnalysis";
 import type {IWorkbookData} from "@univerjs/presets";
 import "./grid.css";
 
@@ -151,14 +151,16 @@ export default function GridStudio({
       setWorking(false);
     }
   }
+  const previewSerial = useRef(0);
   function reset() {
+    previewSerial.current++;
     show(undefined);
     compare(undefined);
     preview(false);
     visualize(false);
     notify("");
   }
-  function inspect(local = false) {
+  async function inspect(local = false, selectedMode = mode) {
     reset();
     const book = current();
     const selected = book.getActiveRange();
@@ -167,12 +169,7 @@ export default function GridStudio({
         ? book.getActiveSheet().getDataRange()
         : selected;
     const rows = read(range);
-    if (local) {
-      const {output, diff} = commandPreview(command, rows, Number(key) - 1, Number(value) - 1);
-      show(output);
-      compare(diff);
-      return;
-    }
+    const mode = local ? "command" : selectedMode;
     const second = mode === "diff" || mode === "reconcile" ? book.getSheetByName(against) : null;
     if ((mode === "diff" || mode === "reconcile") && !second) throw Error();
     if (mode === "trace") {
@@ -206,16 +203,24 @@ export default function GridStudio({
       preview(mode === "print");
       return;
     }
-    show(
-      analyzeGrid(
-        rows,
-        mode,
-        Number(key) - 1,
-        Number(value) - 1,
-        second ? read(second.getDataRange()) : [],
-        aggregate,
-      ),
-    );
+    const other = second ? read(second.getDataRange()) : [];
+    const serial = previewSerial.current;
+    const job = {
+      kind: "analysis" as const,
+      language,
+      mode,
+      rows,
+      other,
+      key: Number(key) - 1,
+      value: Number(value) - 1,
+      aggregate,
+      command: local ? command : undefined,
+    };
+    const size = rows.length * (rows[0]?.length ?? 0) + other.length * (other[0]?.length ?? 0);
+    const {output, diff} = size >= 2000 ? await execute(job) : calculatePreview(job);
+    if (serial !== previewSerial.current) return;
+    show(output);
+    compare(diff);
   }
   function apply(rows: Matrix) {
     const book = current();
@@ -319,7 +324,7 @@ export default function GridStudio({
                 setCommand(e.target.value);
               }}
             />
-            <Button disabled={!command.trim()} onClick={() => void run(() => inspect(true))}>
+            <Button disabled={working || !command.trim()} onClick={() => void run(() => inspect(true))}>
               {t("预览本地指令")}
             </Button>
             {changes && (
@@ -386,7 +391,9 @@ export default function GridStudio({
                 }}
               />
             )}
-            <Button onClick={() => void run(inspect)}>{t("预览结果")}</Button>
+            <Button disabled={working} onClick={() => void run(inspect)}>
+              {t("预览结果")}
+            </Button>
             {result && (
               <>
                 {chart && (

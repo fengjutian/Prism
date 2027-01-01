@@ -6,6 +6,7 @@ import {useWorkspace} from "../../../stores/workspace";
 import type {Engine} from "./gridEngine";
 import {
   acceptSuggestion,
+  acceptBatch,
   selectionContext,
   suggestions,
   type Context,
@@ -114,6 +115,33 @@ export function GridAssistant({current, agentId}: {current: () => Engine["book"]
           <div>{turn.answer}</div>
         </div>
       ))}
+      {context && changes.length > 1 && (
+        <div className="xs-actions">
+          <Button
+            disabled={busy}
+            onClick={() => {
+              try {
+                acceptBatch(current(), context, changes);
+                update([]);
+                notify("");
+              } catch {
+                notify(t("工作表或单元格已变化，请重新读取选区。"));
+              }
+            }}
+          >
+            {t("应用剩余 {0} 项", changes.length)}
+          </Button>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              update([]);
+              notify("");
+            }}
+          >
+            {t("忽略剩余建议")}
+          </Button>
+        </div>
+      )}
       {changes.map((item) => (
         <div key={item.cell.address}>
           <pre>

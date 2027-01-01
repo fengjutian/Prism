@@ -56,7 +56,7 @@ export function suggestions(raw: string, context: Context) {
   return {answer: response.answer, changes};
 }
 
-export function acceptSuggestion(book: Engine["book"], context: Context, change: Suggestion) {
+function checkedEdit(book: Engine["book"], context: Context, change: Suggestion) {
   const sheet = book.getSheetBySheetId(context.id);
   if (!sheet || sheet.getSheetName() !== context.sheet || book.getActiveSheet().getSheetId() !== context.id)
     throw Error();
@@ -72,10 +72,36 @@ export function acceptSuggestion(book: Engine["book"], context: Context, change:
   )
     throw Error();
   const v = change.value;
-  target.setValue({
-    v,
-    t: typeof v === "string" ? 1 : typeof v === "boolean" ? 3 : v === null ? null : 2,
-    f: null,
-    p: null,
-  });
+  return {
+    target,
+    value: {
+      v,
+      t:
+        typeof v === "string"
+          ? (1 as const)
+          : typeof v === "boolean"
+            ? (3 as const)
+            : v === null
+              ? null
+              : (2 as const),
+      f: null,
+      p: null,
+    },
+  };
+}
+export function acceptSuggestion(book: Engine["book"], context: Context, change: Suggestion) {
+  const {target, value} = checkedEdit(book, context, change);
+  target.setValue(value);
+}
+export function acceptBatch(book: Engine["book"], context: Context, changes: Suggestion[]) {
+  if (!changes.length) return;
+  const edits: Record<number, Record<number, ReturnType<typeof checkedEdit>["value"]>> = {};
+  for (const change of changes) {
+    if (!context.cells.includes(change.cell) || change.cell.locked) throw Error();
+    const {target, value} = checkedEdit(book, context, change);
+    const row = target.getRow();
+    edits[row] ??= {};
+    edits[row][target.getColumn()] = value;
+  }
+  book.getActiveSheet().getRange(context.range).setValues(edits);
 }

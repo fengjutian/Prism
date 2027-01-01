@@ -2,16 +2,36 @@ import type {IWorkbookData} from "@univerjs/presets";
 import type {Matrix} from "./gridAnalysis";
 import {useCallback, useRef, useState, useEffect} from "react";
 
+export type AnalysisJob = {
+  kind: "analysis";
+  rows: Matrix;
+  other: Matrix;
+  mode: string;
+  key: number;
+  value: number;
+  command?: string;
+  aggregate: string;
+  language: import("../../../preferences/translator").Language;
+};
 export type Job =
+  | AnalysisJob
   | {kind: "open"; source: File}
   | {kind: "export"; data: IWorkbookData}
   | {kind: "merge"; files: File[]};
-type Results = {open: Partial<IWorkbookData>; export: File; merge: Matrix};
+type Results = {
+  open: Partial<IWorkbookData>;
+  export: File;
+  merge: Matrix;
+  analysis: {output: Matrix; diff?: Matrix};
+};
 
 export function processWorkbook<J extends Job>(job: J, signal: AbortSignal) {
   return new Promise<Results[J["kind"]]>((resolve, reject) => {
     signal.throwIfAborted();
-    const worker = new Worker(new URL("./gridIO.worker.ts", import.meta.url), {type: "module"});
+    const worker =
+      job.kind === "analysis"
+        ? new Worker(new URL("./gridAnalysis.worker.ts", import.meta.url), {type: "module"})
+        : new Worker(new URL("./gridIO.worker.ts", import.meta.url), {type: "module"});
     function finish() {
       signal.removeEventListener("abort", cancel);
       worker.terminate();

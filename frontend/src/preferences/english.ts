@@ -1,4 +1,6 @@
 export const english = new Map<string, string>([
+  ["应用剩余 {0} 项", "Apply {0} remaining changes"],
+  ["忽略剩余建议", "Dismiss remaining suggestions"],
   ["展开分支", "Expand branch"],
   ["折叠分支", "Collapse branch"],
   ["中心主题", "Central topic"],
