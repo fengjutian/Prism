@@ -37,7 +37,7 @@
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
 | 独立记忆库（搬运 octop-memory） | ✅ M5 已完成（可选向量索引、独立 MCP 进程、去重压缩）· 记忆页浏览器复核未完成 <!-- acceptance: memory-library-browser-review status: implemented_pending_env --> | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
-| 专家智能层（子代理表现样本、评分与推荐） | ✅ 后端首版已实现 | [expert-intelligence.md](agents/expert-intelligence.md) | 本次改动 |
+| 专家智能层（子代理表现样本、评分与推荐） | ✅ 后端首版已实现 <!-- acceptance: expert-intelligence-ui status: in_progress --> | [expert-intelligence.md](agents/expert-intelligence.md) | 本次改动 |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
 | 网页爬虫（独立脚本 + 侧栏 `/crawler` 页面：抓取 → 本地 HTML / 文本 / manifest） | ✅ 已实现 | [standalone-crawler.md](tools/standalone-crawler.md) | 本次改动 |
 | 知识库原件保留（下载/清理/重解析的基础） | ✅ 已实现（默认关） | [knowledge-originals.md](knowledge/knowledge-originals.md) | 本次改动 |
@@ -72,11 +72,11 @@
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
 | 机器人创建器 | 🟡 后端/前端向导、`lark-oapi.register_app` 扫码链路与二维码 PNG 已实现；真实飞书扫码仍待外部环境联调 | [bot-creator.md](integrations/bot-creator.md) | 本次改动 |
-| IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调）· 真实 compose 双容器闭环未跑通 <!-- acceptance: im-gateway-compose status: implemented_pending_env --> | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
+| IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调）· 真实 compose 双容器闭环未跑通 <!-- acceptance: im-gateway-compose status: implemented_pending_env -->；语音/文件/视频解析未做 <!-- acceptance: im-gateway-media status: planned --> | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
-| 插件平台 v3（Dify 蓝本） | ✅ v3.0 已交付（清单/发现、SDK、长驻运行时、tool/hook/skill/同源 ESM app、每包 venv、市场安装/上传/升级、管理列表与按组件注册）；v3.x 待补：流式、模型调用钩子、model/channel/datasource/trigger、iframe、签名 | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
+| 插件平台 v3（Dify 蓝本） | ✅ v3.0 已交付（清单/发现、SDK、长驻运行时、tool/hook/skill/同源 ESM app、每包 venv、市场安装/上传/升级、管理列表与按组件注册）；v3.x 待补：流式、模型调用钩子、model/channel/datasource/trigger、iframe、签名 <!-- acceptance: plugin-platform-v3-runtime status: in_progress --> | [plugin-platform-v3.md](tools/plugin-platform-v3.md) | 本次改动 |
 | 钩子插件（kind=hook） | ✅ 已实现（`before_tool` / `after_tool`，租户级启用，失败放行） | [plugin-hooks.md](tools/plugin-hooks.md) | 本次改动 |
 | 插件扩充第二批（`http_request` / `pii_redact` / `chart_card` / `csv_sql` / `text_diff` / `cron_describe` / `webhook_send` / `ip_calc` / `url_toolkit` / `path_guard`） | ✅ 已实现 | [plugin-expansion-plan.md](tools/plugin-expansion-plan.md) | 本次改动 |
 | 本地技能导入与管理 | ✅ 已实现 | [local-skill-import.md](tools/local-skill-import.md) | `face629` |
@@ -116,11 +116,11 @@
 | Agent 模板目录（内置角色库） | ✅ 已实现（297 个角色，中英双份；含 22 个从 Octop 搬来的默认专家与 4 个企业任务专家） | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
 | 技能管理工具（对话里装/删技能） | ✅ 已实现（默认停用，需显式启用并放行） | [skill-manager.md](tools/skill-manager.md) | 本次改动 |
 | 专家包机制（欢迎语 / 快捷提示 / 捆绑技能与子代理 / 默认 Agent） | ✅ 已实现 | [agent-templates.md](agents/agent-templates.md) | 本次改动 |
-| 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径 | [desktop-client.md](client/desktop-client.md) | `25094f4` |
+| 桌面客户端（Tauri 壳 / 命令面板 / 服务器切换；Sidecar 为实验性半成品） | ✅ 开发模式与连接远程服务端已验证；⚠️ Sidecar 未完成，不作发布路径；尚未完成完整安装包验证 <!-- acceptance: desktop-installer status: implemented_pending_env --> | [desktop-client.md](client/desktop-client.md) | `25094f4` |
 | 产物在线预览（docx → Markdown） | ✅ 已实现 | [doc-preview.md](execution/doc-preview.md) | 本次改动 |
 | Agent 人设（MBTI 16 型） | ✅ 已实现（创建时生效，不做运行时切换） | [persona-mbti.md](agents/persona-mbti.md) | `1987cd1` |
 | 代码仓库操作（状态 / 差异 / 暂存 / 提交） | ✅ 已实现（默认关闭；`GIT_REPOSITORY_ROOTS` 或「组织与权限 → 仓库目录」划定范围） | [git-integration.md](tools/git-integration.md) | 本次改动 |
-| 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现，P3 部分（默认关闭；14 个工具 + 可选 `eval_js`（双开关 + 审批）+ 跳转守卫 + 会话面板 `/browser`） | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
+| 浏览器自动化（octop-browser 独立库） | ✅ P0/P1/P2 已实现，P3 部分（默认关闭；14 个工具 + 可选 `eval_js`（双开关 + 审批）+ 跳转守卫 + 会话面板 `/browser`）；Chrome 挂代理做出口管控待做 <!-- acceptance: browser-p3 status: in_progress --> | [browser-automation.md](tools/browser-automation.md) | 本次改动 |
 | 授权电脑操作与屏幕视觉理解 | ✅ 已实现（默认关闭；8 个工具，有界可撤销授权 + 键鼠恒需人批 + 平台窗口白名单） | [computer-control.md](tools/computer-control.md) | 本次改动 |
 | 联网检索（web_search / web_fetch） | ✅ 已实现（默认放行；`web_fetch` 开箱可用，`web_search` 需配搜索服务） | [web-search.md](tools/web-search.md) | 本次改动 |
 | 工具清单（全量内置工具 / 开关 / 与 Octop 的差距） | ✅ 已整理 | [tool-inventory.md](tools/tool-inventory.md) | 本次改动 |

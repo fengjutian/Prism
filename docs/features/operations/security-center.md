@@ -1,5 +1,8 @@
 # 安全中心设计与使用
 
+<!-- acceptance: security-center-phases status: planned -->
+验收状态：**第二至四阶段为设计草案**（[验收证据](../../acceptance/evidence/security-center-phases.md)）
+
 ## 范围与进度
 
 安全中心帮助维护者回答三个问题：本次检查覆盖了什么、哪些发现需要复核、修复后如何确认风险已消除。

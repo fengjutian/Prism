@@ -3,6 +3,9 @@
 <!-- acceptance: memory-library-browser-review status: implemented_pending_env -->
 验收状态：**记忆页浏览器复核未完成**（[验收证据](../../acceptance/evidence/memory-library-browser-review.md)）
 
+<!-- acceptance: postgres-real-regression status: implemented_pending_env -->
+验收状态：**真实 PostgreSQL 回归列为后续可选验证**（[验收证据](../../acceptance/evidence/postgres-real-regression.md)）
+
 > 状态：**设计稿**（未开工）
 > 对标：[octop-memory](https://github.com/TencentCloud/octop-memory) v1.0.8（TencentCloud，MIT）
 > 取代：[long-term-memory.md](long-term-memory.md)（自建的扁平版，保留作历史记录）

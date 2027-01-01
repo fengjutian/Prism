@@ -1,5 +1,8 @@
 # 数据模型
 
+<!-- acceptance: audit-anchor-incremental status: planned -->
+验收状态：**审计锚点的增量校验（现在仍是全量重算）**（[验收证据](acceptance/evidence/audit-anchor-incremental.md)）
+
 ## V0.1
 - Agent：id、name、description、system_prompt、model、created_at、updated_at。
 - Conversation：id、agent_id、title、mode（ask/plan/craft）、summary（历史摘要）、summary_message_count（已覆盖条数）、created_at、updated_at。

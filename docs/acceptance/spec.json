@@ -269,6 +269,275 @@
       ],
       "evidence": "docs/acceptance/evidence/gap-closing-plan.md",
       "pending": []
+    },
+    {
+      "id": "postgres-real-regression",
+      "title": "真实 PostgreSQL 回归",
+      "status": "implemented_pending_env",
+      "status_label": "真实 PostgreSQL 回归列为后续可选验证",
+      "docs": [
+        "docs/roadmap.md",
+        "docs/features/knowledge/memory-library.md"
+      ],
+      "evidence": "docs/acceptance/evidence/postgres-real-regression.md",
+      "pending": [
+        {
+          "id": "real-postgres-regression",
+          "desc": "在真实 PostgreSQL 实例上跑通迁移与回归",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "desktop-installer",
+      "title": "桌面客户端安装包",
+      "status": "implemented_pending_env",
+      "status_label": "尚未完成完整安装包验证",
+      "docs": [
+        "docs/features/client/desktop-client.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/desktop-installer.md",
+      "pending": [
+        {
+          "id": "installer-verify",
+          "desc": "完整安装包在干净机器上安装、启动、升级",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "video-playability",
+      "title": "视频可播放性",
+      "status": "implemented_pending_env",
+      "status_label": "视频可播放性未验证",
+      "docs": [
+        "docs/features/tasks/visual-and-video.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/video-playability.md",
+      "pending": [
+        {
+          "id": "video-range-playback",
+          "desc": "验证 FileResponse 对 Range 请求的响应",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "executor-network-rootful",
+      "title": "执行器网络限额的 rootful / systemd-run 组合",
+      "status": "implemented_pending_env",
+      "status_label": "rootful 与 `systemd-run` 限额组合尚未单独验证",
+      "docs": [
+        "docs/features/execution/executor-network-allowlist.md"
+      ],
+      "evidence": "docs/acceptance/evidence/executor-network-rootful.md",
+      "pending": [
+        {
+          "id": "rootful-systemd-run",
+          "desc": "rootful 与 systemd-run 限额组合单独验证",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "audit-anchor-incremental",
+      "title": "审计锚点的增量校验",
+      "status": "planned",
+      "status_label": "审计锚点的增量校验（现在仍是全量重算）",
+      "docs": [
+        "docs/data-model.md"
+      ],
+      "evidence": "docs/acceptance/evidence/audit-anchor-incremental.md",
+      "pending": [
+        {
+          "id": "incremental-anchor-verify",
+          "desc": "审计锚点从全量重算改为增量校验",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "expert-intelligence-ui",
+      "title": "专家智能层",
+      "status": "in_progress",
+      "status_label": "后端首版已实现",
+      "docs": [
+        "docs/features/agents/expert-intelligence.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/expert-intelligence-ui.md",
+      "pending": [
+        {
+          "id": "expert-intelligence-remaining",
+          "desc": "9 项配套能力（前端页面、领域匹配、严格产物验证等）逐项落地",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "security-center-phases",
+      "title": "安全中心二至四阶段",
+      "status": "planned",
+      "status_label": "第二至四阶段为设计草案",
+      "docs": [
+        "docs/features/operations/security-center.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/security-center-phases.md",
+      "pending": [
+        {
+          "id": "security-center-phases-2-4",
+          "desc": "跨提交比较与复核记录、CI 策略、安全控制验收、管理界面与告警",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "browser-p3",
+      "title": "浏览器自动化 P3",
+      "status": "in_progress",
+      "status_label": "Chrome 挂代理做出口管控待做",
+      "docs": [
+        "docs/features/tools/browser-automation.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/browser-p3.md",
+      "pending": [
+        {
+          "id": "browser-p3-remaining",
+          "desc": "record / replay、目录隔离 Agent 接入评估、Chrome 挂代理做出口管控",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "plugin-platform-v3-runtime",
+      "title": "插件平台 v3 运行时与类型扩展",
+      "status": "in_progress",
+      "status_label": "v3.x 待补：流式、模型调用钩子",
+      "docs": [
+        "docs/features/tools/plugin-platform-v3.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/plugin-platform-v3-runtime.md",
+      "pending": [
+        {
+          "id": "plugin-v3-streaming-and-hooks",
+          "desc": "流式支持与模型调用钩子",
+          "state": "pending"
+        },
+        {
+          "id": "plugin-v3-component-types",
+          "desc": "model / iframe / channel / datasource / trigger 五类组件",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "guardrails-http-classifier",
+      "title": "可插拔的第三方 HTTP 分类器",
+      "status": "planned",
+      "status_label": "第三方 HTTP 分类器未接",
+      "docs": [
+        "docs/features/governance/guardrails.md",
+        "docs/features/planning/planned-backlog.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/guardrails-http-classifier.md",
+      "pending": [
+        {
+          "id": "http-classifier-pluggable",
+          "desc": "外部 HTTP 分类器接入（block / redact / log）",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "multi-replica-browser-session",
+      "title": "私有化部署的多副本与集中化浏览器会话",
+      "status": "in_progress",
+      "status_label": "集中化浏览器会话未做",
+      "docs": [
+        "docs/features/operations/private-deployment.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/multi-replica-browser-session.md",
+      "pending": [
+        {
+          "id": "multi-replica-state",
+          "desc": "多副本状态改造（跨副本共享状态的落地方式）",
+          "state": "pending"
+        },
+        {
+          "id": "centralized-browser-session",
+          "desc": "集中化浏览器会话",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "im-gateway-media",
+      "title": "IM 入站媒体解析",
+      "status": "planned",
+      "status_label": "语音/文件/视频解析未做",
+      "docs": [
+        "docs/features/integrations/im-gateway-package.md",
+        "docs/features/README.md"
+      ],
+      "evidence": "docs/acceptance/evidence/im-gateway-media.md",
+      "pending": [
+        {
+          "id": "im-media-parse",
+          "desc": "语音 / 文件 / 视频解析（入站）",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "test-quality-next-batch",
+      "title": "测试质量后半程（属性测试 / 变异测试 / flake 归因）",
+      "status": "planned",
+      "status_label": "属性测试与变异测试",
+      "docs": [
+        "docs/stability-test-plan.md"
+      ],
+      "evidence": "docs/acceptance/evidence/test-quality-next-batch.md",
+      "pending": [
+        {
+          "id": "property-tests",
+          "desc": "属性测试覆盖不可枚举的输入形状",
+          "state": "pending"
+        },
+        {
+          "id": "mutation-testing",
+          "desc": "变异测试验证断言本身有效",
+          "state": "pending"
+        },
+        {
+          "id": "flake-attribution",
+          "desc": "flaky 归因与版本矩阵",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "graphviz-schematic",
+      "title": "Graphviz 示意图",
+      "status": "planned",
+      "status_label": "Graphviz 示意图未实现",
+      "docs": [
+        "docs/features/tasks/visual-and-video.md"
+      ],
+      "evidence": "docs/acceptance/evidence/graphviz-schematic.md",
+      "pending": [
+        {
+          "id": "graphviz-schematic",
+          "desc": "用 Graphviz 出示意图（而非 Mermaid）",
+          "state": "pending"
+        }
+      ]
     }
   ]
 }

@@ -1,5 +1,8 @@
 # Prism 桌面客户端（Tauri）
 
+<!-- acceptance: desktop-installer status: implemented_pending_env -->
+验收状态：**尚未完成完整安装包验证**（[验收证据](../../acceptance/evidence/desktop-installer.md)）
+
 本文说明当前桌面客户端的运行方式、前后端关系，以及尚未完成的
 Sidecar（内置后端）方案。**当前正式可用的是开发模式和“连接远程服务端”
 模式；Sidecar 是实验性半成品，不应作为发布路径。**

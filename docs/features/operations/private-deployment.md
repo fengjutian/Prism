@@ -3,6 +3,9 @@
 <!-- acceptance: container-image-build status: deferred -->
 验收状态：**镜像未实际构建过**（[验收证据](../../acceptance/evidence/container-image-build.md)）
 
+<!-- acceptance: multi-replica-browser-session status: in_progress -->
+验收状态：**集中化浏览器会话未做**（[验收证据](../../acceptance/evidence/multi-replica-browser-session.md)）
+
 > 对标：Octop `deploy/helm/octop`（chart + pgvector StatefulSet + Ingress + PDB）、
 > `deploy/docker/`、OCI 发布到 `ghcr.io/tencentcloud/octop/charts/octop`。
 > 本仓当前只有开发态 `docker-compose.yml`（backend / frontend / egress-proxy），

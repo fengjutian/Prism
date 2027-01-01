@@ -1,5 +1,8 @@
 # 稳定性测试方案
 
+<!-- acceptance: test-quality-next-batch status: planned -->
+验收状态：**属性测试与变异测试**（[验收证据](acceptance/evidence/test-quality-next-batch.md)）
+
 ## 1. 这条轴解决什么
 
 稳定性 = 系统在**异常、并发、崩溃**下仍然给出**确定结果**。

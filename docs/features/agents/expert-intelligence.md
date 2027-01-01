@@ -1,5 +1,8 @@
 # Expert Intelligence / 专家智能层
 
+<!-- acceptance: expert-intelligence-ui status: in_progress -->
+验收状态：**后端首版已实现**（[验收证据](../../acceptance/evidence/expert-intelligence-ui.md)）
+
 > 状态：后端首版已实现
 
 专家智能层把子专家执行结果沉淀为租户隔离的表现样本，并在此基础上提供可解释的评分与推荐。

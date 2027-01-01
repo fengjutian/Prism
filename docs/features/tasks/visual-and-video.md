@@ -1,5 +1,11 @@
 # 画图与做视频任务
 
+<!-- acceptance: video-playability status: implemented_pending_env -->
+验收状态：**视频可播放性未验证**（[验收证据](../../acceptance/evidence/video-playability.md)）
+
+<!-- acceptance: graphviz-schematic status: planned -->
+验收状态：**Graphviz 示意图未实现**（[验收证据](../../acceptance/evidence/graphviz-schematic.md)）
+
 > 对标对象：Octop 的 `media_generation` 判定；通用 Agent 产品的「图表 / 示意图 / 短视频」能力
 > 状态：**图表与示意图已实现**（规格脚本 + `CHARTS` 构建参数 + 专家包；示意图走 Graphviz DOT）；生成式图与视频仍为设计稿
 > 目标版本：V1.3 P1（图表）/ V1.4 P2（生成式图 / 视频）

@@ -6,6 +6,9 @@
 <!-- acceptance: workflow-general-nodes status: implemented -->
 验收状态：**通用节点已落地**（[验收证据](../../acceptance/evidence/workflow-general-nodes.md)）
 
+<!-- acceptance: guardrails-http-classifier status: planned -->
+验收状态：**第三方 HTTP 分类器未接**（[验收证据](../../acceptance/evidence/guardrails-http-classifier.md)）
+
 > 本文是**计划**，不是实现说明。下面这些能力此前在各自文档里被列为「明确不做」；
 > 现在按产品决定转为「要做」，在实现前先在这里定清目标、设计取舍与验收口径，
 > 避免动工时才发现边界没人拍板。

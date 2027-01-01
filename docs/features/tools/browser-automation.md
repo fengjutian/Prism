@@ -1,5 +1,8 @@
 # 浏览器自动化：装 octop-browser 这个库，不搬 Octop 的胶水
 
+<!-- acceptance: browser-p3 status: in_progress -->
+验收状态：**Chrome 挂代理做出口管控待做**（[验收证据](../../acceptance/evidence/browser-p3.md)）
+
 页面跳转后可调用 `browser.wait_for_stable`，传入目标元素的 CSS 选择器。工具检查文档、
 字体和视口内图片的加载状态，并采样正文前 150 个元素和目标元素的布局。采样连续稳定
 至少 300 毫秒后才返回成功。跳转导致执行上下文被销毁时，会在原超时期限内重新采样。

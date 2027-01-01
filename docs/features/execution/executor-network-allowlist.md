@@ -1,5 +1,8 @@
 # 执行器网络白名单
 
+<!-- acceptance: executor-network-rootful status: implemented_pending_env -->
+验收状态：**rootful 与 `systemd-run` 限额组合尚未单独验证**（[验收证据](../../acceptance/evidence/executor-network-rootful.md)）
+
 > 对标对象：Octop「沙箱容器可按白名单访问外部网络」（V0.3 Execution 补齐项）
 > 状态：**已实现**
 > 目标版本：V0.3

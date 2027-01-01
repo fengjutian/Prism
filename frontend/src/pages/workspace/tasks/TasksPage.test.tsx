@@ -330,7 +330,9 @@ it("卡片收起详情，抽屉里编辑并开始通用任务", async () => {
     const templateCards = ".task-template:not(.task-agent)";
     expect(container.querySelectorAll(templateCards)).toHaveLength(3);
     expect(
-      container.querySelectorAll(".task-agent:not(.task-word-install):not(.task-excel-install)"),
+      container.querySelectorAll(
+        ".task-agent:not(.task-word-install):not(.task-excel-install):not(.task-mindmap-install)",
+      ),
     ).toHaveLength(3);
     expect(container.textContent).toContain("搜索 12 次");
     expect(container.textContent).toContain("图片 2 张");
@@ -432,7 +434,9 @@ it("为每个智能体生成任务卡片，在抽屉里查看并开始", async (
         </PreferencesProvider>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent:not(.task-word-install):not(.task-excel-install)");
+    const cards = container.querySelectorAll(
+      ".task-agent:not(.task-word-install):not(.task-excel-install):not(.task-mindmap-install)",
+    );
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("写作助手");
     expect(cards[0].querySelector("h3")?.textContent).toContain("写周报");
@@ -515,7 +519,9 @@ it("折叠配置相同的重复 Agent，并用短 ID 区分同名 Agent", async 
         </PreferencesProvider>,
       );
     });
-    const cards = container.querySelectorAll(".task-agent:not(.task-word-install):not(.task-excel-install)");
+    const cards = container.querySelectorAll(
+      ".task-agent:not(.task-word-install):not(.task-excel-install):not(.task-mindmap-install)",
+    );
     expect(cards).toHaveLength(2);
     expect(cards[0].textContent).toContain("建筑师 · aaaaaa");
     expect(cards[1].textContent).toContain("建筑师 · cccccc");

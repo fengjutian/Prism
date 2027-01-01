@@ -1,5 +1,8 @@
 # Prism 插件平台设计（v3，Dify 蓝本）
 
+<!-- acceptance: plugin-platform-v3-runtime status: in_progress -->
+验收状态：**v3.x 待补：流式、模型调用钩子**（[验收证据](../../acceptance/evidence/plugin-platform-v3-runtime.md)）
+
 > 状态：v3.0 已交付——清单与发现、SDK、长驻运行时、tool/hook/skill/同源 ESM app、
 > 每包 venv 依赖安装、空闲回收、市场安装/上传/升级、插件管理列表与按组件注册、
 > 租户级启用与既有治理链。
