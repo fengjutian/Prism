@@ -89,13 +89,37 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
     }
   });
   useEffect(() => {
-    if (view === "office") setOfficeOpen(true);
-  }, [view, location.pathname]);
+    if (/^\/office(?:\/|$)/.test(location.pathname)) setOfficeOpen(true);
+  }, [location.pathname]);
   const officeApps = [
-    {key: "office", app: "Word", label: t("智能文档"), icon: <FileText color="#3478d4" />, hint: t("撰写和编辑 Word 文档")},
-    {key: "office/excel", app: "Excel", label: t("智能表格"), icon: <Sheet color="#17945c" />, hint: t("整理和分析 Excel 数据")},
-    {key: "office/ppt", app: "PPT", label: t("智能演示"), icon: <Presentation color="#df632e" />, hint: t("制作 PowerPoint 演示文稿")},
-    {key: "office/visio", app: "Visio", label: t("智能绘图"), icon: <Workflow color="#8561ca" />, hint: t("绘制 Visio 流程图")},
+    {
+      key: "office",
+      app: "Word",
+      label: t("智能文档"),
+      icon: <FileText color="#3478d4" />,
+      hint: t("撰写和编辑 Word 文档"),
+    },
+    {
+      key: "office/excel",
+      app: "Excel",
+      label: t("智能表格"),
+      icon: <Sheet color="#17945c" />,
+      hint: t("整理和分析 Excel 数据"),
+    },
+    {
+      key: "office/ppt",
+      app: "PPT",
+      label: t("智能演示"),
+      icon: <Presentation color="#df632e" />,
+      hint: t("制作 PowerPoint 演示文稿"),
+    },
+    {
+      key: "office/visio",
+      app: "Visio",
+      label: t("智能绘图"),
+      icon: <Workflow color="#8561ca" />,
+      hint: t("绘制 Visio 流程图"),
+    },
   ];
   const pathParts = location.pathname.split("/").filter(Boolean);
   const currentPluginApp =
@@ -536,19 +560,22 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
               onClick={() => setSidebarCollapsed(false)}
             />
           )}
-          {!compact && sidebarCollapsed && view === "office" && !hiddenNavItemSet.has("office") &&
-            officeApps.map(({key, app, icon, label}) => (
-              <Tooltip key={key} title={label}>
-                <Button
-                  type="text"
-                  aria-label={app}
-                  aria-current={selectedKeys.includes(key) ? "page" : undefined}
-                  className="office-shortcut"
-                  icon={icon}
-                  onClick={() => navigate(viewPath(key))}
-                />
-              </Tooltip>
-            ))}
+          {!compact && sidebarCollapsed && view === "office" && !hiddenNavItemSet.has("office") && (
+            <nav className="office-shortcuts" aria-label={t("智能办公")}>
+              {officeApps.map(({key, app, icon, label}) => (
+                <Tooltip key={key} title={label}>
+                  <Button
+                    type="text"
+                    aria-label={app}
+                    aria-current={selectedKeys.includes(key) ? "page" : undefined}
+                    className="office-shortcut"
+                    icon={icon}
+                    onClick={() => navigate(viewPath(key))}
+                  />
+                </Tooltip>
+              ))}
+            </nav>
+          )}
           {compact && (
             <Button
               type="text"

@@ -1,5 +1,8 @@
 # 管理员后台（平台超管控制台）
 
+<!-- acceptance: cross-tenant-admin-view status: implemented -->
+验收状态：**跨租户管理员视图已落地**（[验收证据](../../acceptance/evidence/cross-tenant-admin-view.md)）
+
 > 对标对象：Octop `api/routers/admin` + `api/routers/personas`
 > 状态：**已实现**（跨租户概览、租户、成员、密钥、审计、租户启停 + 前端控制台页）
 

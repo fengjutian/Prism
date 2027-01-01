@@ -1,5 +1,8 @@
 # 半成品缺口补齐计划（🟡 21 项）
 
+<!-- acceptance: gap-closing-plan status: implemented -->
+验收状态：**21 项已全部实现**（[验收证据](../../acceptance/evidence/gap-closing-plan.md)）
+
 > **交付状态（2026-12-03 收口）**：21 项里 **21 项已完成**（§6.4 交互式终端
 > 已按「白名单 / 无审批 / 10 分钟硬上限 / 会话临时工作区」口径实现）。
 >

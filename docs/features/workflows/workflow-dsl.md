@@ -1,5 +1,8 @@
 # 工作流 DSL 与步骤级续跑
 
+<!-- acceptance: workflow-general-nodes status: implemented -->
+验收状态：**通用节点已落地**（[验收证据](../../acceptance/evidence/workflow-general-nodes.md)）
+
 > 对标：Octop 的 `infra/agents/experts/library/multi-agent-orchestrator`（prompt 级 DAG）、
 > `infra/agents/teams`（内存态派发）；本项目 `docs/requirements.md:41` FR-Workflow
 > 状态：**已实现**（后端执行器 + 定义/执行接口 + 只读 mermaid 视图；
@@ -233,7 +236,7 @@ Python SDK 同名方法：`create_workflow` / `validate_workflow` / `run_workflo
 `list_workflow_executions` / `approve_workflow_execution`（见
 [sdk-cli.md](../integrations/sdk-cli.md)）。
 
-## 7. 边界（通用引擎待做；表达式与脚本节点已完成）
+## 7. 边界（通用节点与表达式、脚本节点均已完成）
 
 1. **画布只改 spec，不改语义。** 拖拽画布已实现（见 §6.2），但它不是「另一种工作流」：
    画布存的就是同一份 DSL，后端执行的是同一份 spec。画布不做节点模板、不做分组、

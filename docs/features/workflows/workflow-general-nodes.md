@@ -1,5 +1,8 @@
 # 通用流程节点：http / form / delay / subflow
 
+<!-- acceptance: workflow-general-nodes status: implemented -->
+验收状态：**通用节点已落地**（[验收证据](../../acceptance/evidence/workflow-general-nodes.md)）
+
 > 状态：**已实现**（V1.2）。代码：`backend/app/workflows/{dsl,nodes,graph,http_node}.py`，
 > 迁移：无（复用 `workflow_executions.payload` 与 `workflows.version`）。
 > 设计来源：[planned-backlog.md](../planning/planned-backlog.md) §6。

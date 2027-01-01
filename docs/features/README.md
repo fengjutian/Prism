@@ -35,7 +35,7 @@
 | 上下文压缩（历史摘要） | ✅ 已实现 | [context-summary.md](conversations/context-summary.md) | `072c456` |
 | 文案辅助（草稿润色、标题建议） | ✅ 已实现 | [text-assist.md](conversations/text-assist.md) | 本次改动 |
 | 长期记忆 | ✅ 已实现 | [long-term-memory.md](knowledge/long-term-memory.md) | `0156a28` |
-| 独立记忆库（搬运 octop-memory） | ✅ M5 已完成（可选向量索引、独立 MCP 进程、去重压缩） | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
+| 独立记忆库（搬运 octop-memory） | ✅ M5 已完成（可选向量索引、独立 MCP 进程、去重压缩）· 记忆页浏览器复核未完成 <!-- acceptance: memory-library-browser-review status: implemented_pending_env --> | [memory-library.md](knowledge/memory-library.md) | 本次改动 |
 | 子代理 | ✅ 已实现 | [subagents.md](agents/subagents.md) | `3d4cd95` |
 | 专家智能层（子代理表现样本、评分与推荐） | ✅ 后端首版已实现 | [expert-intelligence.md](agents/expert-intelligence.md) | 本次改动 |
 | 知识库 RAG | ✅ 已实现 | [knowledge-base.md](knowledge/knowledge-base.md) | `1c6ad7c` + `981d1f8`（前端界面） |
@@ -72,7 +72,7 @@
 | 通用 webhook 通道 | ✅ 已实现 | [webhook-channel.md](integrations/webhook-channel.md) | `ae7df14` |
 | 多渠道网关（钉钉 / 企业微信 / 微信公众号 / 飞书） | ✅ 已实现（文本、验签、去重、主动推送；个人微信与富媒体不做） | [multi-channel-gateway.md](integrations/multi-channel-gateway.md) | 本次改动 |
 | 机器人创建器 | 🟡 后端/前端向导、`lark-oapi.register_app` 扫码链路与二维码 PNG 已实现；真实飞书扫码仍待外部环境联调 | [bot-creator.md](integrations/bot-creator.md) | 本次改动 |
-| IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调） | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
+| IM 渠道网关独立包 `prism-gateway` | 🚧 P0–P2 已实现（P2 本地测试；compose 未实跑），P3 飞书/mention/注册已接（真实飞书未联调）· 真实 compose 双容器闭环未跑通 <!-- acceptance: im-gateway-compose status: implemented_pending_env --> | [im-gateway-package.md](integrations/im-gateway-package.md) | 本次改动 |
 | L2 网关服务凭据安全评审 | ✅ 第一轮完成：方法/路径绑定、body 上限、no-store、轮换双 key；残留网络策略/mTLS | [im-gateway-security-review.md](integrations/im-gateway-security-review.md) | 本次改动 |
 | 本地模型（Ollama） | ✅ 已实现 | [local-model-ollama.md](models/local-model-ollama.md) | `dd557ba` |
 | 插件化工具协议 | ✅ 已实现（清单 v2 / 三种 kind / 市场与版本升级 / 每 Agent 配置 / 插件自带前端 / 钩子运行时 / 内置供给 23 个 / Octop `octop_ui` 包络兼容） | [plugin-protocol.md](tools/plugin-protocol.md) | 本次改动 |
@@ -86,8 +86,8 @@
 | Secret 管理与注入 | ✅ 已实现（含界面） | [secrets.md](governance/secrets.md) | 见文档 §5 |
 | Python SDK 与 CLI | ✅ 已实现 | [sdk-cli.md](integrations/sdk-cli.md) | 见文档 §4 |
 | 多 Agent 协作（团队） | ✅ 已实现（含界面） | [team-collaboration.md](agents/team-collaboration.md) | 见文档 §4 |
-| 持久化工作流 | ✅ 进程内后端；⏳ Temporal 适配层待真实服务验证 | [durable-workflows.md](workflows/durable-workflows.md) | 见文档 §4 |
-| 工作流 DSL 与步骤级续跑 | ✅ 已实现（七类节点含 script、节点级续跑、审批、mermaid 视图、**React Flow 拖拽画布**） | [workflow-dsl.md](workflows/workflow-dsl.md) | 见文档 §6 |
+| 持久化工作流 | ✅ 进程内后端；⏳ 待真实 Temporal 服务验证 <!-- acceptance: durable-workflows-temporal status: implemented_pending_env --> | [durable-workflows.md](workflows/durable-workflows.md) | 见文档 §4 |
+| 工作流 DSL 与步骤级续跑 | ✅ 已实现（七类节点含 script、节点级续跑、审批、mermaid 视图、**React Flow 拖拽画布**）· 通用节点已落地 <!-- acceptance: workflow-general-nodes status: implemented --> | [workflow-dsl.md](workflows/workflow-dsl.md) | 见文档 §6 |
 | 工作流表达式增强 + 沙箱脚本节点 | ✅ 已实现（白名单函数/下标/三元；script 在隔离执行器跑，默认需审批） | [workflow-expressions-and-script.md](workflows/workflow-expressions-and-script.md) | 本次改动 |
 | 审计视图（筛选 / 链校验） | ✅ 已实现 | [audit-view.md](governance/audit-view.md) | `00d2cb1` |
 | 斜杠命令（服务端命令目录） | ✅ 已实现 | [slash-commands.md](conversations/slash-commands.md) | `4275086` |
@@ -98,7 +98,7 @@
 | 执行器网络白名单 | ✅ 已实现 | [executor-network.md](execution/executor-network.md) | `a5fb73c` |
 | 执行器网络白名单（出口代理实现） | ✅ 已实现 | [executor-network-allowlist.md](execution/executor-network-allowlist.md) | `a5fb73c` + `d74f8c8` |
 | 沙箱后端可切换（Docker / gVisor） | ✅ 已实现（Firecracker 另见下条） | [executor-sandbox-backends.md](execution/executor-sandbox-backends.md) | `a5fb73c` |
-| Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证） | [executor-firecracker.md](execution/executor-firecracker.md) | 见文档 §5 |
+| Firecracker 微虚拟机后端 | ✅ 已实现（需 Linux + KVM；端到端未在真实 KVM 上验证）<!-- acceptance: firecracker-microvm status: implemented_pending_env --> | [executor-firecracker.md](execution/executor-firecracker.md) | 见文档 §5 |
 | 独立沙箱包 `prism-sandbox`（Rust crate；轻量后端 + Docker 选项） | 🚧 bwrap 与 oci 已接入；桌面 Shell 默认 native；bwrap/OCI 白名单已接入；executor 默认 auto（OCI → bwrap → Docker） | [sandbox-package.md](execution/sandbox-package.md) | 本次改动 |
 | 借鉴 sandbox-runtime（srt）| 🚧 bwrap/OCI 网络白名单、SOCKS5、代理 token 认证、拒绝事件 JSONL/结果 `violations`/审计记录/详情/独立事件存储与查询/SSE 推送/网络事件页、按工具与命令前缀收窄（静态与动态规则）、bwrap 最小 seccomp denylist 与 Landlock helper、真实 executor+proxy+bwrap E2E（fake systemd-run）、auto、Windows ACL 崩溃恢复已实现；Windows 路线定为 AppContainer，不采用 WFP/写受限 token | [sandbox-runtime-reference.md](execution/sandbox-runtime-reference.md) | 本次改动 |
 | 借鉴 pydantic/monty（轻量 Python 沙箱 + Code Mode） | ✅ 已实现（默认关闭）：`code_mode.run` 在 Monty 沙箱里编排工具（工具函数包装、共享 worker 池、实时输出、执行前类型检查、审批感知快照挂起/恢复、嵌套结果旁路、快照 HMAC/外部存储），嵌套调用仍走 ToolGateway | [code-mode.md](execution/code-mode.md) · [分析稿](execution/monty-borrowing-analysis.md) | 本次改动 |
@@ -132,14 +132,14 @@
 | 本地模型下载与目录管理（Ollama） | ✅ 后端已实现（默认关；不做前端） | [ollama-model-management.md](models/ollama-model-management.md) | 本次改动 |
 | AI 网关（多上游路由 / 韧性 / token 配额） | ✅ P0–P4 已实现（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken、Redis 版 token 配额；默认仍走 DB 配额） | [ai-gateway.md](models/ai-gateway.md) | 见文档 §7/§11 |
 | 资源级授权 ABAC（规则 + owner/labels + check） | ✅ 已实现（仅 Agent / 知识库） | [abac.md](governance/abac.md) | 本次改动 |
-| 按工具调用次数配额（key/user/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
+| 按工具调用次数配额（key/user/agent/tenant/global × 工具 × 窗口） | ✅ 已实现 · 按工具调用次数配额已落地 <!-- acceptance: tool-call-quota status: implemented --> | [tool-call-quota.md](governance/tool-call-quota.md) | 本次改动 |
 | 审计哈希链外部锚定（db / file / http 后端） | ✅ 已实现 | [audit-anchoring.md](governance/audit-anchoring.md) | 本次改动 |
 | 企业信息保密（数据分级 / 外发矩阵 / 导出与留存管控） | 🚧 P0 + P1 大部分已实现；P2 已做本地 KMS 信封加密、备份加密、下载/预览水印、文本/OOXML/PNG/PDF 文件级不可见水印、规则/LLM 分级建议（真实云 KMS/取证级水印待做） | [information-confidentiality.md](governance/information-confidentiality.md) | 本次改动 |
 | 知识库索引队列与 OCR 钩子 | ✅ 已实现 | [knowledge-index-queue.md](knowledge/knowledge-index-queue.md) | `6c61a3b` |
 | 知识库优化需求（检索质量 / 文档治理 / 原件与 Agent 体验） | ✅ P0/P1/P2 已交付（向量分桶索引、混合召回 + Rerank、标签/标题过滤、外部推送同步、全文注入、.xls/altChunk） | [knowledge-base-roadmap.md](knowledge/knowledge-base-roadmap.md) | `ee47d74` + 本次改动 |
 | 存储后端抽象 | ✅ 已实现（协议 + local 实现 + **WebDAV 远端实现** + 可插拔注册） | [storage-backends.md](operations/storage-backends.md) | 见文档 §6 |
 | MCP 服务器管理与市场 | ✅ 已实现（清单 + 本地目录市场 + **zip 包上传** + 安装/卸载 + **stdio / streamable-http 双传输** + 环境隔离） | [mcp-servers.md](tools/mcp-servers.md) | 见文档 §6 |
-| 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页） | [admin-console.md](governance/admin-console.md) | 见文档 §6 |
+| 管理员后台（平台超管控制台） | ✅ 已实现（含前端控制台页）· 跨租户管理员视图已落地 <!-- acceptance: cross-tenant-admin-view status: implemented --> | [admin-console.md](governance/admin-console.md) | 见文档 §6 |
 | 成员邀请（一次性令牌 / 按邮箱认领身份） | ✅ 已实现 | [membership-invitations.md](governance/membership-invitations.md) | 本次改动 |
 | 跨租户 impersonation（限时 / 只读或读写 / 全审计） | ✅ 已实现（仅平台超管） | [impersonation.md](governance/impersonation.md) | 本次改动 |
 | 用户组与按组资源共享（组成员 / 共享 read·use / 移出即失效） | ✅ 已实现（仅 Agent 接入；含前端面板与共享弹窗） | [user-groups.md](governance/user-groups.md) | 本次改动 |
@@ -152,11 +152,11 @@
 | AI 对话增强候选清单（223–300 号及早期候选项） | 📚 暂缓开发 | [ai-chat-backlog.md](planning/ai-chat-backlog.md) | — |
 | Octop 功能全景（对齐基线） | 📚 参考 | [octop-feature-inventory.md](planning/octop-feature-inventory.md) | `414db2d` |
 | Octop 平铺路由映射 | 📚 参考 | [octop-flat-route-map.md](planning/octop-flat-route-map.md) | — |
-| 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | 📋 计划（审批与头像已完成） | [planned-backlog.md](planning/planned-backlog.md) | — |
-| 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | 🚧 进行中（W1 的 i18n / 备份调度 / 运行时配置 / 会话版本 / 工具目录 / 斜杠卡片已落地） | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
+| 已立项待开发清单（脚本节点、专家市场、通用流程引擎、impersonation、语义缓存、Prompt 防火墙） | ✅ 9 项已全部实现 <!-- acceptance: planned-backlog-v12 status: implemented --> | [planned-backlog.md](planning/planned-backlog.md) | — |
+| 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | ✅ 21 项已全部实现 <!-- acceptance: gap-closing-plan status: implemented --> | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
 | 连接器（目录 + 用户级 OAuth + MCP 装配） | ✅ P1 + P2 已实现（默认关；两种作用域；OAuth 授权/刷新；工具与 Agent 白名单；设置页面板；CLI 子命令；目录 24 条，含厂商官方远程 MCP） | [connectors.md](integrations/connectors.md) | 本次改动 |
 | 实例互联 Bridge（跨实例使用对端 Agent） | ✅ 已实现（默认关；连接页 / CLI / 按连接限流 / 远程审批） | [instance-bridge.md](integrations/instance-bridge.md) | 本次改动 |
-| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease、worker 心跳/超时恢复、Redis 事件流扇出与 ClientIP 浏览器粘性已落地；集中化浏览器会话未做 | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
+| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease、worker 心跳/超时恢复、Redis 事件流扇出与 ClientIP 浏览器粘性已落地；集中化浏览器会话未做；镜像未实际构建过 <!-- acceptance: container-image-build status: deferred --> | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
@@ -168,7 +168,7 @@
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、四件套渲染脚本、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
 | 执行验收、模型路由和截图对比（自动拆解 + 复核 + 覆盖编号） | ✅ 已实现（`AUTO_ACCEPTANCE=true` 默认开） | [acceptance-routing.md](execution/acceptance-routing.md) | `a158df14` |
 | Executor 持久化任务与容器加固（job 队列 + 独立 worker） | ✅ 已实现 | [executor-job-lifecycle.md](execution/executor-job-lifecycle.md) | `2473d9d7` |
-| 自主交付评测（真实模型 + 工具 + 临时库的七场景回放） | 🟡 7 个场景 4 个完整通过 | [live-benchmark.md](execution/live-benchmark.md) | `a7971655` |
+| 自主交付评测（真实模型 + 工具 + 临时库的七场景回放） | 🟡 7 个场景 4 个完整通过 <!-- acceptance: live-benchmark status: implemented_pending_env --> | [live-benchmark.md](execution/live-benchmark.md) | `a7971655` |
 | Agent 事实依据与验证（检索 / 生成 / 输出 / 写入四道边界） | ✅ 已实现 | [grounding.md](governance/grounding.md) | `56553c67` |
 | 桌面项目 Shell 工具（安装 / 构建 / 启动受控执行） | ✅ 已实现（默认关） | [project-shell.md](operations/project-shell.md) | `e7ddafaa` |
 | 为 Agent 配置额外工具（`PRISM_TOOL_SCOPES`） | ✅ 已实现（默认关） | [scoped-tools.md](operations/scoped-tools.md) | `58fd5019` |
@@ -286,10 +286,10 @@
 | V1.1 | 专家头像 | 存储后端（已有） | ✅ 已实现，见 [agent-avatars.md](agents/agent-avatars.md) |
 | V1.1 | 表达式能力增强 + 沙箱脚本节点 | 隔离执行器（已有） | ✅ 已实现，见 [workflow-expressions-and-script.md](workflows/workflow-expressions-and-script.md) |
 | V1.2 | 专家市场发布（打包 / 签名 / 安装 / 升级 / 卸载） | 技能包与插件市场（已有）+ 签名体系 | 📋 已立项，见 §5 |
-| V1.2 | 通用流程引擎（HTTP / form / delay / subflow） | #4 + 工作流 DSL | ✅ 已实现，见 [workflow-general-nodes.md](workflows/workflow-general-nodes.md) |
+| V1.2 | 通用流程引擎（HTTP / form / delay / subflow） | #4 + 工作流 DSL | ✅ 已实现 · 通用节点已落地，见 [workflow-general-nodes.md](workflows/workflow-general-nodes.md) <!-- acceptance: workflow-general-nodes status: implemented --> |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
-| V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现，见 [semantic-cache.md](models/semantic-cache.md) |
-| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎 + 模型 rail + grounding rail；第三方 HTTP 分类器未接），见 [guardrails.md](governance/guardrails.md) |
+| V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现 · 语义缓存已落地，见 [semantic-cache.md](models/semantic-cache.md) <!-- acceptance: semantic-cache status: implemented --> |
+| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎 + 模型 rail + grounding rail；第三方 HTTP 分类器未接）· Prompt 防火墙已落地，见 [guardrails.md](governance/guardrails.md) <!-- acceptance: prompt-firewall status: implemented --> |
 | V1.3 | 企业任务 P0：写文档 / 做 PPT（技能拆分、模板、分次续写、逐页核对） | 执行器 Office 镜像（已有） | 📋 设计稿，见 [tasks/](tasks/) |
 | V1.3 | 企业任务 P1：图表与示意图（镜像 charts 变体）、市场调研（证据表 + 工作流） | 镜像增量、`web_fetch` 补抓取时间与内容指纹 | 📋 设计稿，见 [tasks/](tasks/) |
 

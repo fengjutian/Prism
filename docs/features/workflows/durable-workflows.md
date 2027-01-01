@@ -1,5 +1,8 @@
 # 持久化工作流（进程内 / Temporal 适配层）
 
+<!-- acceptance: durable-workflows-temporal status: implemented_pending_env -->
+验收状态：**待真实 Temporal 服务验证**（[验收证据](../../acceptance/evidence/durable-workflows-temporal.md)）
+
 > 对标对象：Octop / 企业版的「持久化工作流调度」（V0.4 Enterprise）
 > 状态：**进程内后端已实现并验证**；**Temporal 适配层已实现，但未在真实 Temporal 服务上验证**
 > 目标版本：V0.4

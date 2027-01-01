@@ -3,13 +3,12 @@ import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
 import {queryLocal, readPdf} from "./gridImport";
 import {draftStore} from "./gridDraft";
-import {combineBooks} from "./gridBatch";
+import {useGridJob} from "./gridJobs";
 import {useState, useEffect, useRef, lazy, Suspense} from "react";
 import {Button, Select, Input, Textarea, FilePicker} from "@prism/ui";
 import {api, saveResultBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {startGrid, type Engine} from "./gridEngine";
-import {gridFile, openGrid} from "./gridIO";
 import {analyzeGrid, type Matrix} from "./gridAnalysis";
 import type {IWorkbookData} from "@univerjs/presets";
 import "./grid.css";
@@ -57,6 +56,7 @@ export default function GridStudio({
   const [prompt, ask] = useState("");
   const [schedule, setSchedule] = useState("0 9 * * 1");
   const [working, setWorking] = useState(false);
+  const {execute, pending, cancel} = useGridJob();
   const [panel, setPanel] = useState(true);
   const [print, preview] = useState(false);
   const [chart, visualize] = useState(false);
@@ -87,7 +87,7 @@ export default function GridStudio({
         const data = restore
           ? structuredClone(restore.data)
           : source
-            ? await openGrid(source)
+            ? await execute({kind: "open", source})
             : {name: t("新工作簿")};
         if (disposed || !host.current) return;
         const instance = startGrid(host.current, language === "en", data);
@@ -114,11 +114,12 @@ export default function GridStudio({
     void init();
     return () => {
       disposed = true;
+      cancel();
       clearTimeout(timer);
       engine.current?.dispose();
       engine.current = null;
     };
-  }, [source, restore, initial]);
+  }, [source, restore, initial, execute, cancel]);
   useEffect(() => {
     if (auto && history[0] && userId)
       void draftStore(draftKey, history[0].data).catch(() => {
@@ -136,7 +137,8 @@ export default function GridStudio({
     notify("");
     try {
       await task();
-    } catch {
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") return;
       notify(t("操作失败，请检查选区、列号、唯一键、数值及权限。"));
     } finally {
       setWorking(false);
@@ -232,7 +234,7 @@ export default function GridStudio({
   }
   async function file() {
     if (!name.trim() || /[\\/:*?"<>|]/.test(name)) throw Error();
-    return gridFile({...current().save(), name});
+    return execute({kind: "export", data: {...current().save(), name}});
   }
   const requests = [
     t("根据需求生成公式，给出引用和预期结果。"),
@@ -246,6 +248,19 @@ export default function GridStudio({
     <section className="grid-studio">
       <div className="xs-actions">
         <Button onClick={() => setConfirm(true)}>{t("返回工作台")}</Button>
+        {pending && (
+          <>
+            <span role="status">{t("处理中")}</span>
+            <Button
+              onClick={() => {
+                cancel();
+                if (!ready) close();
+              }}
+            >
+              {t("取消")}
+            </Button>
+          </>
+        )}
         <Input style={{width: 180}} value={name} onChange={(e) => rename(e.target.value)} />
         <Button
           disabled={!ready || working}
@@ -378,7 +393,7 @@ export default function GridStudio({
               onFiles={(files) =>
                 void run(async () => {
                   reset();
-                  show(await combineBooks(files));
+                  show(await execute({kind: "merge", files}));
                 })
               }
             >

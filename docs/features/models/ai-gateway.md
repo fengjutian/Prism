@@ -1,5 +1,11 @@
 # AI 网关改造：provider 路由 / 请求韧性 / token 配额
 
+<!-- acceptance: semantic-cache status: implemented -->
+验收状态：**语义缓存已落地**（[验收证据](../../acceptance/evidence/semantic-cache.md)）
+
+<!-- acceptance: prompt-firewall status: implemented -->
+验收状态：**Prompt 防火墙已落地**（[验收证据](../../acceptance/evidence/prompt-firewall.md)）
+
 > 状态：**P0–P3 已实现；P4 已实现**（入站 OpenAI 兼容层、Redis 熔断、可选 tiktoken、Redis 版 token 配额）
 > 对标：LiteLLM Router 的 fallback/quota 语义、Octop `infra/connectors/gateway`（多上游接入）
 > 起点：[local-model-ollama.md](local-model-ollama.md)、[model-discovery.md](model-discovery.md)、[usage-report.md](../operations/usage-report.md)
@@ -322,16 +328,16 @@ class QuotaReservation(TenantScoped):  # 一次运行的预留凭证
   rollback 会把这次预留一起回滚。这与用量报表口径一致（没上报 token 的运行本来就不进报表），
   但它意味着「失败的运行消耗了多少」看不到——要看到就得给失败运行也记账，那是另一个决定。
 
-**不做什么**（明确防止范围膨胀）
+**不做什么**（明确防止范围膨胀；原列在此的语义缓存与 prompt 防火墙已落地，见 2、3）
 
 1. **入站 OpenAI 兼容代理**：P4 已作为**单独立项**落地（见 §11），默认关闭；
    它复用平台 API Key、`write:agents` 权限与现有配额/熔断，不是“把任意客户端无鉴权代理到上游”。
-2. **本版不做语义缓存**：命中率低、失效语义复杂，收益远小于上面三件事。
-   **已立项为 V1.2，见 [planned-backlog.md](../planning/planned-backlog.md) §8**；落地时是独立的
-   `semantic_cache` 模块，不塞进路由/配额链路。
-3. **本版不做 prompt 防火墙 / 内容审核网关**：属于安全域，与配额/路由混在一起会让两层都不可测。
-   **已立项为 V1.2，见 [planned-backlog.md](../planning/planned-backlog.md) §9**；作为独立的
-   guardrail 层接在 `agent_runtime` 的请求前/响应后。
+2. **语义缓存已落地**（V1.2）：按 Agent opt-in + 全局开关，只缓存无工具/无检索、低温度的
+   确定性请求；配置指纹（模型 + 实际 system prompt）保证改提示词或技能后自然失效。
+   见 [semantic-cache.md](semantic-cache.md)。
+3. **Prompt 防火墙已落地**（V1.2）：独立的 guardrail 层，接在 `agent_runtime` 的请求前/响应后；
+   租户级策略支持 block / redact / log，模型 rail 与 grounding rail 已接（第三方 HTTP 分类器未接）。
+   见 [guardrails.md](../governance/guardrails.md)。
 4. **不把密钥搬进数据库**：与 MCP 的既有立场一致；没有 `write:*` 能写凭据的 API。
 5. **金额口径已落地**（价格表 + `RunCost` + 覆盖率，见
    [cost-accounting.md](../operations/cost-accounting.md)）；不在网关里做预算/告警。

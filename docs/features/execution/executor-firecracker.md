@@ -1,5 +1,8 @@
 # Firecracker 微虚拟机后端
 
+<!-- acceptance: firecracker-microvm status: implemented_pending_env -->
+验收状态：**端到端未在真实 KVM 上验证**（[验收证据](../../acceptance/evidence/firecracker-microvm.md)）
+
 > 对标对象：Octop「沙箱运行时可替换（gVisor / Firecracker）」（V0.3 Execution 补齐项）
 > 状态：**已实现**（docker / gVisor / Firecracker 三者可选；Firecracker 未在真实 KVM 上跑过，见 §5）
 > 目标版本：V0.3

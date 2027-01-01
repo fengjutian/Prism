@@ -1,5 +1,8 @@
 # 安全基线
 
+<!-- acceptance: cross-tenant-admin-view status: implemented -->
+验收状态：**跨租户管理员视图已落地**（[验收证据](acceptance/evidence/cross-tenant-admin-view.md)）
+
 ## 数据安全改造方案
 
 本节描述待实施的控制与验收标准。现有的 RBAC、ORM 租户过滤、ABAC、工具策略、
@@ -249,7 +252,7 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 增量文本不落库：这是有意的取舍（避免把每个 token 写进库），
   代价是重连拿不到断流前已显示的中间文本。
 
-### 仍未实现
+### 原列项的落地情况
 （原列的跨租户管理员视图与计费已落地，见
 [features/governance/admin-console.md](features/governance/admin-console.md) 与
 [features/operations/cost-accounting.md](features/operations/cost-accounting.md)；
@@ -260,7 +263,8 @@ microVM 级别的强隔离。需要独立内核时改用 `firecracker` 后端（
 - 只信任 IdP 的 JWKS（TTL 缓存 + 未知 kid 强制刷新），本地不保存公钥。
 - 校验签名、`iss`、`aud`、`exp`、`nbf`；`sub/exp/iss/aud` 为必需字段。
 - 角色取自 claim 且只接受已定义角色，非法值降级为默认角色（默认 `viewer`）。
-- 局限：只做认证与租户归属；没有跨租户管理员视图。
+- 局限：只做认证与租户归属（跨租户管理员视图见
+  [features/governance/admin-console.md](features/governance/admin-console.md)）。
 
 > 密钥引导：未配置 `BOOTSTRAP_ADMIN_API_KEY` 时，首次启动会自动生成管理员密钥并
 > 打印到日志。**日志因此包含一个有效凭据**，请限制日志访问范围，并在生产环境显式配置

@@ -1,5 +1,11 @@
 # 已立项待开发清单（V1.1 / V1.2）
 
+<!-- acceptance: planned-backlog-v12 status: implemented -->
+验收状态：**9 项已全部实现**（[验收证据](../../acceptance/evidence/planned-backlog-v12.md)）
+
+<!-- acceptance: workflow-general-nodes status: implemented -->
+验收状态：**通用节点已落地**（[验收证据](../../acceptance/evidence/workflow-general-nodes.md)）
+
 > 本文是**计划**，不是实现说明。下面这些能力此前在各自文档里被列为「明确不做」；
 > 现在按产品决定转为「要做」，在实现前先在这里定清目标、设计取舍与验收口径，
 > 避免动工时才发现边界没人拍板。
@@ -182,8 +188,8 @@ Agent 和工具」。这挡住了真实流程里的数据整形、条件聚合�
 > checkpoint；HTTP 默认拒绝私网、不跟随跳转；form/delay/subflow 复用
 > 挂起-续跑模型。测试：`test_workflow_general_nodes.py`。
 
-**现状**：工作流 DSL 只有六类节点（agent / tool / branch / loop / approval / noop），
-[workflow-dsl.md](../workflows/workflow-dsl.md) 明确不做 HTTP / 脚本 / 人工填表节点。
+**原现状**（实现前）：工作流 DSL 只有六类节点（agent / tool / branch / loop / approval / noop），
+HTTP / 脚本 / 人工填表节点当时不在计划内；现已落地，见上文的实现说明。
 
 **目标**：节点可插拔，支持 HTTP、脚本、人工表单、等待/定时、子流程；
 **仍然保留**确定性重放与节点级 checkpoint。

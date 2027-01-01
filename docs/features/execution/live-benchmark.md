@@ -1,5 +1,8 @@
 # Prism 自主交付评测
 
+<!-- acceptance: live-benchmark status: implemented_pending_env -->
+验收状态：**7 个场景 4 个完整通过**（[验收证据](../../acceptance/evidence/live-benchmark.md)）
+
 2026-12-24，使用本机注册的 DeepSeek Flash，通过测试 API 运行真实模型、工具和临时数据库。每项一个新会话，不启用升级路由。7 个不同场景，4 个完整通过。首轮缺少预览授权的快照测试单独重跑一次，统计只取补齐测试授权后的结果。
 
 | 场景 | 用时（秒） | 轮次 | 工具调用 | 独立检查 |

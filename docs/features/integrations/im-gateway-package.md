@@ -1,5 +1,8 @@
 # IM 渠道网关独立包（prism-gateway）
 
+<!-- acceptance: im-gateway-compose status: implemented_pending_env -->
+验收状态：**真实 compose 双容器闭环未跑通**（[验收证据](../../acceptance/evidence/im-gateway-compose.md)）
+
 > 状态：**P0 已实现，P1 部分落地，P2 独立进程已接，P3 飞书/mention/注册已接**（`packages/gateway/` 独立包 + 三个平台迁移 + backend 接线；
 > P1 已做：非文本消息以 `unsupported_parts` 降级、宿主回可解释提示、媒体落盘接口/实现与边界测试；
 > P1 已做：非文本降级、媒体落盘接口/实现、四平台入站图片下载 + Agent 图片输入（L1 与 L2，`CHANNEL_MEDIA_ENABLED=true`）；

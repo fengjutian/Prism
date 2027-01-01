@@ -1,5 +1,8 @@
 # Prompt 防火墙 / 内容审核
 
+<!-- acceptance: prompt-firewall status: implemented -->
+验收状态：**Prompt 防火墙已落地**（[验收证据](../../acceptance/evidence/prompt-firewall.md)）
+
 > 状态：**已实现**（V1.2，已扩展 Rail 管线与模型 rail）。
 > 代码：`backend/app/services/governance/rails.py`、`backend/app/services/governance/guardrails.py`、
 > `backend/app/api/v1/governance/governance.py`、`frontend/src/features/guardrails/GuardrailsPanel.tsx`。

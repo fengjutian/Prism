@@ -1,5 +1,8 @@
 # L2 独立网关：服务凭据安全评审（P2）
 
+<!-- acceptance: im-gateway-compose status: implemented_pending_env -->
+验收状态：**真实 compose 双容器闭环未跑通**（[验收证据](../../acceptance/evidence/im-gateway-compose.md)）
+
 > 状态：**已完成第一轮评审并修复 4 项**
 > 范围：`prism-gateway serve` 与 backend 内部接口 ` /api/v1/internal/channels/*`
 > 关联：[im-gateway-package.md](im-gateway-package.md)、[information-confidentiality.md](../governance/information-confidentiality.md)

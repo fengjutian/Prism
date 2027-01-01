@@ -1,5 +1,8 @@
 # 按工具调用次数配额
 
+<!-- acceptance: tool-call-quota status: implemented -->
+验收状态：**按工具调用次数配额已落地**（[验收证据](../../acceptance/evidence/tool-call-quota.md)）
+
 > 状态：已实现。对标清单里「按工具调用配额」那一项。
 > 相关代码：`services/governance/tool_quota.py`、`services/tooling/core/gateway.py`、
 > `api/v1/integrations/gateway.py`。

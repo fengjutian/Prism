@@ -1,5 +1,8 @@
 # 语义缓存
 
+<!-- acceptance: semantic-cache status: implemented -->
+验收状态：**语义缓存已落地**（[验收证据](../../acceptance/evidence/semantic-cache.md)）
+
 > 状态：**已实现**（V1.2）。代码：`backend/app/services/agents/models/semantic_cache.py`、
 > `backend/app/api/v1/governance/governance.py`、`frontend/src/features/studio/AgentStudio.tsx`。
 > 迁移：`c1f4a9b7d2e5_add_semantic_cache_and_guardrails.py`。

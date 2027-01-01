@@ -93,23 +93,23 @@ class Capability:
     forbidden_phrases: tuple[str, ...]
 
 
-def load_spec(path: Path = SPEC_PATH) -> tuple[list[Capability], list[str]]:
+def load_spec(path: Path = SPEC_PATH, root: Path = ROOT) -> tuple[list[Capability], list[str]]:
     """读 spec.json，返回（能力列表，结构性问题列表）。"""
     problems: list[str] = []
     if not path.is_file():
-        return [], [f"缺少验收清单 {path.relative_to(ROOT).as_posix()}"]
+        return [], [f"缺少验收清单 {path.name}"]
 
     try:
         raw = json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
-        return [], [f"{path.relative_to(ROOT).as_posix()}: 不是合法 JSON → {exc}"]
+        return [], [f"{path.name}: 不是合法 JSON → {exc}"]
 
     if raw.get("schema_version") != 1:
-        problems.append(f"{path.relative_to(ROOT).as_posix()}: schema_version 必须是 1")
+        problems.append(f"{path.name}: schema_version 必须是 1")
 
     entries = raw.get("capabilities")
     if not isinstance(entries, list):
-        return [], problems + [f"{path.relative_to(ROOT).as_posix()}: capabilities 必须是数组"]
+        return [], problems + [f"{path.name}: capabilities 必须是数组"]
 
     capabilities: list[Capability] = []
     seen: set[str] = set()
@@ -141,13 +141,13 @@ def load_spec(path: Path = SPEC_PATH) -> tuple[list[Capability], list[str]]:
             docs = []
         else:
             for doc in docs:
-                if not (ROOT / str(doc)).is_file():
+                if not (root / str(doc)).is_file():
                     problems.append(f"{where} ({cid}): 登记的文档不存在 → {doc}")
 
         evidence = str(entry.get("evidence", "")).strip()
         if not evidence:
             problems.append(f"{where} ({cid}): 缺少 evidence")
-        elif not (ROOT / evidence).is_file():
+        elif not (root / evidence).is_file():
             problems.append(f"{where} ({cid}): 证据文件不存在 → {evidence}")
 
         pending: list[Pending] = []
@@ -245,10 +245,10 @@ def check_status_against_pending(capability: Capability) -> list[str]:
     return problems
 
 
-def check_evidence_file(capability: Capability) -> list[str]:
+def check_evidence_file(capability: Capability, root: Path = ROOT) -> list[str]:
     """证据文件里，每条验收项要写清状态、原因、前置；已验证的还要有日期。"""
     problems: list[str] = []
-    evidence_path = ROOT / capability.evidence
+    evidence_path = root / capability.evidence
     sections = parse_evidence(evidence_path)
     if capability.status == "implemented":
         # 声称「已实现」的能力，证据文件必须给出结论与验收时间，
@@ -295,22 +295,24 @@ def check_evidence_file(capability: Capability) -> list[str]:
     return problems
 
 
-def check_doc_markers(capability: Capability) -> list[str]:
+def check_doc_markers(capability: Capability, root: Path = ROOT) -> list[str]:
     """每份登记文档都要带机器标记，且标记里的状态与 spec 一致。"""
     problems: list[str] = []
     for doc in capability.docs:
-        path = ROOT / doc
+        path = root / doc
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8")
         markers = MARKER_RE.findall(text)
-        if not markers:
+        # roadmap 与功能索引这类文档同时登记多条能力，只看**本能力**的标记。
+        mine = [(cid, status) for cid, status in markers if cid == capability.id]
+        if not mine:
             problems.append(
                 f"{capability.id}: 文档缺少机器标记 → {doc}"
-                f"（应有 <!-- acceptance: {capability.id} | status: {capability.status} -->）",
+                f"（应有 <!-- acceptance: {capability.id} status: {capability.status} -->）",
             )
             continue
-        wrong = sorted({status for _, status in markers if status != capability.status})
+        wrong = sorted({status for _, status in mine if status != capability.status})
         if wrong:
             problems.append(
                 f"{capability.id}: 文档写的状态与清单不一致 → {doc}"
@@ -339,15 +341,15 @@ def check_forbidden_phrases(capability: Capability) -> list[str]:
     return problems
 
 
-def run() -> list[tuple[str, list[str]]]:
-    capabilities, problems = load_spec()
+def run(root: Path = ROOT, spec_path: Path | None = None) -> list[tuple[str, list[str]]]:
+    capabilities, problems = load_spec(spec_path or (root / "docs" / "acceptance" / "spec.json"), root)
     results: list[tuple[str, list[str]]] = [("清单结构", problems)]
     for capability in capabilities:
         items: list[str] = []
         items += check_status_against_pending(capability)
-        items += check_evidence_file(capability)
-        items += check_doc_markers(capability)
-        items += check_forbidden_phrases(capability)
+        items += check_evidence_file(capability, root)
+        items += check_doc_markers(capability, root)
+        items += check_forbidden_phrases(capability, root)
         results.append((f"能力 · {capability.title or capability.id}", items))
     return results
 

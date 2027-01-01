@@ -13,6 +13,8 @@
   未设置时回落 `MODEL_NAME`；新建 Agent（含模板、人设两条路径）与编辑页预填都读它，
   见 [features/models/model-discovery.md](features/models/model-discovery.md)
 - [ ] 验收：全新本地环境无需 Docker 即可启动，在界面配置两家供应商、测试连接、为 Agent 选择模型，并验证重启后配置保留。
+  <!-- acceptance: local-first-boot status: implemented_pending_env -->
+  验收状态：**全新本地环境无需 Docker 即可启动**（[验收证据](acceptance/evidence/local-first-boot.md)）
 
 ## 前端组件迁移：移除 Ant Design
 
@@ -31,6 +33,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
   `.ant-*` 样式，卸载直接依赖并更新锁文件。
 - [ ] 验收：源码无 `antd` 或 `@ant-design/*` 导入，依赖清单无相关直接依赖，
   前端构建与测试通过。浏览器复核浅色、深色和窄屏，检查弹窗焦点归还、键盘导航和权限可见性。
+  <!-- acceptance: antd-removal-acceptance status: implemented_pending_env -->
+  验收状态：**浏览器复核浅色、深色和窄屏**（[验收证据](acceptance/evidence/antd-removal-acceptance.md)）
 
 > 静态部分已核过：源码零 `antd` / `@ant-design/*` 导入，`package.json` 与锁文件均无直接依赖，
 > `.ant-*` 样式为 0，`tsc -b` / `vite build` / `vitest run` 全绿（10 个文件 54 个用例）。
@@ -89,6 +93,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
   `rust-executor/src/sandbox.rs`；**Firecracker microVM 后端已实现**，
   走 vsock 控制通道，需要 Linux + KVM；端到端未在真实 KVM 上验证，见
   [features/execution/executor-firecracker.md](features/execution/executor-firecracker.md)）
+  <!-- acceptance: firecracker-microvm status: implemented_pending_env -->
+  验收状态：**端到端未在真实 KVM 上验证**（[验收证据](acceptance/evidence/firecracker-microvm.md)）
 - ✅ 工具结果大 payload 旁路（结果剥离 + `artifact.read` 取回，见
   [features/tools/tool-result-offload.md](features/tools/tool-result-offload.md)）
 
@@ -104,6 +110,8 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - ✅ Redis 已支持作为可选限流后端。
 - ✅ 持久化工作流：进程内后端（每步提交、幂等续跑）已落地；Temporal 适配层已写，
   待真实 Temporal 服务验证，见 [features/workflows/durable-workflows.md](features/workflows/durable-workflows.md)
+  <!-- acceptance: durable-workflows-temporal status: implemented_pending_env -->
+  验收状态：**待真实 Temporal 服务验证**（[验收证据](acceptance/evidence/durable-workflows-temporal.md)）
 - ✅ 审计、限流、配额、成本管理（限流与配额已落地，审计已做哈希链防篡改 +
   **外部锚定**（文件 / HTTP，能检出尾部删除，见
   [features/governance/audit-anchoring.md](features/governance/audit-anchoring.md)）；
@@ -210,12 +218,16 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [ ] **Docker 构建**（暂缓）：`backend/Dockerfile` 已加 `COPY packages/memory /packages/memory`、
       `backend/requirements.txt` 已加 `-e ../packages/memory`，但镜像未实际构建过；一旦启用容器，
       先验证 `docker compose build backend` 能装上 `prism-memory` 并启动。
+      <!-- acceptance: container-image-build status: deferred -->
+      验收状态：**镜像未实际构建过**（[验收证据](acceptance/evidence/container-image-build.md)）
 - [x] **PostgreSQL 路径**：CI 的 `postgres` job 在真实 PG 上跑通 PG 分支用例（迁移 + 列级漂移 +
       JSON 往返）；本地另用 PostgreSQL 18 实例复现过 `alembic upgrade head` 与
       `tests/platform/test_postgres_dialect.py`（5 条全过）、`test_memory_maintenance.py -k pg`。
       `.hmpkg` 与快照在 PG 下明确拒绝（已测）。
 - [ ] **浏览器复核**：记忆页的待审列表、情景与日志、详情抽屉、MCP 令牌管理只过了
       `tsc` 与 vitest，没有人工点过。
+  <!-- acceptance: memory-library-browser-review status: implemented_pending_env -->
+  验收状态：**记忆页浏览器复核未完成**（[验收证据](acceptance/evidence/memory-library-browser-review.md)）
 - [x] **迁移演练**：拿真库副本（先备份）跑 `python -m scripts.migrate_memories --apply --drop-old`：
       43 条旧记忆（真实标注元数据 + 真实消息正文，另加空白 / 长文 / L2 / L3 / 租户级等边界）
       → 写入 42 条、跳过 1 条空白；**重跑写入 0 条**（不写重复）；中途崩溃留下 12 个孤儿 atom，

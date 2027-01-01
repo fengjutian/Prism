@@ -306,6 +306,10 @@
   font-size: 11px;
   font-weight: 400;
 }
+.office-shortcuts {
+  display: flex;
+  gap: 4px;
+}
 .workspace-header .office-shortcut[aria-current="page"] {
   background: var(--accent-soft);
 }
