@@ -130,6 +130,41 @@ def test_pending_env_without_pending_item_is_caught(tmp_path: Path) -> None:
     assert any("没有任何待验收项" in p for p in problems)
 
 
+def test_planned_capability_may_have_pending_items(tmp_path: Path) -> None:
+    """未动工的能力也要能挂验收项——那正是「做完要验什么」。"""
+    _fixture(
+        tmp_path,
+        status="planned",
+        pending=[{"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "pending"}],
+        doc_body=(
+            "# 示例能力\n\n"
+            "<!-- acceptance: demo status: planned -->\n"
+            "验收状态：**真实 KVM 端到端未验证**\n"
+        ),
+    )
+    assert _problems(tmp_path) == []
+
+
+def test_planned_capability_cannot_claim_verified_item(tmp_path: Path) -> None:
+    _fixture(
+        tmp_path,
+        status="planned",
+        pending=[{"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "verified"}],
+        doc_body=(
+            "# 示例能力\n\n"
+            "<!-- acceptance: demo status: planned -->\n"
+            "验收状态：**真实 KVM 端到端未验证**\n"
+        ),
+        evidence_body=(
+            "# 示例能力 · 验收证据\n\n"
+            "## real-kvm · 真实 KVM 上跑通\n\n"
+            "- 状态：已验证\n- 原因：跑了\n- 前置：主机\n- 验证时间：2026-01-01\n"
+        ),
+    )
+    problems = _problems(tmp_path)
+    assert any("验收项却标成了已验证" in p for p in problems)
+
+
 def test_evidence_must_state_reason_and_precondition(tmp_path: Path) -> None:
     _fixture(
         tmp_path,

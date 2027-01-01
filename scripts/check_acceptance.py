@@ -235,11 +235,13 @@ def check_status_against_pending(capability: Capability) -> list[str]:
         problems.append(
             f"{capability.id}: 状态是 deferred，必须挂至少一条待验收项——暂缓也要写清欠的是哪一条",
         )
-    if capability.status in {"planned", "not_started"} and capability.pending:
-        problems.append(
-            f"{capability.id}: 状态是 {capability.status}，不该挂验收项"
-            f"（{[i.id for i in capability.pending]}）——未动工/不做的东西没有验收项",
-        )
+    if capability.status in {"planned", "not_started", "in_progress"}:
+        # 没做完的东西不可能「已验收」：这类能力挂的验收项必须都还是待办。
+        verified = [i.id for i in capability.pending if i.state == "verified"]
+        if verified:
+            problems.append(
+                f"{capability.id}: 状态是 {capability.status}，验收项却标成了已验证 → {verified}",
+            )
     return problems
 
 

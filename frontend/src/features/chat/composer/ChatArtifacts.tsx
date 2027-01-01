@@ -468,7 +468,7 @@ export function ChatArtifacts({
                                   </Button>
                                 )}
                                 {/\.docx$/i.test(filename) && <WordStudioButton id={item.id} />}
-          {/\.mindmap\.json$/i.test(filename) && <MindMapButton id={item.id} />}
+                                {/\.mindmap\.json$/i.test(filename) && <MindMapButton id={item.id} />}
                                 {/\.xlsx$/i.test(filename) && <ExcelStudioButton id={item.id} />}
                                 {folderButton({artifactId: item.id})}
                                 <ResultDownload save={() => downloadArtifact(item.id, filename)} />

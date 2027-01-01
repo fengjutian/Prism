@@ -103,7 +103,7 @@ export function GridAssistant({current, agentId}: {current: () => Engine["book"]
           </strong>
           <pre>
             {context.cells
-              .map((c) => c.address + "  " + JSON.stringify(c.value) + (c.formula ? "  " + c.formula : ""))
+              .map((c) => `${c.address}  ${JSON.stringify(c.value)}${c.formula ? `  ${c.formula}` : ""}`)
               .join("\n")}
           </pre>
         </div>

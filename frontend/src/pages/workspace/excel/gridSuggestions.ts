@@ -10,7 +10,7 @@ export function selectionContext(book: Engine["book"]): Context {
   const range = book.getActiveRange();
   if (!range || range.getHeight() * range.getWidth() > 100 || range.isPartOfMerge()) throw Error();
   const cells: Entry[] = [];
-  range.getCellDatas().forEach((row, i) =>
+  range.getCellDatas().forEach((row, i) => {
     row.forEach((cell, j) => {
       const address = columnLabel(range.getColumn() + j) + (range.getRow() + i + 1);
       cells.push({
@@ -19,8 +19,8 @@ export function selectionContext(book: Engine["book"]): Context {
         formula: cell?.f ?? undefined,
         locked: !!(cell?.f || cell?.si || cell?.p || cell?.t === 4),
       });
-    }),
-  );
+    });
+  });
   if (!cells.length || JSON.stringify(cells).length > 12000) throw Error();
   return {sheet: range.getSheetName(), id: range.getSheetId(), range: range.getA1Notation(), cells};
 }

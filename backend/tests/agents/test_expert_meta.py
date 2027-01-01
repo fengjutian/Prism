@@ -491,7 +491,9 @@ def test_mindmap_expert(client, locale):
     agent = result.json()["agent"]
     assert "mindmap-authoring" in agent["skill_names"]
     assert set(agent["tool_names"]) == {
-        "workspace.managed_write", "workspace.managed_deliver", "send_file_to_user"
+        "workspace.managed_write",
+        "workspace.managed_deliver",
+        "send_file_to_user",
     }
     assert agent["local_directory_access"] == "deny"
 

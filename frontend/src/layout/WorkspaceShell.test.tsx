@@ -35,10 +35,11 @@ it("opens the office section on deep links and keeps app shortcuts when collapse
       "Excel",
       "PPT",
       "Visio",
+      "MindMap",
     ]);
     expect(host.querySelector(".is-selected .office-app-label small")?.textContent).toBe("Excel");
     await act(async () => host.querySelector<HTMLElement>('[aria-label="收起主导航"]')!.click());
-    expect(host.querySelectorAll(".office-shortcut")).toHaveLength(4);
+    expect(host.querySelectorAll(".office-shortcut")).toHaveLength(5);
     await act(async () => host.querySelector<HTMLElement>('.office-shortcut[aria-label="Visio"]')!.click());
     expect(host.querySelector('.office-shortcut[aria-current="page"]')?.getAttribute("aria-label")).toBe(
       "Visio",
