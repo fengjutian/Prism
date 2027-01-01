@@ -11,6 +11,8 @@ import {installExpert, mindMapExpert} from "./expert";
 import {MapCanvas, MapPreview} from "./MapCanvas";
 import {LiveMap} from "./LiveMap";
 import {Versions} from "./Versions";
+import {TemplateCenter} from "./TemplateCenter";
+import {OfficeTransfer} from "./OfficeTransfer";
 import {importMap} from "./importMap";
 import {blank, colors, detach, find, layouts, merge, parseMap, topic, type MapDoc, type Topic} from "./model";
 import {exportMap} from "./export";
@@ -226,6 +228,13 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
       <div className="mm-bar">
         <strong>{t("智能导图")}</strong>
         <Button onClick={() => replace(blank(t("中心主题")))}>{t("新建导图")}</Button>
+        <TemplateCenter
+          apply={(map, instruction) => {
+            replace(map);
+            setPrompt(instruction);
+            setFocusMode(false);
+          }}
+        />
         <FilePicker
           accept=".json,.xmind,.md,.txt,.docx,.pptx,.xlsx,.pdf"
           onFiles={(files) => {
@@ -457,6 +466,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
           </div>
           <small>{t("在对话中确认发送，完成后从附件打开导图。")}</small>
           <strong>{t("导出导图")}</strong>
+          <OfficeTransfer root={doc.root} selected={node} />
           <div className="mm-row">
             {["mindmap.json", "xmind", "md", "svg", "png"].map((format) => (
               <Button

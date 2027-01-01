@@ -1,5 +1,6 @@
 import {calculatePreview} from "./gridPreview";
 import {GridAssistant} from "./GridAssistant";
+import {GridInsights} from "./GridInsights";
 import {useAuth} from "../../../stores/auth";
 import {getApiBase} from "../../../client/config";
 import {queryLocal, readPdf} from "./gridImport";
@@ -314,6 +315,9 @@ export default function GridStudio({
         <div className="grid-host" ref={host} />
         {ready && (
           <aside style={panel ? undefined : {display: "none"}}>
+            {engine.current && (
+              <GridInsights engine={engine.current} revision={history[0]?.id} apply={apply} />
+            )}
             <GridAssistant current={current} agentId={agentId} />
             <strong>{t("分析与自动化")}</strong>
             <Input
