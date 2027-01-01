@@ -1,6 +1,8 @@
 import {lazy, Suspense, useState, useMemo, useEffect} from "react";
 import {Button, Select, Input} from "@prism/ui";
 import {usePreferences} from "../../../preferences/Preferences";
+import {saveResultBlob} from "../../../api";
+import {useGridJob} from "./gridJobs";
 import {columnLabel} from "./sheetCoordinates";
 import type {Engine} from "./gridEngine";
 import type {Matrix} from "./gridAnalysis";
@@ -10,6 +12,8 @@ type Props = {engine: Engine; revision?: number; apply: (rows: Matrix) => void};
 const defaults = {row: 0, column: -1, value: 1, filter: 0, match: "", operation: "sum"};
 export function GridInsights({engine, revision, apply}: Props) {
   const {t} = usePreferences();
+  const {execute, cancel, pending} = useGridJob();
+  const [saving, setSaving] = useState(false);
   const [source, pin] = useState<Source>();
   const [diagnose, setMode] = useState(false);
   const [data, load] = useState<ReturnType<typeof readSource>>();
@@ -168,6 +172,41 @@ export function GridInsights({engine, revision, apply}: Props) {
                   >
                     {t("确认写入新表（仅值）")}
                   </Button>
+                  <small>
+                    {t("独立文件仅包含参与汇总的明细（全部字段，仅值）和可刷新的 Excel 透视表。")}
+                  </small>
+                  <Button
+                    disabled={!summary.count || saving || config.row === config.column}
+                    onClick={async () => {
+                      setSaving(true);
+                      warn("");
+                      try {
+                        const copy = await execute({
+                          kind: "pivot",
+                          headers: data.rows[0],
+                          records: summary.records,
+                          table: summary.table,
+                          row: config.row,
+                          column: config.column,
+                          value: config.value,
+                          operation: config.operation,
+                          caption: metrics[config.operation as keyof typeof metrics],
+                          dataSheet: t("透视明细"),
+                          pivotSheet: t("数据透视表"),
+                        });
+                        await saveResultBlob(copy, copy.name);
+                      } catch (error) {
+                        if (!(error instanceof DOMException && error.name === "AbortError"))
+                          warn(t("透视表导出失败，请检查字段和数据。"));
+                      } finally {
+                        setSaving(false);
+                      }
+                    }}
+                  >
+                    {saving ? t("处理中") : t("导出原生 Excel 透视表")}
+                  </Button>
+                  {pending && <Button onClick={cancel}>{t("取消")}</Button>}
+                  {config.row === config.column && <small>{t("请为行和列选择不同字段。")}</small>}
                   {summary.count > 0 &&
                     summary.chart.length <= 1001 &&
                     ["sum", "count"].includes(config.operation) && (

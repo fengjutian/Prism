@@ -1,4 +1,13 @@
 export const english = new Map<string, string>([
+  [
+    "独立文件仅包含参与汇总的明细（全部字段，仅值）和可刷新的 Excel 透视表。",
+    "The separate file includes only contributing records (all fields, values only) and a refreshable Excel PivotTable.",
+  ],
+  ["导出原生 Excel 透视表", "Export native Excel PivotTable"],
+  ["透视明细", "Source data"],
+  ["数据透视表", "PivotTable"],
+  ["透视表导出失败，请检查字段和数据。", "PivotTable export failed. Check the fields and data."],
+  ["请为行和列选择不同字段。", "Choose different row and column fields."],
   ["商业分析", "Business analysis"],
   ["优势", "Strengths"],
   ["独特资源", "Unique resources"],

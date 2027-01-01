@@ -14,11 +14,13 @@ export type AnalysisJob = {
   language: import("../../../preferences/translator").Language;
 };
 export type Job =
+  | import("./gridPivot").PivotJob
   | AnalysisJob
   | {kind: "open"; source: File}
   | {kind: "export"; data: IWorkbookData}
   | {kind: "merge"; files: File[]};
 type Results = {
+  pivot: File;
   open: Partial<IWorkbookData>;
   export: File;
   merge: Matrix;

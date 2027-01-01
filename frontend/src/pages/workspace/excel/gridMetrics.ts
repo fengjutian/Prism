@@ -35,6 +35,7 @@ export function crossTable(rows: Matrix, options: Options, totalLabel: string) {
   const columns = new Map<Value, Metric>();
   const overall = measure();
   const query = match.trim().toLowerCase();
+  const records: Matrix = [];
   for (let i = 1; i < rows.length; i++) {
     const record = rows[i];
     if (
@@ -48,6 +49,7 @@ export function crossTable(rows: Matrix, options: Options, totalLabel: string) {
     if (raw == null || String(raw).trim() === "") continue;
     const number = operation === "count" ? 1 : Number(raw);
     if (!Number.isFinite(number) || (operation !== "count" && typeof raw === "boolean")) continue;
+    records.push(record);
     const key = record[row];
     const group = groups.get(key) ?? {overall: measure(), parts: new Map<Value, Metric>()};
     groups.set(key, group);
@@ -74,7 +76,7 @@ export function crossTable(rows: Matrix, options: Options, totalLabel: string) {
   }
   const total = result(overall, operation);
   table.push([totalLabel, ...Array.from(columns.values(), (item) => result(item, operation)), total]);
-  return {table, chart, total, count: overall.count};
+  return {table, chart, total, count: overall.count, records};
 }
 
 const fixes: Record<string, string> = {
