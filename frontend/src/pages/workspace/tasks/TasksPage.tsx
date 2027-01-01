@@ -1,3 +1,5 @@
+import {Network} from "lucide-react";
+import {mindMapExpert, installExpert} from "../mindmap/expert";
 import {excelTaskPrompts} from "../excel/excelTaskPrompts";
 import {type ReactNode, useEffect, useState} from "react";
 import {Alert, Button, Card, Drawer, Select, Spin, Textarea, UnstyledButton} from "@prism/ui";
@@ -217,7 +219,7 @@ function TaskContent({
 }
 
 export function TasksPage() {
-  const {t} = usePreferences();
+  const {t,language} = usePreferences();
   const navigate = useNavigate();
   const storedAgents = useWorkspace((state) => state.agents);
   const agents = dedupeAgents(storedAgents);
@@ -334,7 +336,14 @@ export function TasksPage() {
     recommendations.push(excel);
     featured.push(excel);
   }
-  const remaining = recommendations.filter((item) => !featured.includes(item) && item.agent !== excelAgent);
+  const mapAgent=mindMapExpert(agents);
+  const mapTask={title:t("生成思维导图"),prompt:t("围绕新产品上线，从市场分析、产品设计、研发、运营和风险展开，生成可编辑的 .mindmap.json 思维导图。")};
+  if(mapAgent){
+    const map={id:`make-mindmap:${mapAgent.id}`,agent:mapAgent,task:mapTask};
+    recommendations.push(map);
+    featured.push(map);
+  }
+  const remaining = recommendations.filter((item) => !featured.includes(item) && item.agent !== excelAgent && item.agent !== mapAgent);
   const duplicateAgentNames = duplicateNames(agents);
   const agentLabel = (agent: Agent) =>
     duplicateAgentNames.has(agent.name) ? `${agent.name} · ${agent.id.slice(0, 6)}` : agent.name;
@@ -346,6 +355,15 @@ export function TasksPage() {
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const options = agents.map(({id, name}) => ({value: id, label: name}));
   const handleError = useUi((state) => state.handle);
+  const [installingMap,setInstallingMap]=useState(false);
+  async function openMapTask(){
+    if(installingMap || workspaceLoading)return;
+    setInstallingMap(true);
+    try{
+      const agent=await installExpert(language);
+      setSelection({kind:"agent",id:`make-mindmap:${agent.id}`});
+    }catch(error){handleError(error)}finally{setInstallingMap(false)}
+  }
   const [creatingExcel, setCreatingExcel] = useState(false);
   async function createExcelExpert() {
     if (creatingExcel || workspaceLoading || excelAgent) return;
@@ -513,6 +531,7 @@ export function TasksPage() {
                   onOpen={() => void createExcelExpert()}
                 />
               )}
+              {headingId==="featured-tasks-title" && !mapAgent && <CompactTaskCard className="task-agent" icon={<Network size={20}/>} title={mapTask.title} description={mapTask.prompt} meta={[installingMap || workspaceLoading?t("加载中…"):t("思维导图专家")]} ariaLabel={t("添加思维导图专家并打开任务")} onOpen={()=>void openMapTask()}/>}
             </div>
           </section>
         ) : null,
@@ -577,6 +596,7 @@ export function TasksPage() {
         {selectedAgent && selectedTask && selectedRecommendation ? (
           <div className="task-drawer">
             <p>{t("执行智能体：{0}", agentLabel(selectedAgent))}</p>
+            {selectedAgent===mapAgent && <Button onClick={()=>navigate("/office/mindmap",{state:{mapPrompt:launchPrompt}})}>{t("进入导图工作台")}</Button>}
             {selectedRecommendation.id === deckId && (
               <Button onClick={() => navigate("/office/ppt", {state: {pptPrompt: launchPrompt}})}>
                 {t("进入 PPT 工作台")}

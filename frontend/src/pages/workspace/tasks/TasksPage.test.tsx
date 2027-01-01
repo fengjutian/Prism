@@ -75,7 +75,7 @@ it("生成 PPT 独立于季度汇报，开始后进入 PPT 专家的对话草稿
     expect(
       groups.map((group) => Array.from(group.querySelectorAll(".task-agent h3"), (h) => h.textContent)),
     ).toEqual([
-      ["生成一份 PPT", "绘制流程图", "生成一份 Word 文档", "生成一份 Excel 表格"],
+      ["生成一份 PPT", "绘制流程图", "生成一份 Word 文档", "生成一份 Excel 表格", "生成思维导图"],
       ["写本周周报", "做季度汇报"],
     ]);
     expect(groups[0].textContent).toContain(".docx");

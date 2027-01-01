@@ -15,6 +15,7 @@ import {
 import {useEffect, useRef, useState} from "react";
 import {api, downloadArtifact, downloadWorkspaceFile} from "../../../api";
 import {WordStudioButton} from "../../artifact-center/studio/WordStudioButton";
+import {MindMapButton} from "../../artifact-center/studio/MindMapButton";
 import {ExcelStudioButton} from "../../artifact-center/studio/ExcelStudioButton";
 import {isTauri} from "../../../desktop/runtime";
 import {artifactFilename, isImageArtifact} from "@shared/media/artifactMedia";
@@ -467,6 +468,7 @@ export function ChatArtifacts({
                                   </Button>
                                 )}
                                 {/\.docx$/i.test(filename) && <WordStudioButton id={item.id} />}
+          {/\.mindmap\.json$/i.test(filename) && <MindMapButton id={item.id} />}
                                 {/\.xlsx$/i.test(filename) && <ExcelStudioButton id={item.id} />}
                                 {folderButton({artifactId: item.id})}
                                 <ResultDownload save={() => downloadArtifact(item.id, filename)} />

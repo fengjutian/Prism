@@ -1051,6 +1051,16 @@
       "skills": ["chart-authoring", "office-documents"],
       "tools": ["office.exec", "send_file_to_user"]
     },
+    "mindmap-expert": {
+      "default_expert": true,
+      "welcome_message": "发来主题或笔记，我会整理成可编辑的思维导图。",
+      "task_examples": ["主题发散", "项目拆解", "整理会议笔记"],
+      "quick_prompts": [
+        {"title":"生成思维导图","prompt":"围绕新产品上线，从市场分析、产品设计、研发、运营和风险展开，生成可编辑的 .mindmap.json 思维导图。","icon":"workflow","color":"#CCFBF1"}
+      ],
+      "skills": ["mindmap-authoring"],
+      "tools": ["workspace.managed_write", "workspace.managed_deliver", "send_file_to_user"]
+    },
     "excel-expert": {
       "default_expert": true,
       "welcome_message": "发来数据或工作簿，我可以制作 Excel 报表、核对公式，或保留原稿另存新版。",

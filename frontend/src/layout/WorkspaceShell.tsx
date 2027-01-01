@@ -11,6 +11,7 @@ import {
   FileText,
   Presentation,
   Sheet,
+  Network,
   Workflow,
   Menu as MenuIcon,
   PanelLeftClose,
@@ -120,6 +121,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       icon: <Workflow color="#8561ca" />,
       hint: t("绘制 Visio 流程图"),
     },
+    {key:"office/mindmap",app:"MindMap",label:t("智能导图"),icon:<Network color="#0d9488" />,hint:t("生成思维导图")},
   ];
   const pathParts = location.pathname.split("/").filter(Boolean);
   const currentPluginApp =
@@ -250,7 +252,7 @@ export function WorkspaceShell({children}: {children: ReactNode}) {
       .filter((group) => group.children.length > 0),
   ];
   const selectedKeys = [
-    view === "office" && (pathParts[1] === "ppt" || pathParts[1] === "visio" || pathParts[1] === "excel")
+    view === "office" && ["ppt","visio","excel","mindmap"].includes(pathParts[1])
       ? `office/${pathParts[1]}`
       : view === "plugin-app"
         ? "plugins"

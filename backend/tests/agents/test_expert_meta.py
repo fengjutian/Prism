@@ -478,6 +478,16 @@ def test_excel_expert_binds_excel_package_without_granting_directory(client, loc
     assert agent["local_directory_access"] == "deny"
 
 
+@pytest.mark.parametrize("locale", ["zh", "en"])
+def test_mindmap_expert(client, locale):
+    result = client.post("/api/v1/agent-templates/mindmap-expert/instantiate", json={"locale": locale})
+    assert result.status_code == 201, result.text
+    agent = result.json()["agent"]
+    assert "mindmap-authoring" in agent["skill_names"]
+    assert set(agent["tool_names"]) == {"workspace.managed_write", "workspace.managed_deliver", "send_file_to_user"}
+    assert agent["local_directory_access"] == "deny"
+
+
 def test_existing_excel_expert_requires_directory_and_explicit_tool_access(client, tmp_path, monkeypatch):
     with SessionLocal() as db:
         local_catalog.register(db)

@@ -74,6 +74,7 @@ const BridgePage = lazy(() =>
   import("./pages/administration/BridgePage").then((module) => ({default: module.BridgePage})),
 );
 const PPTStudio = lazy(() => import("./pages/workspace/ppt/PPTStudio"));
+const MindMapStudio = lazy(() => import("./pages/workspace/mindmap/MindMapStudio"));
 const VisioStudio = lazy(() => import("./pages/workspace/visio/VisioStudio"));
 const ExcelStudio = lazy(() => import("./pages/workspace/excel/ExcelStudio"));
 const WordStudio = lazy(() =>
@@ -255,6 +256,7 @@ function AppRoutes() {
             <Route path="artifacts" element={<ArtifactsPage />} />
             <Route path="plugins" element={<ToolsPage pluginsOnly />} />
             <Route path="office" element={<Navigate to="/office/word" replace />} />
+            <Route path="office/mindmap/:artifactId?" element={<MindMapStudio />} />
             <Route path="office/visio" element={<VisioStudio />} />
             <Route path="office/ppt" element={<PPTStudio />} />
             <Route path="office/excel/:workbookId?" element={<ExcelStudio />} />
