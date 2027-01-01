@@ -206,7 +206,7 @@ Chatscope，JSON 编辑继续使用 Monaco。
 - [x] M3 强记忆：USER.md / MEMORY.md + LLM 对账，取代 `memory_policy` 的词法候选
       （对账与状态已接；待审已合成一个列表：事实候选用晋升/丢弃，召回冲突用保留/暂停召回）。
 - [x] M4 迁移与运维：统计 / 存储占用、`.hmpkg` 整包迁移、SQLite 快照、体检/VACUUM（含 PG 分支）
-      （PG 的整包与快照未接；去重压缩未接）。
+      （PG 的整包与快照未接；去重压缩见 M5）。
 - [x] 模型可见的记忆工具：`memory_search` / `memory_save`（默认放行、写操作审计）。
 - [x] MCP 记忆服务：`POST /api/v1/mcp/memory`（JSON-RPC，Bearer 鉴权，租户级共享）。
 - [x] MCP 终端令牌：`mmt_` 前缀，只读/读写、可单独吊销（`/memories/tokens`）。

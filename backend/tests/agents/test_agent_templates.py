@@ -14,10 +14,10 @@ from app.services.agents.catalog import agent_templates
 
 def test_catalog_loads_bundled_templates():
     catalog = agent_templates.load_catalog()
-    # 上游库 293 个角色，另有 5 个中英双语企业任务角色。
-    assert len(catalog.templates) == 298
-    assert len(catalog.list_templates(locale="zh")) == 298
-    assert len(catalog.list_templates(locale="en")) == 224
+    # 上游库 293 个角色，另有 6 个中英双语企业任务角色。
+    assert len(catalog.templates) == 299
+    assert len(catalog.list_templates(locale="zh")) == 299
+    assert len(catalog.list_templates(locale="en")) == 225
     for locale, name in (("zh", "Excel 专家"), ("en", "Excel Expert")):
         excel = catalog.get("excel-expert", locale=locale)
         assert excel is not None and excel.name == name
@@ -154,8 +154,8 @@ def test_list_templates_endpoint(client):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["locale"] == "zh"
-    assert body["total"] == 298
-    assert len(body["templates"]) == 298
+    assert body["total"] == 299
+    assert len(body["templates"]) == 299
     assert body["divisions"]
     first = body["templates"][0]
     assert first["slug"] and first["name"]
