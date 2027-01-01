@@ -156,7 +156,7 @@
 | 半成品缺口补齐计划（🟡 21 项逐项设计与验收口径） | ✅ 21 项已全部实现 <!-- acceptance: gap-closing-plan status: implemented --> | [gap-closing-plan.md](planning/gap-closing-plan.md) | — |
 | 连接器（目录 + 用户级 OAuth + MCP 装配） | ✅ P1 + P2 已实现（默认关；两种作用域；OAuth 授权/刷新；工具与 Agent 白名单；设置页面板；CLI 子命令；目录 24 条，含厂商官方远程 MCP） | [connectors.md](integrations/connectors.md) | 本次改动 |
 | 实例互联 Bridge（跨实例使用对端 Agent） | ✅ 已实现（默认关；连接页 / CLI / 按连接限流 / 远程审批） | [instance-bridge.md](integrations/instance-bridge.md) | 本次改动 |
-| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease、worker 心跳/超时恢复、Redis 事件流扇出与 ClientIP 浏览器粘性已落地；集中化浏览器会话未做；镜像未实际构建过 <!-- acceptance: container-image-build status: deferred --> | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
+| 私有化部署（Helm Chart 与多副本） | 🚧 单副本 Helm 基线、probe/schema 检查、迁移锁、leader lease、worker 心跳/超时恢复、Redis 事件流扇出与 ClientIP 浏览器粘性已落地；集中化浏览器会话未做 <!-- acceptance: multi-replica-browser-session status: in_progress -->；镜像未实际构建过 <!-- acceptance: container-image-build status: deferred --> | [private-deployment.md](operations/private-deployment.md) | 本次改动 |
 | 渐进式工具加载（tool_search + deferred schema） | 🚧 P0 已实现（默认关；词法检索；关闭时 payload 逐字节不变） | [progressive-tool-loading.md](tools/progressive-tool-loading.md) | 本次改动 |
 | 摘要输入上限与上下文溢出降级 | 🚧 P0 已实现（默认关；占位摘要会推进覆盖范围） | [summarization-limits.md](conversations/summarization-limits.md) | 本次改动 |
 | fastmcp 技能（REST / OpenAPI → MCP 服务器） | 🚧 P0 已实现（内置技能，默认停用；模板内联在 SKILL.md） | [fastmcp-skill.md](tools/fastmcp-skill.md) | 本次改动 |
@@ -164,7 +164,7 @@
 | 写文档任务（体裁层技能 + 模板 + 分次续写 + 校验三段） | ✅ P0 已实现，P1 已补（上传附件落产物、章节级变更说明、`visually_reviewed` 事件判定） | [document-authoring.md](tasks/document-authoring.md) | 本次改动 |
 | 做 PPT 任务（母版版式 + 页面预算 + 逐页核对 + 讲稿） | ✅ P0 已实现，P2 预览/`.pptx` 资源白名单/页面预算自检/原生/图片图表页脚本/技能包模板挂载已补 | [deck-authoring.md](tasks/deck-authoring.md) | 本次改动 |
 | PPT 批量制作与失败恢复（六页一批 + 断点续跑 + 局部修复） | ✅ 已实现 | [deck-recovery.md](tasks/deck-recovery.md) | 本次改动 |
-| 画图、做视频与生成语音（本地图表；生成式图/视频/音频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video`、`media.generate_audio` 与前端 image/video 媒体块已实现 | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
+| 画图、做视频与生成语音（本地图表；生成式图/视频/音频走 provider） | ✅ 图表、DOT 示意图、`media.generate_image`、按图片或 pptx 生成 `video.slideshow`、异步 `media.generate_video`、`media.generate_audio` 与前端 image/video 媒体块已实现；视频可播放性未验证 <!-- acceptance: video-playability status: implemented_pending_env --> | [visual-and-video.md](tasks/visual-and-video.md) | 本次改动 |
 | 市场调研（证据表 + 工作流并发 + 可回源报告） | ✅ 技能、证据字段、xlsx 渲染、四件套渲染脚本、`prompt_injection` 规则集与 6 路调研工作流模板已实现 | [market-research.md](tasks/market-research.md) | 本次改动 |
 | 执行验收、模型路由和截图对比（自动拆解 + 复核 + 覆盖编号） | ✅ 已实现（`AUTO_ACCEPTANCE=true` 默认开） | [acceptance-routing.md](execution/acceptance-routing.md) | `a158df14` |
 | Executor 持久化任务与容器加固（job 队列 + 独立 worker） | ✅ 已实现 | [executor-job-lifecycle.md](execution/executor-job-lifecycle.md) | `2473d9d7` |
@@ -187,7 +187,7 @@
 | 工具缺口、重叠与交付顺序 | 📋 计划 | [tool-roadmap.md](tools/tool-roadmap.md) | `1926ec95` |
 | Agent 执行前评估与故障处理（执行前模拟 + 故障处置接口） | ✅ 已实现 | [execution-safeguards.md](agents/execution-safeguards.md) | 本次改动 |
 | 记忆画布（工作区「记忆 → 记忆画布」可视化编辑） | ✅ 已实现 | [memory-atlas.md](knowledge/memory-atlas.md) | 本次改动 |
-| 安全中心（本地安全检查、依赖审计导入与复核记录） | 🚧 进行中（第一阶段已落地；第二至四阶段为设计草案） | [security-center.md](operations/security-center.md) | 本次改动 |
+| 安全中心（本地安全检查、依赖审计导入与复核记录） | 🚧 进行中（第一阶段已落地；第二至四阶段为设计草案）<!-- acceptance: security-center-phases status: planned --> | [security-center.md](operations/security-center.md) | 本次改动 |
 | Agent 工具绑定与授权（绑定上限、模板差异比对） | ✅ 已实现 | [agent-tool-access.md](tools/agent-tool-access.md) | 本次改动 |
 | PPT 多元素排版（默认规划与渲染复核） | ✅ 已实现 | [ppt-composition.md](tools/ppt-composition.md) | 本次改动 |
 
@@ -289,7 +289,7 @@
 | V1.2 | 通用流程引擎（HTTP / form / delay / subflow） | #4 + 工作流 DSL | ✅ 已实现 · 通用节点已落地，见 [workflow-general-nodes.md](workflows/workflow-general-nodes.md) <!-- acceptance: workflow-general-nodes status: implemented --> |
 | V1.2 | 跨租户 impersonation | 平台超管 + 审计锚定（已有） | 📋 已立项，见 §7 |
 | V1.2 | 语义缓存（无工具/无检索、低温度、同租户同 Agent、高相似阈值） | embedding 能力 | ✅ 已实现 · 语义缓存已落地，见 [semantic-cache.md](models/semantic-cache.md) <!-- acceptance: semantic-cache status: implemented --> |
-| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎 + 模型 rail + grounding rail；第三方 HTTP 分类器未接）· Prompt 防火墙已落地，见 [guardrails.md](governance/guardrails.md) <!-- acceptance: prompt-firewall status: implemented --> |
+| V1.2 | Prompt 防火墙 / 内容审核（block / redact / log，可插拔分类器） | 规则引擎 | ✅ 已实现（规则引擎 + 模型 rail + grounding rail；第三方 HTTP 分类器未接）<!-- acceptance: guardrails-http-classifier status: planned -->· Prompt 防火墙已落地，见 [guardrails.md](governance/guardrails.md) <!-- acceptance: prompt-firewall status: implemented --> |
 | V1.3 | 企业任务 P0：写文档 / 做 PPT（技能拆分、模板、分次续写、逐页核对） | 执行器 Office 镜像（已有） | 📋 设计稿，见 [tasks/](tasks/) |
 | V1.3 | 企业任务 P1：图表与示意图（镜像 charts 变体）、市场调研（证据表 + 工作流） | 镜像增量、`web_fetch` 补抓取时间与内容指纹 | 📋 设计稿，见 [tasks/](tasks/) |
 

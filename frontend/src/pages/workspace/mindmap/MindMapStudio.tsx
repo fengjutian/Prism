@@ -1,7 +1,7 @@
 import {Button, FilePicker, Input, Textarea} from "@prism/ui";
 import {useEffect, useRef, useState} from "react";
 import {useLocation, useNavigate, useParams} from "react-router-dom";
-import {api} from "../../../api";
+import {fetchArtifactBlob} from "../../../api";
 import {usePreferences} from "../../../preferences/Preferences";
 import {useAuth} from "../../../stores/auth";
 import {useChat} from "../../../stores/chat";
@@ -72,8 +72,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
     if (!artifactId) return;
     const controller = new AbortController();
     setIncoming(undefined);
-    api
-      .artifactContent(artifactId, controller.signal)
+    fetchArtifactBlob(artifactId)
       .then((blob) => blob.text())
       .then((raw) => {
         if (!controller.signal.aborted) setIncoming(parseMap(raw));
@@ -137,7 +136,7 @@ function Editor({storage, artifactId}: {storage: string; artifactId?: string}) {
         ? t(
             "按要求修改这个分支，保留根 ID，返回含原 base 的 .mindmap.json，仅包含此分支。要求：{0}。数据：{1}",
             prompt.trim() || t("展开两层"),
-            JSON.stringify({...doc, root: node, base: revision}),
+            JSON.stringify({...doc, root: node, base: `${revision}:${node.id}`}),
           )
         : t("请生成可编辑的 .mindmap.json 思维导图。主题与要求：{0}", prompt.trim());
       useWorkspace.getState().addToDock(agent.id);

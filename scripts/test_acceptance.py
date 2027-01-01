@@ -137,9 +137,7 @@ def test_planned_capability_may_have_pending_items(tmp_path: Path) -> None:
         status="planned",
         pending=[{"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "pending"}],
         doc_body=(
-            "# 示例能力\n\n"
-            "<!-- acceptance: demo status: planned -->\n"
-            "验收状态：**真实 KVM 端到端未验证**\n"
+            "# 示例能力\n\n<!-- acceptance: demo status: planned -->\n验收状态：**真实 KVM 端到端未验证**\n"
         ),
     )
     assert _problems(tmp_path) == []
@@ -151,9 +149,7 @@ def test_planned_capability_cannot_claim_verified_item(tmp_path: Path) -> None:
         status="planned",
         pending=[{"id": "real-kvm", "desc": "真实 KVM 上跑通", "state": "verified"}],
         doc_body=(
-            "# 示例能力\n\n"
-            "<!-- acceptance: demo status: planned -->\n"
-            "验收状态：**真实 KVM 端到端未验证**\n"
+            "# 示例能力\n\n<!-- acceptance: demo status: planned -->\n验收状态：**真实 KVM 端到端未验证**\n"
         ),
         evidence_body=(
             "# 示例能力 · 验收证据\n\n"

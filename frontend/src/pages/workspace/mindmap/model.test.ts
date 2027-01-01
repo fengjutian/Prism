@@ -25,7 +25,8 @@ describe("mind maps", () => {
   });
   it("merges only the requested branch at its original revision", () => {
     const d = fixture();
-    const branch = {...d, root: {...d.root.children[0], text: "销售"}, base: "v1"};
+    const branch = {...d, root: {...d.root.children[0], text: "销售"}, base: `v1:${d.root.children[0].id}`};
+    expect(() => merge(d, {...branch, root: d.root.children[1]}, "v1")).toThrow();
     expect(() => merge(d, branch, "v2")).toThrow();
     const result = merge(d, branch, "v1");
     expect(result.root.children[0].text).toBe("销售");

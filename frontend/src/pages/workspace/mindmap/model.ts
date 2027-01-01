@@ -74,7 +74,7 @@ export function detach(n: Topic, id: string): Topic | undefined {
 export function merge(doc: MapDoc, branch: MapDoc, base: string) {
   const next = structuredClone(doc);
   const target = find(next.root, branch.root.id);
-  if (!target || !base || base !== branch.base) throw Error();
+  if (!target || !base || `${base}:${target.id}` !== branch.base) throw Error();
   Object.assign(target, branch.root);
   return parseMap(JSON.stringify(next));
 }
